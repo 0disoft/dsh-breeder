@@ -1,3 +1,4 @@
+import { preferences, savePreferences } from '../src/management'
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -29,7 +30,12 @@ try {
   const state = commitState(root, readState(root, key), [{
     id: 'full', hash: digest(strategies.full), evidence: 'fixture', approvedAt: new Date().toISOString(),
   }])
+  savePreferences(root, key, { mode: 'observe', auto: true, retention: 30, outcomes: [] })
   check(project, active(state))
+  const [turn] = preferences(root, key).outcomes
+  if (turn?.strategy !== 'full' || turn.status !== 'unknown' || turn.model !== 'fixture' || turn.tokens !== 13) {
+    throw Error('Unexpected offline observation: ' + JSON.stringify(turn))
+  }
   check(other, 'baseline')
   rollback(root, key, false, rollbackPlan(state, false).approval)
   check(project, 'baseline')

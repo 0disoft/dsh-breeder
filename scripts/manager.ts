@@ -4,7 +4,7 @@ import { join, isAbsolute } from 'node:path'
 import { version } from '../package.json'
 import { active, projectKey, readState, storage } from '../src/project-state'
 import { approve, review, rollback, rollbackPlan } from '../src/project'
-import { preferences, savePreferences, trend, addOutcome } from '../src/management'
+import { preferences, updatePreferences, trend, addOutcome, confirmOutcome, enabled } from '../src/management'
 import { strategies } from '../src/index'
 import { catalog, runDir } from './catalog'
 import { experimentPlan, numberFlags, modelFlags } from '../src/experiment-plan'
@@ -45,16 +45,20 @@ function api(data: Record<string, any>) {
   const root = storage(demo)
   const scope = key + ':' + demo
   const state = readState(root, key)
-  const pref = preferences(root, key)
   const args = ['--project', path]
   if (type) args.push('--type', type)
   if (action === 'progress') return { running: job.running, status: job.scope === scope ? job.status : job.running ? '다른 프로젝트 실험 중' : '대기 중' }
   if (action === 'status') {
+    const pref = preferences(root, key)
+    const models = [...new Set(pref.outcomes.map(row => row.model).reverse())]
+    const selected = model || models[0] || ''
+    const pending = pref.outcomes.filter(row => row.source === 'session' && row.status === 'unknown' && row.model === selected).reverse()
     let strategy
     try { strategy = active(state) } catch { /* keep rollback accessible */ }
     return { version, ...index.page(key, demo, data.offset), revision: state.revision, strategy,
       prompt: strategy ? strategies[strategy] : '승인 지시문이 바뀌었습니다. 이전 전략을 복구하세요.',
-      history: state.stack, mode: pref.mode, retention: pref.retention, trend: trend(pref, state, model),
+      history: state.stack, mode: pref.mode, retention: pref.retention, auto: enabled(pref), models, selected,
+      pending: pending.slice(0, 50), trend: trend(pref, state, selected),
       hours: schedules.get(scope)?.hours, running: job.running, status: job.scope === scope ? job.status : job.running ? '다른 프로젝트 실험 중' : '대기 중' }
   }
   if (action === 'run' || action === 'plan') {
@@ -79,9 +83,11 @@ function api(data: Record<string, any>) {
     start([...args, '--suite', suite], scope)
   } else if (action === 'settings') {
     if (data.mode === 'scheduled' && (!demo || ![1,6,24].includes(data.hours))) throw Error('예약은 연습 모드에서만 가능합니다.')
-    pref.mode = data.mode
-    pref.retention = data.retention
-    savePreferences(root, key, pref)
+    const pref = updatePreferences(root, key, value => {
+      value.mode = data.mode
+      value.retention = data.retention
+      value.auto = !demo && data.auto === true && ['observe', 'suggest'].includes(data.mode)
+    })
     const old = schedules.get(scope)
     if (old) clearInterval(old.timer)
     schedules.delete(scope)
@@ -95,15 +101,17 @@ function api(data: Record<string, any>) {
     }
   } else if (action === 'outcome') {
     if (data.revision !== state.revision) throw Error('전략이 변경됐습니다. 새로고침하세요.')
-    addOutcome(pref, state, model, data.passed)
-    savePreferences(root, key, pref)
+    updatePreferences(root, key, value => addOutcome(value, state, model, data.passed))
+  } else if (action === 'confirm') {
+    updatePreferences(root, key, value => confirmOutcome(value, id, data.status))
   } else if (action === 'export') {
-    return { version, state, pref }
+    return { version, state, pref: preferences(root, key) }
   } else if (action === 'clear') {
     if (data.confirm !== true) throw Error('삭제 확인 필요')
-    const cutoff = Date.now() - pref.retention * 86400000
-    pref.outcomes = data.all ? [] : pref.outcomes.filter(row => row.at >= cutoff)
-    savePreferences(root, key, pref)
+    updatePreferences(root, key, value => {
+      const cutoff = Date.now() - value.retention * 86400000
+      value.outcomes = data.all === true ? [] : value.outcomes.filter(row => row.at >= cutoff)
+    })
   } else if (action === 'restore') {
     if (!approval) return rollbackPlan(state, demo)
     rollback(root, key, demo, approval)

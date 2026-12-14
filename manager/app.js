@@ -76,7 +76,19 @@ async function report() {
 function sample(row) {
   return row.total ? row.passed + '/' + row.total + ' (' + Math.round(row.rate * 100) + '%)' : '기록 없음'
 }
-function renderTrend({ current, prior, decline, suggest }) {
+function renderTrend(result) {
+  const { current, prior, decline, suggest } = result.trend
+  $('models').replaceChildren(...result.models.map(model => new Option(model, model)))
+  $('trackedModel').value = result.selected
+  $('turn').replaceChildren(...result.pending.map(row => new Option(
+    [new Date(row.at).toLocaleString(), row.strategy, row.reason, (row.tokens ?? '—') + ' 토큰'].join(' · '), row.id)))
+  $('pending').hidden = !result.pending.length
+  for (const [key, label, row] of [['currentStats', '현재', current], ['priorStats', '이전', prior]]) {
+    const seconds = row.durationMs === null ? '—' : (row.durationMs / 1000).toFixed(1)
+    $(key).textContent = label + ' · 자동 기록 ' + row.turns + '건 · 미확인 ' + row.unknown + ' · 취소 ' + row.cancelled + ' · 부분 완료 ' + row.partial +
+      ' / 중앙값: ' + (row.tokens ?? '—') + ' 토큰 · ' + seconds + '초 · 도구 결과 ' + (row.tools ?? '—') + '회' +
+      ' / 실행 오류 ' + row.signals.error + ' · 토큰 한도 ' + row.signals.limit + ' · 도구 오류 ' + row.signals.tool
+  }
   $('trend').textContent = '현재 ' + sample(current) + ' · 이전 ' + sample(prior)
   $('advice').textContent = state.mode === 'manual' ? '설정에서 관찰 또는 개선 제안 모드를 선택하세요.' :
     (decline ? '성공률이 10%p 이상 하락했습니다. ' : '') + (suggest ? '새 실험을 권장합니다.' : '')
@@ -112,13 +124,14 @@ async function refresh(settings = false) {
   if (settings) {
     $('mode').querySelector('[value=scheduled]').disabled = !scope.demo
     $('mode').value = state.mode
-    $('interval').hidden = state.mode !== 'scheduled'
+    $('auto').checked = state.auto
+    modeFields()
     $('hours').value = state.hours || 24
     $('retention').value = state.retention
     $('schedule').textContent = state.hours ? '관리 서버 실행 중 ' + state.hours + '시간마다 기본 실험 · 실행 중이면 건너뜀' :
       state.mode === 'scheduled' ? '예약 중단됨 · 다시 저장하면 시작합니다.' : ''
   }
-  renderTrend(state.trend)
+  renderTrend(state)
   $('runs').replaceChildren(...state.ids.map(id => new Option(id, id)))
   $('runs').disabled = !state.ids.length
   $('workspace').hidden = false
@@ -127,6 +140,7 @@ async function refresh(settings = false) {
 }
 bind('open', async () => {
   offset = 0
+  $('trackedModel').value = ''
   scope = { path: $('path').value.trim(), type: $('type').value, demo: $('env').value === 'demo' }
   $('workspace').hidden = true
   await refresh(true)
@@ -164,13 +178,26 @@ bind('rollback', async () => {
   await refresh()
   toast('전략을 복구했습니다.')
 })
-$('mode').onchange = () => $('interval').hidden = $('mode').value !== 'scheduled'
+function modeFields() {
+  $('interval').hidden = $('mode').value !== 'scheduled'
+  $('consent').hidden = scope.demo || !['observe', 'suggest'].includes($('mode').value)
+  if ($('consent').hidden) $('auto').checked = false
+}
+$('mode').onchange = modeFields
+bind('reload', () => refresh(true))
+for (const status of ['success', 'failure', 'partial']) bind(status, async () => {
+  await api('confirm', { id: $('turn').value, status })
+  await refresh()
+  toast('기존 기록에 결과를 반영했습니다.')
+})
 bind('save', async () => {
-  await api('settings', { mode: $('mode').value, retention: Number($('retention').value), hours: Number($('hours').value) })
+  await api('settings', { auto: $('auto').checked, mode: $('mode').value, retention: Number($('retention').value), hours: Number($('hours').value) })
   await refresh(true)
   toast('설정을 저장했습니다.')
 })
 $('trackedModel').oninput = () => {
+  $('pending').hidden = true
+  $('currentStats').textContent = $('priorStats').textContent = ''
   $('trend').textContent = $('advice').textContent = ''
 }
 $('trackedModel').onchange = async () => {
@@ -178,7 +205,7 @@ $('trackedModel').onchange = async () => {
   const project = scope
   try {
     const result = await api('status', { model })
-    if (scope === project && model === $('trackedModel').value.trim() && result.revision === state.revision) renderTrend(result.trend)
+    if (scope === project && model === $('trackedModel').value.trim() && result.revision === state.revision) renderTrend(result)
   } catch (error) { toast(error.message, 'error') }
 }
 for (const id of ['pass', 'fail']) bind(id, async () => {

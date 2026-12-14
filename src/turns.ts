@@ -1,0 +1,76 @@
+import { randomUUID } from 'node:crypto'
+import { isAbsolute } from 'node:path'
+import { active, digest, projectKey, readState, workTypes } from './project-state'
+import { enabled, preferences, updatePreferences, type Outcome } from './management'
+import { strategies, type Usage } from './index'
+
+export function selection(root: string, cwd: string) {
+  const type = process.env.BREEDER_TASK_TYPE
+  if (type && workTypes.includes(type)) {
+    const scoped = readState(root, projectKey(cwd, type))
+    if (scoped.stack.length) return scoped
+  }
+  return readState(root, projectKey(cwd))
+}
+
+type Event = { type: string; data: {
+  turn?: number; reason?: unknown; usage?: Usage; message?: { source?: { model?: string }; isError?: boolean }
+  isError?: boolean; result?: { isError?: boolean }
+} }
+type Session = { id: string; header?: { cwd?: string } }
+type Turn = { row: Outcome; key: string; turn?: number; messages: number }
+
+export function observeTurns(root: string) {
+  const turns = new Map<string, Turn>()
+  return (session: Session, event: Event) => {
+    const { id } = session
+    const { type, data } = event
+    try {
+      if (type === 'turn/start') {
+        turns.delete(id)
+        const cwd = session.header?.cwd
+        if (!cwd || !isAbsolute(cwd)) return
+        const state = selection(root, cwd)
+        if (!enabled(preferences(root, state.key))) return
+        const strategy = active(state)
+        const row: Outcome = { id: randomUUID(), at: Date.now(), revision: state.revision, strategy,
+          hash: digest(strategies[strategy]), source: 'session', model: '', status: 'unknown', tokens: 0, tools: 0, toolErrors: 0 }
+        turns.set(id, { row, key: state.key, turn: data.turn, messages: 0 })
+        return
+      }
+      const entry = turns.get(id)
+      if (!entry || (data.turn !== undefined && entry.turn !== data.turn)) return
+      const { row, key } = entry
+      if (type === 'assistant/message' || type === 'assistant/attempt') {
+        const model = data.message?.source?.model
+        if (typeof model === 'string' && /^[a-zA-Z0-9._:/-]{1,160}$/.test(model)) {
+          row.model = row.model && row.model !== model ? '(mixed)' : model
+        }
+        entry.messages++
+        const usage = data.usage
+        if (!usage || ![usage.inputTokens, usage.outputTokens].every(n => Number.isSafeInteger(n) && n >= 0)) row.tokens = null
+        else if (row.tokens != null) row.tokens += usage.inputTokens + usage.outputTokens
+      } else if (type === 'tool/result') {
+        row.tools!++
+        if (data.isError === true || data.result?.isError === true || data.message?.isError === true) row.toolErrors!++
+      } else if (type === 'turn/end') {
+        turns.delete(id)
+        const current = selection(root, session.header?.cwd ?? '')
+        if (current.key !== key || current.revision !== row.revision || active(current) !== row.strategy) return
+        const reason = data.reason && typeof data.reason === 'object' && 'kind' in data.reason ? data.reason.kind : null
+        row.reason = reason === 'completed' || reason === 'aborted' || reason === 'error' || reason === 'max-tokens' || reason === 'blocked' ? reason : 'unknown'
+        if (reason === 'aborted') row.status = 'cancelled'
+        if (!entry.messages) row.tokens = null
+        row.model ||= '(unknown)'
+        row.durationMs = Math.max(0, Date.now() - row.at)
+        updatePreferences(root, key, value => {
+          if (!enabled(value)) throw Error('Observation disabled')
+          value.outcomes.push(row)
+        })
+      }
+    } catch {
+      // A missing project, concurrent write or malformed event must not interrupt the agent.
+      turns.delete(id)
+    }
+  }
+}

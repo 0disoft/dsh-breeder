@@ -1,12 +1,18 @@
-import { existsSync, readFileSync, mkdirSync, writeFileSync, renameSync } from 'node:fs'
+import { existsSync, readFileSync, mkdirSync, writeFileSync, renameSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { active, type State } from './project-state'
 
 export const modes = ['manual', 'observe', 'suggest', 'scheduled'] as const
 export type Mode = typeof modes[number]
-type Outcome = { revision: number; strategy: string; model: string; passed: boolean; at: number }
-export type Preferences = { mode: Mode; retention: number; outcomes: Outcome[] }
+export type Status = 'success' | 'failure' | 'partial' | 'unknown' | 'cancelled'
+export type Outcome = {
+  revision: number; strategy: string; model: string; passed?: boolean; at: number
+  id?: string; status?: Status; source?: 'manual' | 'session' | 'confirmed'
+  reason?: 'completed' | 'aborted' | 'error' | 'max-tokens' | 'blocked' | 'unknown'
+  hash?: string; durationMs?: number; tokens?: number | null; tools?: number; toolErrors?: number
+}
+export type Preferences = { auto?: boolean; mode: Mode; retention: number; outcomes: Outcome[] }
 
 export function preferences(root: string, key: string): Preferences {
   const file = join(root, 'manager', key + '.json')
@@ -25,22 +31,66 @@ export function savePreferences(root: string, key: string, value: Preferences) {
   renameSync(temp, join(dir, key + '.json'))
 }
 
+// Both the desktop plugin and the manager can write to the same scope.
+export function updatePreferences(root: string, key: string, change: (value: Preferences) => void) {
+  const dir = join(root, 'manager')
+  mkdirSync(dir, { recursive: true, mode: 0o700 })
+  const lock = join(dir, key + '.lock')
+  writeFileSync(lock, '', { flag: 'wx' })
+  try {
+    const value = preferences(root, key)
+    change(value)
+    savePreferences(root, key, value)
+    return value
+  } finally { unlinkSync(lock) }
+}
+
+export function enabled(value: Preferences) {
+  return value.auto === true && (value.mode === 'observe' || value.mode === 'suggest')
+}
+
+export function confirmOutcome(value: Preferences, id: string, status: Status) {
+  const row = value.outcomes.find(item => item.id === id && item.source === 'session')
+  if (!id || !row || row.status === 'cancelled' || !['success', 'failure', 'partial'].includes(status)) {
+    throw Error('이미 처리했거나 확인할 수 없는 결과입니다.')
+  }
+  row.status = status
+  row.source = 'confirmed'
+  if (status !== 'partial') row.passed = status === 'success'
+}
+
 export function addOutcome(value: Preferences, state: State, model: string, passed: boolean) {
-  if (value.mode === 'manual' || typeof model !== 'string' || !/^[a-zA-Z0-9._-]{1,80}$/.test(model) || typeof passed !== 'boolean') {
+  if (value.mode === 'manual' || typeof model !== 'string' || !/^[a-zA-Z0-9._:/-]{1,160}$/.test(model) || typeof passed !== 'boolean') {
     throw Error('관찰 모드와 모델 ID를 확인하세요.')
   }
-  value.outcomes.push({ revision: state.revision, strategy: active(state), model, passed, at: Date.now() })
+  value.outcomes.push({ source: 'manual', status: passed ? 'success' : 'failure', revision: state.revision, strategy: active(state), model, passed, at: Date.now() })
 }
 
 // A model change or a rollback starts a new comparison. Do not pool unrelated projects.
 export function trend(value: Preferences, state: State, model: string) {
   function sample(revision: number) {
     const rows = value.outcomes.filter(row => row.model === model && row.revision === revision)
-    const passed = rows.filter(row => row.passed).length
-    return { total: rows.length, passed, rate: rows.length ? passed / rows.length : null }
+    const known = rows.filter(row => typeof row.passed === 'boolean')
+    const passed = known.filter(row => row.passed).length
+    const turns = rows.filter(row => row.source === 'session' || row.source === 'confirmed')
+    function median(key: 'tokens' | 'durationMs' | 'tools') {
+      const values = turns.map(row => row[key]).filter((n): n is number => typeof n === 'number').sort((a,b) => a - b)
+      const mid = Math.floor(values.length / 2)
+      return values.length ? (values[mid] + values[Math.floor((values.length - 1) / 2)]) / 2 : null
+    }
+    const signals = {
+      error: turns.filter(row => row.reason === 'error').length,
+      limit: turns.filter(row => row.reason === 'max-tokens').length,
+      tool: turns.filter(row => row.toolErrors).length,
+    }
+    return { total: known.length, passed, rate: known.length ? passed / known.length : null,
+      unknown: rows.filter(row => row.status === 'unknown').length,
+      cancelled: rows.filter(row => row.status === 'cancelled').length,
+      partial: rows.filter(row => row.status === 'partial').length,
+      turns: turns.length, tokens: median('tokens'), durationMs: median('durationMs'), tools: median('tools'), signals }
   }
   const current = sample(state.revision)
   const prior = sample(state.revision - 1)
   const decline = current.total >= 5 && prior.total >= 5 && 10 * (prior.passed * current.total - current.passed * prior.total) >= current.total * prior.total
-  return { current, prior, decline, suggest: value.mode === 'suggest' && (decline || current.total - current.passed >= 3) }
+  return { current, prior, decline, suggest: value.mode === 'suggest' && (decline || current.total - current.passed >= 3 || Object.values(current.signals).some(count => count >= 3)) }
 }
