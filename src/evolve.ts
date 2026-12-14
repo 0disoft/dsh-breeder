@@ -1,6 +1,7 @@
-import { groupTrials, hash, runTrials, type Run, type Strategy, type TrialDriver } from './benchmark'
+import { compare, consistentHashes, groupTrials, matchesSuite } from './evaluation'
+import { TrialFailure, type Progress, hash, runTrials, type Run, type Strategy, type TrialDriver } from './benchmark'
 import { strategies, type Usage } from './index'
-import { discovery, holdout } from './suite'
+import { suiteFor, type Suite } from './suite'
 
 const ids = Object.keys(strategies) as Strategy[]
 const fields = ['reproduce', 'boundary', 'contract'] as const
@@ -8,7 +9,7 @@ const fixed = 'combined'
 export type Choice = { id: Strategy; parents: Strategy[]; instruction: string }
 export type Feedback = { current: Strategy; failures: Record<string, number>; choices: Choice[] }
 export type Propose = (input: Feedback) => Promise<{ id: unknown; usage: Usage | null }>
-export type Settings = { seed: number; budget: number; timeoutMs: number; current?: Strategy }
+export type Settings = { seed: number; budget: number; timeoutMs: number; current?: Strategy; suite?: Suite; retryReserve?: number }
 
 type Generation = {
   candidate: Choice
@@ -17,6 +18,8 @@ type Generation = {
   run: Run
 }
 type Arm = {
+  failure?: string
+  proposalRetries?: number
   best: Strategy
   spent: number
   stop: 'budget' | 'stalled' | 'exhausted' | 'invalid' | 'incomplete'
@@ -71,16 +74,18 @@ function failures(run: Run, id: Strategy) {
   return counts
 }
 
-export async function evolve(options: Settings, execute: TrialDriver, propose: Propose) {
-  const { budget, seed, timeoutMs } = options
+export async function evolve(options: Settings, execute: TrialDriver, propose: Propose, progress?: Progress) {
+  const { budget, seed, timeoutMs, retryReserve = 1 } = options
+  const { discovery, holdout } = suiteFor(options.suite)
+  if (!Number.isInteger(retryReserve) || retryReserve < 0 || retryReserve > 8) throw Error('Retry reserve must be 0..8')
   if (!Number.isInteger(budget) || budget < discovery.length + 1 || budget > 64) {
-    throw new Error('Per-arm request budget must be 7..64')
+    throw new Error('Per-arm request budget must be ' + (discovery.length + 1) + '..64')
   }
   const hashes = new Map<Strategy, string>()
   for (const id of ids) hashes.set(id, await hash(strategies[id]))
   const initial = await runTrials(discovery, {
-    seed, timeoutMs, repeats: 1, strategies: ['baseline', fixed], maxRuns: 2 * discovery.length,
-  }, execute)
+    seed, timeoutMs, repeats: 1, strategies: ['baseline', fixed], maxRuns: 2 * discovery.length + retryReserve,
+  }, execute, progress)
   const initialGroups = groupTrials(initial)
   const host = [...initialGroups.versions][0]
   const baseline = successes(initial, 'baseline')
@@ -101,14 +106,22 @@ export async function evolve(options: Settings, execute: TrialDriver, propose: P
       let candidate: Choice | undefined
       let proposalUsage: Usage | null = null
       if (guided) {
-        arm.spent++
-        try {
-          const answer = await propose({ current: arm.best, failures: failures(bestRun, arm.best), choices })
-          candidate = choices.find(choice => choice.id === answer.id)
-          proposalUsage = answer.usage
-        } catch {
-          arm.stop = 'invalid'
-          break
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          arm.spent++
+          try {
+            const answer = await propose({ current: arm.best, failures: failures(bestRun, arm.best), choices })
+            candidate = choices.find(choice => choice.id === answer.id)
+            proposalUsage = answer.usage
+            break
+          } catch (error) {
+            if (attempt === 1 && error instanceof TrialFailure && error.retryable && budget - arm.spent > discovery.length) {
+              arm.proposalRetries = (arm.proposalRetries ?? 0) + 1
+              await error.wait()
+              continue
+            }
+            arm.failure = error instanceof TrialFailure ? error.kind : 'proposal'
+            break
+          }
         }
       } else {
         state = (Math.imul(1664525, state) + 1013904223) >>> 0
@@ -120,7 +133,7 @@ export async function evolve(options: Settings, execute: TrialDriver, propose: P
       }
       const run = await runTrials(discovery, {
         seed, timeoutMs, repeats: 1, strategies: [candidate.id], maxRuns: budget - arm.spent,
-      }, execute)
+      }, execute, progress)
       arm.spent += run.records.length
       const step = { candidate, run, proposalUsage, improved: false }
       arm.generations.push(step)
@@ -156,8 +169,8 @@ export async function evolve(options: Settings, execute: TrialDriver, propose: P
   const finalists = new Set<Strategy>(['baseline', fixed, result.guided.best, result.random.best])
   if (options.current) finalists.add(options.current)
   result.validation = await runTrials(holdout, {
-    seed, timeoutMs, repeats: 1, strategies: [...finalists], maxRuns: Math.max(4, finalists.size) * holdout.length,
-  }, execute)
+    seed, timeoutMs, repeats: 1, strategies: [...finalists], maxRuns: finalists.size * holdout.length + retryReserve,
+  }, execute, progress)
   return result
 }
 
@@ -168,8 +181,44 @@ const stopLabels = {
   invalid: '제안 오류', incomplete: '평가 미완료',
 }
 
+export function assessEvolution(result: Evolution) {
+  const { options, guided, random, validation, initial } = result
+  const { discovery, holdout } = suiteFor(options.suite)
+  const pending = { outcome: 'pending', recommended: null } as const
+  if (!validation || !guided || !random) return pending
+  const runs = [initial, ...guided.generations.map(g => g.run), ...random.generations.map(g => g.run), validation]
+  const hosts = new Set(runs.flatMap(run => run.records.map(row => row.host)).filter(Boolean))
+  const required = new Set<Strategy>(['baseline', fixed, guided.best, random.best])
+  if (options.current) required.add(options.current)
+  const ids = discovery.map(t => t.id)
+  if (hosts.size !== 1 || !consistentHashes(runs) || runs.some(run => groupTrials(run).incomplete || run.config.repeats !== 1) ||
+      !matchesSuite(initial, ids, ['baseline', fixed]) ||
+      !matchesSuite(validation, holdout.map(t => t.id), [...required])) return pending
+  for (const arm of [guided, random]) {
+    if (arm.stop === 'invalid' || arm.stop === 'incomplete' || arm.spent > options.budget) return pending
+    const counted = arm.generations.reduce((sum, g) => sum + g.run.records.length + Number(arm === guided), 0)
+    if (arm.spent !== counted + (arm.proposalRetries ?? 0)) return pending
+    for (const step of arm.generations) {
+      if (!matchesSuite(step.run, ids, [step.candidate.id])) return pending
+    }
+  }
+  const { pairs } = groupTrials(validation)
+  const current = options.current ?? 'baseline'
+  const better = [current, 'baseline' as const, fixed].every(id => {
+    const delta = compare(pairs, guided.best, id as Strategy)
+    return delta.losses === 0 && delta.wins > 0
+  })
+  const control = compare(pairs, guided.best, random.best)
+  if (better && control.wins > control.losses) return { outcome: 'recommend' as const, recommended: guided.best }
+  if (options.current) return { outcome: 'current' as const, recommended: null }
+  const fallback = compare(pairs, fixed, 'baseline')
+  return { outcome: fallback.losses ? 'baseline' as const : 'fixed' as const, recommended: null }
+}
+
 export function evolutionReport(result: Evolution, offline: boolean) {
   const { options, guided, random, validation, initial } = result
+  const { discovery, holdout } = suiteFor(options.suite)
+  const { outcome, recommended } = assessEvolution(result)
   const calls = initial.records.length + (guided?.spent ?? 0) + (random?.spent ?? 0) + (validation?.records.length ?? 0)
   const lines = ['# Breeder 세대별 탐색', '', offline ? '고정 응답과 규칙 기반 제안입니다. 모델 성능 측정이 아닙니다.' :
     'DeepSeek API 직접 비교입니다. 데스크톱 도구 실행 실험이 아닙니다.', '',
@@ -194,38 +243,21 @@ export function evolutionReport(result: Evolution, offline: boolean) {
     })
     lines.push('')
   }
-  let decision = '판정 보류'
-  let recommended: Strategy | null = null
-  if (validation && guided && random) {
-    const runs = [initial, ...guided.generations.map(g => g.run), ...random.generations.map(g => g.run), validation]
-    const versions = new Set(runs.flatMap(run => run.records.map(row => row.host)).filter(Boolean))
-    const required: Strategy[] = [fixed, 'baseline', guided.best, random.best]
-    if (options.current) required.push(options.current)
-    const valid = runs.every(run => !groupTrials(run).incomplete) && versions.size === 1 &&
-      guided.spent <= options.budget && random.spent <= options.budget &&
-      required.every(id => validation.config.strategies.includes(id)) &&
-      validation.planned === holdout.length * validation.config.strategies.length &&
-      validation.records.every(row => holdout.some(task => task.id === row.id))
-    if (valid) {
-      lines.push('## 독립 검증', '')
-      for (const id of validation.config.strategies) {
-        lines.push('- ' + id + ': ' + successes(validation, id).size + '/' + holdout.length)
-      }
-      const candidate = successes(validation, guided.best)
-      const base = successes(validation, 'baseline')
-      const previous = successes(validation, fixed)
-      const control = successes(validation, random.best)
-      const current = successes(validation, options.current ?? 'baseline')
-      if (covers(candidate, current) && candidate.size > current.size && covers(candidate, base) && covers(candidate, previous) &&
-          candidate.size > Math.max(previous.size, base.size, control.size)) {
-        recommended = guided.best
-        decision = '예비 추천: ' + guided.best
-      } else {
-        if (options.current) decision = '우위 없음 · 현재 프로젝트 전략 유지'
-        else decision = covers(previous, base) ? '우위 없음 · 고정 조합 유지' : '기본 전략 유지'
-      }
+  const decision = {
+    pending: '판정 보류', recommend: '예비 추천: ' + recommended, current: '우위 없음 · 현재 프로젝트 전략 유지',
+    fixed: '우위 없음 · 고정 조합 유지', baseline: '기본 전략 유지',
+  }[outcome]
+  const runs = [initial, ...[guided, random].flatMap(arm => arm?.generations.map(g => g.run) ?? [])]
+  if (validation) runs.push(validation)
+  const failures = runs.flatMap(run => run.records.filter(row => row.failure).map(row => row.failure))
+  if (guided?.failure) lines.push('제안 오류: ' + guided.failure)
+  if (failures.length) lines.push('평가 오류: ' + failures.join(', '))
+  if (outcome !== 'pending' && validation) {
+    lines.push('## 독립 검증', '')
+    for (const id of validation.config.strategies) {
+      lines.push('- ' + id + ': ' + successes(validation, id).size + '/' + holdout.length)
     }
   }
   lines.splice(2, 0, '**' + decision + '**', '')
-  return { decision, recommended, incomplete: decision === '판정 보류', markdown: lines.join(String.fromCharCode(10)) }
+  return { decision, recommended, incomplete: outcome === 'pending', markdown: lines.join(String.fromCharCode(10)) }
 }

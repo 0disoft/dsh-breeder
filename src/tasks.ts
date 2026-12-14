@@ -1,9 +1,13 @@
+import { createHash } from 'node:crypto'
+
 // A candidate can select a reviewed implementation, never supply executable code.
 type Input = string | number | null
 type Implementation = (value: Input) => number | null
 export type Task = {
   id: string
   prompt: string
+  answer: string
+  descriptions: Record<string, string>
   variants: Record<string, Implementation>
   checks: [name: string, input: Input, expected: number | null][]
 }
@@ -12,6 +16,12 @@ export const tasks: Task[] = [
   {
     id: 'parse-zero',
     prompt: '숫자 0을 보존하고 빈 문자열, 공백, null, 유한하지 않은 수는 거부하세요.',
+    answer: 'strict',
+    descriptions: {
+      original: "Numeric conversion, treating a falsy result as missing",
+      finite: "Accept finite numeric conversions of all inputs",
+      strict: "Reject null and blank strings, then require a finite conversion",
+    },
     variants: {
       original: value => Number(value) || null,
       finite: value => Number.isFinite(Number(value)) ? Number(value) : null,
@@ -29,6 +39,12 @@ export const tasks: Task[] = [
   {
     id: 'page-limit',
     prompt: '숫자 입력만 허용하고 정수로 내림한 뒤 1부터 100 사이로 제한하세요.',
+    answer: 'clamp',
+    descriptions: {
+      original: "Floor and cap at 100",
+      clamp: "Floor and bound between 1 and 100",
+      round: "Round to nearest and bound between 1 and 100",
+    },
     variants: {
       original: value => typeof value === 'number' ? Math.min(100, Math.floor(value)) : null,
       clamp: value => typeof value === 'number' ? Math.max(1, Math.min(100, Math.floor(value))) : null,
@@ -41,6 +57,12 @@ export const tasks: Task[] = [
   {
     id: 'unicode-length',
     prompt: '문자열의 유니코드 코드 포인트 수를 반환하고 다른 타입은 거부하세요.',
+    answer: 'points',
+    descriptions: {
+      original: "Count UTF-16 code units",
+      trimmed: "Count code points after trimming",
+      points: "Count code points without trimming",
+    },
     variants: {
       original: value => typeof value === 'string' ? value.length : null,
       trimmed: value => typeof value === 'string' ? Array.from(value.trim()).length : null,
@@ -52,9 +74,39 @@ export const tasks: Task[] = [
   },
 ]
 
-export function describeTask(task: Task) {
-  const variants = Object.entries(task.variants).map(([id, fn]) => [id, fn.toString()])
-  return JSON.stringify({ prompt: task.prompt, variants, output: { 'solution.ts': '<variant id>' } })
+export const versions = { schema: 2, policy: 2, tasks: 2, strategies: 1 } as const
+
+export function taskDefinition(task: Task) {
+  return JSON.stringify([versions.tasks, task.id, task.prompt, task.descriptions, task.checks, task.answer])
+}
+
+// Shuffle a balanced set of correct positions. Every strategy gets exactly the same
+// opaque choice IDs and order for a given task and repetition.
+export function present(tasks: Task[], seed: number, repeat: number) {
+  const key = (value: string) => createHash('sha256').update(JSON.stringify([seed, repeat, value])).digest('hex')
+  const order = tasks.map(task => task.id).sort((a, b) => key(a).localeCompare(key(b)))
+  const rotation = parseInt(key('offset').slice(0, 8), 16) % 3
+  const result = new Map<string, { input: string; decode: Map<string, string> }>()
+  for (const task of tasks) {
+    const ids = Object.keys(task.variants).filter(id => id !== task.answer)
+    if (ids.length !== 2 || !Object.hasOwn(task.variants, task.answer)) throw Error('Expected three choices')
+    if (parseInt(key(task.id + ':flip')[0], 16) % 2) ids.reverse()
+    ids.splice((order.indexOf(task.id) + rotation) % 3, 0, task.answer)
+    const decode = new Map<string, string>()
+    const variants = ids.map((id, index) => {
+      const token = key(task.id + ':' + index).slice(0, 12)
+      decode.set(token, id)
+      return [token, task.descriptions[id]]
+    })
+    const input = JSON.stringify({ prompt: task.prompt, variants, output: { 'solution.ts': '<variant id>' } })
+    result.set(task.id, { input, decode })
+  }
+  return result
+}
+
+export function decodePatch(patch: unknown, decode: Map<string, string>) {
+  if (!patch || typeof patch !== 'object' || Array.isArray(patch) || !Object.hasOwn(patch, 'solution.ts')) return patch
+  return { ...patch, 'solution.ts': decode.get(Reflect.get(patch, 'solution.ts')) }
 }
 
 export function evaluate(task: Task, patch: unknown) {

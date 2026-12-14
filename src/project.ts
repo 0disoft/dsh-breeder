@@ -1,22 +1,24 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { strategies } from './index'
-import { evolutionReport, type Evolution } from './evolve'
+import { assessEvolution, type Evolution } from './evolve'
 import { active, commitState, digest, readState, type State } from './project-state'
-import { discovery, holdout } from './suite'
-import { describeTask } from './tasks'
+import { suiteFor } from './suite'
+import { present, taskDefinition, type Task, versions } from './tasks'
 import type { Run, Strategy } from './benchmark'
 
 type Evidence = Evolution & { kind: string; model: string; project?: string }
 
-function verifyRun(run: Run, tasks: typeof discovery, expected: Strategy[]) {
-  const hashes = new Map(tasks.map(task => [task.id, digest(JSON.stringify([describeTask(task), task.checks]))]))
+function verifyRun(run: Run, tasks: Task[], expected: Strategy[]) {
+  if (JSON.stringify(run.versions) !== JSON.stringify(versions)) throw Error('이전 평가 기록은 보고서로만 열 수 있습니다.')
+  const hashes = new Map(tasks.map(task => [task.id, digest(taskDefinition(task))]))
+  const presentations = present(tasks, run.config.seed, 1)
   if (run.stopped || run.config.repeats !== 1 || run.planned !== tasks.length * expected.length ||
       run.config.strategies.join(',') !== expected.join(',')) throw new Error('실험 구성이 다릅니다.')
   for (const row of run.records) {
     if (!expected.includes(row.strategy) || !Object.hasOwn(strategies, row.strategy) ||
         row.strategyHash !== digest(strategies[row.strategy]) || !hashes.has(row.id) ||
-        row.taskHash !== hashes.get(row.id) || row.repeat !== 1) {
+        row.taskHash !== hashes.get(row.id) || row.presentationHash !== digest(presentations.get(row.id)!.input) || row.repeat !== 1) {
       throw new Error('시험한 과제 또는 전략의 해시가 일치하지 않습니다.')
     }
     if (row.status === 'pass') {
@@ -41,9 +43,10 @@ export function review(root: string, key: string, demo: boolean, source: string)
     throw new Error('이 프로젝트에서 생성한 원본 검증 기록이 필요합니다.')
   }
   if (current !== (run.options.current ?? 'baseline')) throw new Error('현재 전략이 바뀌었습니다. 다시 검증하세요.')
-  const { recommended, decision } = evolutionReport(run, demo)
+  const { discovery, holdout } = suiteFor(run.options.suite)
+  const { recommended, outcome } = assessEvolution(run)
   const validation = run.validation
-  if (!run.guided || !run.random || !validation || !recommended) throw new Error('적용 불가: ' + decision)
+  if (!run.guided || !run.random || !validation || !recommended) throw new Error('적용 불가: ' + outcome)
   verifyRun(run.initial, discovery, ['baseline', 'combined'])
   for (const arm of [run.guided, run.random]) {
     for (const step of arm.generations) verifyRun(step.run, discovery, [step.candidate.id])
@@ -54,7 +57,7 @@ export function review(root: string, key: string, demo: boolean, source: string)
     validation.records.filter(row => row.strategy === id && row.status === 'pass').length)
   const hash = digest(strategies[recommended])
   const approval = digest(JSON.stringify(['apply', demo, before, evidence, recommended, hash]))
-  return { before, current, recommended, counts, hash, evidence, approval }
+  return { before, current, recommended, counts, total: holdout.length, hash, evidence, approval }
 }
 
 export function approve(root: string, key: string, demo: boolean, source: string, approval: string) {

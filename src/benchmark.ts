@@ -1,7 +1,21 @@
+import { compare, groupTrials } from './evaluation'
+export { groupTrials, median } from './evaluation'
 import { strategies, type Usage } from './index'
-import { describeTask, evaluate, type Task } from './tasks'
+import { decodePatch, evaluate, present, taskDefinition, versions, type Task } from './tasks'
 
 export type Strategy = keyof typeof strategies
+export type Progress = (row: RecordRow) => void
+export type FailureKind = 'auth' | 'balance' | 'rate-limit' | 'transient' | 'request' | 'model' | 'grader' | 'host'
+export class TrialFailure extends Error {
+  constructor(readonly kind: FailureKind, readonly waitMs = 0) { super(kind) }
+  get retryable() {
+    return this.waitMs <= 30000 && (this.kind === 'transient' || this.kind === 'rate-limit')
+  }
+  async wait() {
+    if (this.waitMs > 0) await new Promise(resolve => setTimeout(resolve, this.waitMs))
+  }
+}
+
 export type Config = {
   strategies: Strategy[]
   seed: number
@@ -15,6 +29,7 @@ export type Response = {
   usage: Usage | null
   host: string
   toolCalls: number
+  encoded?: boolean
 }
 // The driver owns process cancellation. Never leave work running after returning a timeout.
 export type Driver = (request: Request) => Response | 'timeout'
@@ -29,6 +44,8 @@ export type RecordRow = {
   elapsedMs: number
   host: string | null
   status: Status
+  failure?: FailureKind
+  presentationHash?: string
   checks: readonly { name: string; passed: boolean }[]
   toolCalls: number | null
   usage: Usage | null
@@ -40,14 +57,14 @@ export async function hash(value: string) {
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
 }
 
-export async function benchmark(tasks: Task[], config: Config, run: Driver) {
+export async function benchmark(tasks: Task[], config: Config, run: Driver, progress?: Progress) {
   if (!config.strategies.includes('baseline') || config.strategies.length < 2) throw new Error('Invalid strategy set')
-  return runTrials(tasks, config, run)
+  return runTrials(tasks, config, run, progress)
 }
 
 export type TrialDriver = (request: Request) => ReturnType<Driver> | Promise<ReturnType<Driver>>
 
-export async function runTrials(tasks: Task[], config: Config, run: TrialDriver) {
+export async function runTrials(tasks: Task[], config: Config, run: TrialDriver, progress?: Progress) {
   const { seed, repeats, maxRuns, timeoutMs } = config
   if (![repeats, maxRuns, timeoutMs].every(n => Number.isSafeInteger(n) && n > 0) ||
       !Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff) throw new Error('Invalid run limits or seed')
@@ -60,11 +77,16 @@ export async function runTrials(tasks: Task[], config: Config, run: TrialDriver)
   const records: RecordRow[] = []
   const strategyHashes = new Map<Strategy, string>()
   for (const id of config.strategies) strategyHashes.set(id, await hash(strategies[id]))
+  const batch = { versions, config, planned, records, stopped: false }
+  const presentations = new Map<number, ReturnType<typeof present>>()
   let state = seed
   for (const task of tasks) {
-    const input = describeTask(task)
-    const taskHash = await hash(JSON.stringify([input, task.checks]))
+    const taskHash = await hash(taskDefinition(task))
     for (let repeat = 1; repeat <= repeats; repeat++) {
+      if (records.length >= maxRuns) return { ...batch, stopped: true }
+      if (!presentations.has(repeat)) presentations.set(repeat, present(tasks, seed, repeat))
+      const { input, decode } = presentations.get(repeat)!.get(task.id)!
+      const presentationHash = await hash(input)
       const order = [...config.strategies]
       for (let i = order.length - 1; i > 0; i--) {
         state = (Math.imul(state, 1664525) + 1013904223) >>> 0
@@ -75,63 +97,49 @@ export async function runTrials(tasks: Task[], config: Config, run: TrialDriver)
       }
       for (const strategy of order) {
         for (let attempt = 1; attempt <= 2; attempt++) {
-          if (records.length >= maxRuns) return { config, planned, records, stopped: true }
+          if (records.length >= maxRuns) return { ...batch, stopped: true }
           const row: RecordRow = {
-            id: task.id, taskHash, strategy, strategyHash: strategyHashes.get(strategy)!, repeat, attempt,
+            id: task.id, taskHash, presentationHash, strategy, strategyHash: strategyHashes.get(strategy)!, repeat, attempt,
             status: 'error', checks: [], host: null, usage: null, toolCalls: null, elapsedMs: 0,
           }
           const start = performance.now()
+          let failure: TrialFailure | undefined
+          let result: ReturnType<Driver> | undefined
           try {
-            const result = await run({ id: task.id, task: input, strategy, timeoutMs })
-            if (result === 'timeout') {
-              row.status = 'timeout'
-            } else {
-              row.host = result.host
-              row.usage = result.usage
-              row.toolCalls = result.toolCalls
-              const verdict = evaluate(task, result.patch)
+            result = await run({ id: task.id, task: input, strategy, timeoutMs })
+          } catch (error) {
+            failure = error instanceof TrialFailure ? error : new TrialFailure('transient')
+            row.failure = failure.kind
+          }
+          if (result === 'timeout') {
+            row.status = 'timeout'
+          } else if (result) {
+            row.host = result.host
+            row.usage = result.usage
+            row.toolCalls = result.toolCalls
+            try {
+              const patch = result.encoded ? decodePatch(result.patch, decode) : result.patch
+              const verdict = evaluate(task, patch)
               row.status = verdict.status
               row.checks = verdict.checks
+            } catch {
+              row.failure = 'grader'
             }
-          } catch {
-            // Never persist driver errors: they may contain prompts or credentials.
-            row.status = 'error'
           }
           row.elapsedMs = Math.round(performance.now() - start)
           records.push(row)
+          progress?.(row)
           if (row.status !== 'error') break
+          if (!failure?.retryable) return { ...batch, stopped: true }
+          if (attempt === 1 && records.length < maxRuns) await failure.wait()
         }
       }
     }
   }
-  return { config, planned, records, stopped: false }
+  return batch
 }
 
 export type Run = Awaited<ReturnType<typeof benchmark>>
-
-export function median(values: number[]) {
-  if (!values.length) return '—'
-  values.sort((a, b) => a - b)
-  const mid = Math.floor(values.length / 2)
-  return values.length % 2 ? values[mid] : (values[mid - 1] + values[mid]) / 2
-}
-
-export function groupTrials(run: Run) {
-  const { records, config, stopped } = run
-  const versions = new Set(records.map(row => row.host).filter(Boolean))
-  const final = records.filter(row => row.status !== 'error')
-  const pairs = new Map<string, Map<Strategy, RecordRow>>()
-  for (const row of final) {
-    const key = row.id + ':' + row.repeat
-    const group = pairs.get(key) ?? new Map<Strategy, RecordRow>()
-    group.set(row.strategy, row)
-    pairs.set(key, group)
-  }
-  const incomplete = stopped || versions.size !== 1 || final.length !== run.planned ||
-    pairs.size * config.strategies.length !== run.planned ||
-    [...pairs.values()].some(group => config.strategies.some(id => !group.has(id)))
-  return { pairs, versions, incomplete }
-}
 
 export function report(run: Run) {
   const { records, config, stopped } = run
@@ -140,32 +148,16 @@ export function report(run: Run) {
     '# Breeder 오프라인 비교', '',
     '고정 응답 재생 결과입니다. 실제 모델 성능이나 비용을 나타내지 않습니다.', '',
     '호스트: ' + ([...versions].join(', ') || '미확인') + ' · 시드: ' + config.seed + ' · 실행: ' + records.length + '/' + config.maxRuns,
-    stopped ? '실행 예산 소진 · 판정 보류' : incomplete ? '비교 쌍 누락 또는 호스트 변경 · 판정 보류' : '비교 완료', '',
+    stopped ? (records.length < config.maxRuns ? '실행 오류 · 판정 보류' : '실행 예산 소진 · 판정 보류') : incomplete ? '비교 쌍 누락 또는 호스트 변경 · 판정 보류' : '비교 완료', '',
   ]
   if (!incomplete) {
     lines.push('| 기준 대비 | 기준 통과 | 후보 통과 | 후보만 성공 | 기준만 성공 | 모두 성공 | 토큰 차이 | 시간 차이(ms) |',
       '|---|---:|---:|---:|---:|---:|---:|---:|')
     const total = pairs.size
     for (const strategy of config.strategies.filter(id => id !== 'baseline')) {
-      let wins = 0
-      let losses = 0
-      const times: number[] = []
-      const tokens: number[] = []
-      for (const group of pairs.values()) {
-        const base = group.get('baseline')!
-        const candidate = group.get(strategy)!
-        if (candidate.status === 'pass' && base.status !== 'pass') wins++
-        if (candidate.status !== 'pass' && base.status === 'pass') losses++
-        if (candidate.status !== 'pass' || base.status !== 'pass') continue
-        times.push(candidate.elapsedMs - base.elapsedMs)
-        if (candidate.usage && base.usage) {
-          tokens.push(candidate.usage.inputTokens + candidate.usage.outputTokens - base.usage.inputTokens - base.usage.outputTokens)
-        }
-      }
-      const delta = tokens.length === times.length ? median(tokens) : '미측정'
-      lines.push('| ' + [strategy, (losses + times.length) + '/' + total, (wins + times.length) + '/' + total,
-        wins, losses, times.length, delta, median(times)].join(' | ') + ' |')
-
+      const { wins, losses, shared, tokenDelta, timeDelta } = compare(pairs, strategy, 'baseline')
+      lines.push('| ' + [strategy, (losses + shared) + '/' + total, (wins + shared) + '/' + total,
+        wins, losses, shared, tokenDelta, timeDelta].join(' | ') + ' |')
     }
     for (const group of pairs.values()) {
       if (group.get('baseline')!.status !== 'pass') continue
@@ -180,7 +172,7 @@ export function report(run: Run) {
   for (const row of records) {
     const failed = row.checks.filter(c => !c.passed).map(c => c.name).join(', ') || '—'
     const usage = row.usage ? row.usage.inputTokens + '/' + row.usage.outputTokens : '미측정'
-    lines.push('| ' + [row.id, row.repeat, row.strategy, row.attempt, row.status, failed, usage, row.elapsedMs].join(' | ') + ' |')
+    lines.push('| ' + [row.id, row.repeat, row.strategy, row.attempt, row.failure ?? row.status, failed, usage, row.elapsedMs].join(' | ') + ' |')
   }
   return { markdown: lines.join(String.fromCharCode(10)), incomplete }
 }

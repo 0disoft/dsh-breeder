@@ -1,5 +1,5 @@
 import { strategies } from './index'
-import type { TrialDriver } from './benchmark'
+import { TrialFailure, type TrialDriver } from './benchmark'
 import type { Propose } from './evolve'
 
 export function deepSeek(model: string, key: string | undefined, timeoutMs: number, send = fetch) {
@@ -7,9 +7,8 @@ export function deepSeek(model: string, key: string | undefined, timeoutMs: numb
     throw new Error('Set DEEPSEEK_API_KEY and a valid model ID')
   }
   let resolved: string | undefined
-  let blocked = false
+
   async function complete(system: string, content: string) {
-    if (blocked) throw new Error('Provider unavailable')
     const response = await send('https://api.deepseek.com/chat/completions', {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(timeoutMs),
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
@@ -19,13 +18,21 @@ export function deepSeek(model: string, key: string | undefined, timeoutMs: numb
       }),
     })
     if (!response.ok) {
-      if ([400, 401, 402, 403, 404, 422, 429].includes(response.status)) blocked = true
-      throw new Error('Provider failed')
+      const status = response.status
+      if (status === 401 || status === 403) throw new TrialFailure('auth')
+      if (status === 402) throw new TrialFailure('balance')
+      if (status === 429) {
+        const after = response.headers.get('retry-after')
+        const delay = after === null ? 1000 : Number.isFinite(Number(after))
+          ? Number(after) * 1000 : Date.parse(after) - Date.now()
+        throw new TrialFailure('rate-limit', Number.isFinite(delay) ? Math.max(0, delay) : 1000)
+      }
+      if (status >= 500 || status === 408) throw new TrialFailure('transient', 500)
+      throw new TrialFailure('request')
     }
     const body = await response.json()
     if (typeof body.model !== 'string' || !body.model || (resolved && resolved !== body.model)) {
-      blocked = true
-      throw new Error('Missing or changed model')
+      throw new TrialFailure('model')
     }
     resolved = body.model
     const inputTokens = body.usage?.prompt_tokens
@@ -53,7 +60,7 @@ export function deepSeek(model: string, key: string | undefined, timeoutMs: numb
     const prompt = 'Select the correct implementation. Return only JSON {"solution.ts":"variant id"}. ' + strategies[strategy]
     try {
       const { value, usage, host } = await complete(prompt, task)
-      return { patch: value, host, usage, toolCalls: 0 }
+      return { patch: value, encoded: true, host, usage, toolCalls: 0 }
     } catch (error) {
       if (error instanceof Error && error.name === 'TimeoutError') return 'timeout'
       throw error

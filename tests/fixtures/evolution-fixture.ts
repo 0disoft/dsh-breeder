@@ -1,7 +1,8 @@
-import { replayDriver } from './replay'
-import { strategies } from '../src/index'
-import type { Propose } from '../src/evolve'
-import fixed from './breed.json'
+import { replayDriver } from '../../scripts/replay'
+import { strategies } from '../../src/index'
+import type { Propose } from '../../src/evolve'
+import fixed from '../../scripts/breed.json'
+import { extraDiscovery, extraHoldout } from '../../src/extra-tasks'
 
 // A separate synthetic scenario: rounding and port bounds require a contract check.
 const replay: Record<string, Record<string, string>> = {}
@@ -17,6 +18,15 @@ for (const [task, answers] of Object.entries(fixed)) {
     }
   }
   replay[task] = row
+}
+// Additional synthetic checks exercise the larger suite without using a paid driver.
+for (const [index, task] of [...extraDiscovery, ...extraHoldout].entries()) {
+  const row: Record<string, string> = {}
+  for (const [id, text] of Object.entries(strategies)) {
+    const field = (['contract', 'boundary', 'reproduce'] as const)[index % 3]
+    row[id] = text.includes(strategies[field]) ? task.answer : 'original'
+  }
+  replay[task.id] = row
 }
 export const execute = replayDriver(replay)
 export const propose: Propose = async ({ choices, failures }) => {

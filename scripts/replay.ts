@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import type { Driver } from '../src/benchmark'
+import { TrialFailure, type Driver } from '../src/benchmark'
 import { executable, hostScript } from './desktop'
 
 export function replayDriver(replay: Record<string, Record<string, string>>): Driver {
@@ -12,7 +12,7 @@ export function replayDriver(replay: Record<string, Record<string, string>>): Dr
       encoding: 'utf8',
     })
     if (result.error?.code === 'ETIMEDOUT') return 'timeout'
-    if (result.error || result.status !== 0) throw new Error('Host failed')
+    if (result.error || result.status !== 0) throw new TrialFailure('host')
     return JSON.parse(result.stdout)
   }
 }

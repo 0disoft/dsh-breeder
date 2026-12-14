@@ -3,7 +3,7 @@ import { parseArgs } from 'node:util'
 import { active, projectKey, readState, storage } from '../src/project-state'
 import { approve, review, rollback, rollbackPlan } from '../src/project'
 import { strategies } from '../src/index'
-import { holdout } from '../src/suite'
+
 
 function main() {
   const { positionals, values } = parseArgs({
@@ -43,8 +43,8 @@ function main() {
   if (action === 'compare') {
     const plan = review(root, key, demo, source)
     console.log('기본 검증 과제 통과 수 (프로젝트 소스는 평가하지 않음)')
-    console.log('현재:', plan.current, plan.counts[0] + '/' + holdout.length, strategies[plan.current])
-    console.log('후보:', plan.recommended, plan.counts[1] + '/' + holdout.length, strategies[plan.recommended])
+    console.log('현재:', plan.current, plan.counts[0] + '/' + plan.total, strategies[plan.current])
+    console.log('후보:', plan.recommended, plan.counts[1] + '/' + plan.total, strategies[plan.recommended])
     console.log('전략 SHA-256:', plan.hash)
     console.log('적용하려면 compare를 apply로 바꾸고 추가: --approve', plan.approval)
     return
