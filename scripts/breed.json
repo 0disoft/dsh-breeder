@@ -1,0 +1,12 @@
+{
+  "parse-zero": { "baseline": "original", "reproduce": "finite", "boundary": "strict", "combined": "strict" },
+  "page-limit": { "baseline": "clamp", "reproduce": "clamp", "boundary": "clamp", "combined": "clamp" },
+  "unicode-length": { "baseline": "points", "reproduce": "points", "boundary": "points", "combined": "points" },
+  "hour-wrap": { "baseline": "original", "reproduce": "wrap", "boundary": "original", "combined": "wrap" },
+  "line-count": { "baseline": "count", "reproduce": "count", "boundary": "count", "combined": "count" },
+  "seconds": { "baseline": "original", "reproduce": "original", "boundary": "original", "combined": "ceil" },
+  "hex-byte": { "baseline": "byte", "reproduce": "byte", "boundary": "byte", "combined": "byte" },
+  "leap-year": { "baseline": "original", "reproduce": "gregorian", "boundary": "original", "combined": "gregorian" },
+  "word-count": { "baseline": "words", "reproduce": "words", "boundary": "words", "combined": "words" },
+  "port": { "baseline": "original", "reproduce": "original", "boundary": "valid", "combined": "valid" }
+}

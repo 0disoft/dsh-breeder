@@ -1,12 +1,14 @@
 {
   "name": "dsh-breeder",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",
   "scripts": {
     "build": "bun build src/index.ts --target=node --outdir=dist",
     "benchmark": "bun run build && bun scripts/benchmark.ts",
-    "probe": "bun run build && bun scripts/probe.ts"
+    "probe": "bun run build && bun scripts/probe.ts",
+    "breed": "bun run benchmark --breed",
+    "report": "bun scripts/report.ts"
   }
 }

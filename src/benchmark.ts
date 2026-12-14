@@ -102,14 +102,14 @@ export async function benchmark(tasks: Task[], config: Config, run: Driver) {
 
 export type Run = Awaited<ReturnType<typeof benchmark>>
 
-function median(values: number[]) {
+export function median(values: number[]) {
   if (!values.length) return '—'
   values.sort((a, b) => a - b)
   const mid = Math.floor(values.length / 2)
   return values.length % 2 ? values[mid] : (values[mid - 1] + values[mid]) / 2
 }
 
-export function report(run: Run) {
+export function groupTrials(run: Run) {
   const { records, config, stopped } = run
   const versions = new Set(records.map(row => row.host).filter(Boolean))
   const final = records.filter(row => row.status !== 'error')
@@ -123,6 +123,12 @@ export function report(run: Run) {
   const incomplete = stopped || versions.size !== 1 || final.length !== run.planned ||
     pairs.size * config.strategies.length !== run.planned ||
     [...pairs.values()].some(group => config.strategies.some(id => !group.has(id)))
+  return { pairs, versions, incomplete }
+}
+
+export function report(run: Run) {
+  const { records, config, stopped } = run
+  const { pairs, versions, incomplete } = groupTrials(run)
   const lines = [
     '# Breeder 오프라인 비교', '',
     '고정 응답 재생 결과입니다. 실제 모델 성능이나 비용을 나타내지 않습니다.', '',

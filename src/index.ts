@@ -1,9 +1,15 @@
 export const name = 'dsh-breeder'
 
-export const strategies = {
-  baseline: '',
+const parents = {
   reproduce: 'Reproduce the failure before editing.',
   boundary: 'Check boundary values after editing.',
+} as const
+
+export const parentIds = ['reproduce', 'boundary'] as const
+export const strategies = {
+  baseline: '',
+  ...parents,
+  combined: parentIds.map(id => parents[id]).join(' '),
 } as const
 
 export type Usage = { inputTokens: number; outputTokens: number }
