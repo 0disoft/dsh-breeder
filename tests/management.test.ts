@@ -3,7 +3,28 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { addOutcome, preferences, savePreferences, trend, type Preferences } from '../src/management'
+import { classify } from '../src/turns'
 import { readState, projectKey } from '../src/project-state'
+
+test('route explicit requests only and preserve ambiguous or analysis-only intent', () => {
+  expect(classify('로그인 오류 수정해줘')).toBe('bugfix')
+  expect(classify('버그 원인만 분석해 줘')).toBeUndefined()
+  expect(classify('버그 수정하지 말고 설명해줘')).toBeUndefined()
+  expect(classify('기능 추가하고 리팩터링')).toBeUndefined()
+  expect(classify('README 퇴고해줘')).toBe('docs')
+  expect(classify('Implement search')).toBe('feature')
+})
+
+test('recommend only a comparable rollback and require five measured turns per revision', () => {
+  const pref: Preferences = { mode: 'suggest', retention: 30, outcomes: [] }
+  const state = { key: 'test', revision: 1, stack: [{ id: 'full' as const, hash: '', evidence: '', approvedAt: '' }] }
+  for (const revision of [0,1]) for (let i=0; i<5; i++) pref.outcomes.push({ revision, model: 'm', at: i,
+    strategy: revision ? 'full' : 'baseline', source: 'confirmed', passed: !revision || i > 0, tokens: revision ? 130 : 100 })
+  expect(trend(pref, state, 'm')).toMatchObject({ restore: 'baseline', tokenSpike: true })
+  pref.outcomes[0].strategy = 'other'
+  pref.outcomes[0].tokens = null
+  expect(trend(pref, state, 'm')).toMatchObject({ restore: null, tokenSpike: false })
+})
 
 test('manager defaults to manual, rejects invalid settings and isolates project outcomes', () => {
   const root = mkdtempSync(join(tmpdir(), 'breeder-manager-'))

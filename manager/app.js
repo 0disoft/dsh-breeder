@@ -77,7 +77,8 @@ function sample(row) {
   return row.total ? row.passed + '/' + row.total + ' (' + Math.round(row.rate * 100) + '%)' : '기록 없음'
 }
 function renderTrend(result) {
-  const { current, prior, decline, suggest } = result.trend
+  const { current, prior, decline, suggest, tokenSpike, restore } = result.trend
+  $('recover').hidden = !restore
   $('models').replaceChildren(...result.models.map(model => new Option(model, model)))
   $('trackedModel').value = result.selected
   $('turn').replaceChildren(...result.pending.map(row => new Option(
@@ -91,7 +92,8 @@ function renderTrend(result) {
   }
   $('trend').textContent = '현재 ' + sample(current) + ' · 이전 ' + sample(prior)
   $('advice').textContent = state.mode === 'manual' ? '설정에서 관찰 또는 개선 제안 모드를 선택하세요.' :
-    (decline ? '성공률이 10%p 이상 하락했습니다. ' : '') + (suggest ? '새 실험을 권장합니다.' : '')
+    (decline ? '성공률이 10%p 이상 하락했습니다. ' : '') + (tokenSpike ? '토큰 중앙값이 30% 이상 증가했습니다. ' : '') +
+    (restore ? restore + ' 전략 복구를 검토하세요.' : suggest ? '새 실험을 권장합니다.' : '')
   $('pass').disabled = $('fail').disabled = state.mode === 'manual'
 }
 let offset = 0
@@ -110,7 +112,7 @@ async function cost() {
   return plan
 }
 async function refresh(settings = false) {
-  state = await api('status', { offset, model: $('trackedModel').value.trim() })
+  state = await api('status', { remember: settings, offset, model: $('trackedModel').value.trim() })
   const { cases } = await api('cases')
   $('caseList').textContent = cases.length ? JSON.stringify(cases, null, 2) : '등록한 사례 없음'
   $('availability').textContent = state.desktop ? '등록하면 최종 후보를 가상 파일에서 추가 검증합니다.' : '데스크톱 하네스 미감지 · 일반 실험만 가능합니다.'
@@ -127,6 +129,8 @@ async function refresh(settings = false) {
   $('history').textContent = ['baseline', ...state.history.map(item => item.id + ' · ' + new Date(item.approvedAt).toLocaleString())].join('\n')
   if (settings) {
     $('mode').querySelector('[value=scheduled]').disabled = !scope.demo
+    $('routeSetting').hidden = scope.demo || !!scope.type
+    $('routing').checked = state.routing
     $('mode').value = state.mode
     $('auto').checked = state.auto
     modeFields()
@@ -142,12 +146,18 @@ async function refresh(settings = false) {
   await report()
   await cost()
 }
+async function recentProjects() {
+  const { paths } = await api('recent')
+  $('recent').replaceChildren(...paths.map(path => new Option(path, path)))
+}
+recentProjects().catch(error => toast(error.message, 'error'))
 bind('open', async () => {
   offset = 0
   $('trackedModel').value = ''
   scope = { path: $('path').value.trim(), type: $('type').value, demo: $('env').value === 'demo' }
   $('workspace').hidden = true
   await refresh(true)
+  await recentProjects()
 })
 bind('prev', async () => { offset = Math.max(0, offset - 50); await refresh() })
 bind('next', async () => { offset += 50; await refresh() })
@@ -176,7 +186,7 @@ bind('apply', async () => {
   await refresh()
   toast('전략을 적용했습니다.')
 })
-bind('rollback', async () => {
+for (const button of ['rollback', 'recover']) bind(button, async () => {
   const { target, approval } = await api('restore')
   if (!confirm(target + ' 전략으로 복구할까요?')) return
   await api('restore', { approval })
@@ -196,11 +206,12 @@ for (const status of ['success', 'failure', 'partial']) bind(status, async () =>
   toast('기존 기록에 결과를 반영했습니다.')
 })
 bind('save', async () => {
-  await api('settings', { auto: $('auto').checked, mode: $('mode').value, retention: Number($('retention').value), hours: Number($('hours').value) })
+  await api('settings', { routing: $('routing').checked, auto: $('auto').checked, mode: $('mode').value, retention: Number($('retention').value), hours: Number($('hours').value) })
   await refresh(true)
   toast('설정을 저장했습니다.')
 })
 $('trackedModel').oninput = () => {
+  $('recover').hidden = true
   $('pending').hidden = true
   $('currentStats').textContent = $('priorStats').textContent = ''
   $('trend').textContent = $('advice').textContent = ''

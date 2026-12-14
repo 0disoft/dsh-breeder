@@ -15,6 +15,7 @@ export function catalog(root = experiments, old = legacy) {
   mkdirSync(root, { recursive: true, mode: 0o700 })
   const db = new Database(join(root, 'index.sqlite'), { create: true })
   db.exec('PRAGMA busy_timeout=3000; CREATE TABLE IF NOT EXISTS runs(id TEXT PRIMARY KEY, project TEXT, demo INTEGER); CREATE INDEX IF NOT EXISTS scope ON runs(project,demo,id)')
+  db.exec('CREATE TABLE IF NOT EXISTS recent(path TEXT PRIMARY KEY)')
   const put = db.prepare('INSERT OR REPLACE INTO runs VALUES(?,?,?)')
   const list = db.prepare('SELECT id FROM runs WHERE project=? AND demo=? ORDER BY id DESC LIMIT 51 OFFSET ?')
   function rebuild() {
@@ -33,6 +34,13 @@ export function catalog(root = experiments, old = legacy) {
     })()
   }
   return { rebuild, close() { put.finalize(); list.finalize(); db.close() },
+    recent() {
+      return (db.query('SELECT path FROM recent ORDER BY rowid DESC LIMIT 8').all() as {path: string}[]).map(row => row.path)
+    },
+    remember(path: string) {
+      db.query('INSERT OR REPLACE INTO recent VALUES(?)').run(path)
+      db.exec('DELETE FROM recent WHERE rowid NOT IN (SELECT rowid FROM recent ORDER BY rowid DESC LIMIT 8)')
+    },
     add(id: string, key: string, demo: boolean) { put.run(id, key, Number(demo)) },
     page(key: string, demo: boolean, offset = 0) {
       if (!Number.isSafeInteger(offset) || offset < 0) throw Error('잘못된 페이지')

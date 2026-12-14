@@ -13,9 +13,9 @@ const home = mkdtempSync(join(tmpdir(), 'breeder-project-'))
 const root = join(home, '.dsh-breeder', 'projects')
 const project = join(home, 'project')
 const other = join(home, 'other')
-function check(cwd: string, strategy: keyof typeof strategies) {
+function check(cwd: string, strategy: keyof typeof strategies, task = 'project probe') {
   const probe = spawnSync(requireDesktop(), ['--expose-internals', hostScript, '--replay', '--project-probe'], {
-    input: JSON.stringify({ task: 'project probe', answer: '{}', strategy, cwd }),
+    input: JSON.stringify({ task, answer: '{}', strategy, cwd }),
     env: { ...process.env, USERPROFILE: home, HOME: home, ELECTRON_RUN_AS_NODE: '1' },
     timeout: 20000, encoding: 'utf8',
   })
@@ -45,6 +45,13 @@ try {
     id, instruction, hash: digest(instruction), evidence: 'fixture', approvedAt: new Date().toISOString(),
   }])
   check(project, active(generated))
+  const scoped = projectKey(project, 'bugfix')
+  commitState(root, readState(root, scoped), state.stack)
+  savePreferences(root, key, { ...preferences(root, key), routing: true })
+  savePreferences(root, scoped, { mode: 'observe', auto: true, retention: 30, outcomes: [] })
+  check(project, 'full', '로그인 버그 고쳐줘')
+  check(project, active(generated), '버그 원인만 분석해 줘')
+  if (preferences(root, scoped).outcomes[0]?.strategy !== 'full') throw Error('Missing scoped observation')
 } finally {
   rmSync(home, { recursive: true, force: true })
 }

@@ -1,8 +1,9 @@
 import { isAbsolute } from 'node:path'
 import { apply as applyTrial, strategies } from './index'
 export { strategies, parentIds } from './index'
-import { observeTurns, selection } from './turns'
-import { active, storage } from './project-state'
+import { preferences } from './management'
+import { classify, observeTurns, selection } from './turns'
+import { active, storage, projectKey } from './project-state'
 
 export const name = 'dsh-breeder-project'
 export const inject = ['systemPrompt']
@@ -13,7 +14,7 @@ type Context = {
       name: string
       order: number
       interpolate: boolean
-      text(input: { session: { header: { cwd?: string } } }): string
+      text(input: { session: { id: string; header: { cwd?: string } } }): string
     }): void
   }
 }
@@ -21,14 +22,45 @@ type Context = {
 export function apply(ctx: Context & Parameters<typeof applyTrial>[0], trial?: Parameters<typeof applyTrial>[1]) {
   if (trial?.sessionId) return applyTrial(ctx, trial)
   const root = storage(false)
-  ctx.on('session/event', observeTurns(root))
+  const routes = new Map<string, string>()
+  const starts = new Map<string, Parameters<typeof observe>[1]>()
+  const queues = new Map<string, (string | undefined)[]>()
+  const observe = observeTurns(root, routes)
+  ctx.on('session/event', (session, event) => {
+    const { id } = session
+    if (event.type === 'turn/start') starts.set(id, event)
+    if (event.type === 'agent/inbox/spliced') {
+      const data = event.data as { target?: string; start?: number; removedCount?: number; outcome?: string;
+        inserted?: { source?: { kind?: string }; content?: { text?: string }[] }[] }
+      const cwd = (session as { header?: { cwd?: string } }).header?.cwd
+      if (data.target !== 'next-turn' || !cwd || !isAbsolute(cwd) || process.env.BREEDER_TASK_TYPE) return
+      try {
+        const key = projectKey(cwd)
+        if (!preferences(root, key).routing) { queues.delete(id); return }
+        const queue = queues.get(id) ?? []
+        const added = (data.inserted ?? []).map(message => message.source?.kind === 'user' ?
+          classify(message.content?.map(block => block.text ?? '').join(' ') ?? '') : undefined)
+        const removed = queue.splice(data.start ?? 0, data.removedCount ?? 0, ...added)
+        if (queue.length) queues.set(id, queue)
+        else queues.delete(id)
+        if (data.outcome !== 'canceled' && removed.length === 1 && removed[0]) {
+          routes.set(id, removed[0])
+          const start = starts.get(id)
+          if (start) observe(session, start)
+        }
+      } catch { queues.delete(id); routes.delete(id) }
+      return
+    }
+    observe(session, event)
+    if (event.type === 'turn/end') { routes.delete(id); starts.delete(id) }
+  })
   ctx.systemPrompt.section({
     name, order: 100, interpolate: false,
     text({ session }) {
       const cwd = session?.header?.cwd
       if (!cwd || !isAbsolute(cwd)) return ''
       try {
-        const state = selection(root, cwd)
+        const state = selection(root, cwd, routes.get(session.id))
         return strategies[active(state)]
       } catch {
         // A missing directory or stale approval must never inject an unverified instruction.

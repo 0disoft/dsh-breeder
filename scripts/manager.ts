@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync, realpathSync } from 'node:fs'
 import { join, isAbsolute } from 'node:path'
 import { version } from '../package.json'
-import { active, projectKey, readState, storage } from '../src/project-state'
+import { digest, active, projectKey, readState, storage } from '../src/project-state'
 import { approve, review, rollback, rollbackPlan } from '../src/project'
 import { preferences, updatePreferences, trend, addOutcome, confirmOutcome, enabled } from '../src/management'
 import { strategies } from '../src/index'
@@ -21,13 +21,16 @@ const files = new Map([['/', 'index.html'], ['/app.js', 'app.js'], ['/style.css'
 let job = { running: false, status: '대기 중', scope: '' }
 const schedules = new Map<string, { timer: ReturnType<typeof setInterval>; hours: number }>()
 
-function start(args: string[], scope: string) {
+function start(args: string[], scope: string, completed?: () => void) {
   if (job.running) throw Error('실험이 실행 중입니다.')
   const proc = Bun.spawn([process.execPath, join(base, 'scripts/evolve.ts'), ...args], {
     cwd: base, stdout: 'ignore', stderr: 'ignore', stdin: 'ignore', windowsHide: true,
   })
   job = { running: true, scope, status: '실험 중' }
   proc.exited.then(code => {
+    if (code === 0 && completed) {
+      try { completed() } catch { job = { running: false, scope, status: '실험 완료 · 예약 기록 저장 실패' }; return }
+    }
     job = { running: false, scope, status: code === 0 ? '완료' : code === 2 ? '판정 보류' : '실험 실패 · 하네스 설치와 모델 설정을 확인하세요.' }
   })
 }
@@ -42,6 +45,7 @@ function source(id: string, key: string, demo: boolean) {
 
 function api(data: Record<string, any>) {
   const { action, demo, model, type, suite, id, approval } = data
+  if (action === 'recent') return { paths: index.recent() }
   if (!isAbsolute(data.path) || typeof demo !== 'boolean') throw Error('프로젝트의 절대 경로를 입력하세요.')
   const path = realpathSync.native(data.path)
   const key = projectKey(path, type || undefined)
@@ -52,13 +56,14 @@ function api(data: Record<string, any>) {
   if (type) args.push('--type', type)
   if (action === 'progress') return { running: job.running, status: job.scope === scope ? job.status : job.running ? '다른 프로젝트 실험 중' : '대기 중' }
   if (action === 'status') {
+    if (data.remember === true) index.remember(path)
     const pref = preferences(root, key)
     const models = [...new Set(pref.outcomes.map(row => row.model).reverse())]
     const selected = model || models[0] || ''
     const pending = pref.outcomes.filter(row => row.source === 'session' && row.status === 'unknown' && row.model === selected).reverse()
     let strategy
     try { strategy = active(state) } catch { /* keep rollback accessible */ }
-    return { version, desktop: !!executable, ...index.page(key, demo, data.offset), revision: state.revision, strategy,
+    return { version, routing: pref.routing === true, desktop: !!executable, ...index.page(key, demo, data.offset), revision: state.revision, strategy,
       prompt: strategy ? strategies[strategy] : '승인 지시문이 바뀌었습니다. 이전 전략을 복구하세요.',
       history: state.stack, mode: pref.mode, retention: pref.retention, auto: enabled(pref), models, selected,
       pending: pending.slice(0, 50), trend: trend(pref, state, selected),
@@ -91,6 +96,7 @@ function api(data: Record<string, any>) {
   } else if (action === 'settings') {
     if (data.mode === 'scheduled' && (!demo || ![1,6,24].includes(data.hours))) throw Error('예약은 연습 모드에서만 가능합니다.')
     const pref = updatePreferences(root, key, value => {
+      if (!demo && !type && typeof data.routing === 'boolean') value.routing = data.routing
       value.mode = data.mode
       value.retention = data.retention
       value.auto = !demo && data.auto === true && ['observe', 'suggest'].includes(data.mode)
@@ -101,7 +107,18 @@ function api(data: Record<string, any>) {
     if (pref.mode === 'scheduled') {
       const timer = setInterval(() => {
         try {
-          if (!job.running && projectKey(path, type || undefined) === key) start([...args, '--suite', 'smoke'], scope)
+          if (job.running || projectKey(path, type || undefined) !== key) return
+          const latest = preferences(root, key)
+          if (latest.mode !== 'scheduled') return
+          const current = readState(root, key)
+          const fingerprint = digest(JSON.stringify([version, current.revision, active(current), validationPlan(root, key)?.spec, executable]))
+          if (latest.scheduledHash === fingerprint) {
+            job = { running: false, scope, status: '예약 생략 · 입력 변경 없음' }
+            return
+          }
+          start([...args, '--suite', 'smoke'], scope, () => {
+            updatePreferences(root, key, value => { value.scheduledHash = fingerprint })
+          })
         } catch { job = { running: false, scope, status: '예약 실행 실패' } }
       }, data.hours * 3600000)
       schedules.set(scope, { timer, hours: data.hours })

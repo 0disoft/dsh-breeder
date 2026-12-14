@@ -4,8 +4,20 @@ import { active, digest, projectKey, readState, workTypes } from './project-stat
 import { enabled, preferences, updatePreferences, type Outcome } from './management'
 import { strategies, type Usage } from './index'
 
-export function selection(root: string, cwd: string) {
-  const type = process.env.BREEDER_TASK_TYPE
+export function classify(text: string) {
+  if (text.length > 500 || /[?？\n`]|하지\s*마|하지\s*말|금지|분석|검토|설명|진단|only|don't|do not|review|explain|analy[sz]e/i.test(text)) return
+  const matches = [
+    ['bugfix', /(?:버그|오류|에러|결함).{0,30}(?:수정|고쳐|해결)|^(?:please )?fix /i],
+    ['feature', /기능.{0,20}(?:추가|구현)|^(?:please )?(?:implement|add) /i],
+    ['refactor', /리팩터링|리팩토링|^refactor /i],
+    ['docs', /(?:문서|readme).{0,20}(?:작성|수정|갱신|퇴고)|^(?:write|update) (?:the )?(?:docs|readme)/i],
+  ] as const
+  const hits = matches.filter(([, pattern]) => pattern.test(text.trim()))
+  return hits.length === 1 ? hits[0][0] : undefined
+}
+
+export function selection(root: string, cwd: string, inferred?: string) {
+  const type = process.env.BREEDER_TASK_TYPE || inferred
   if (type && workTypes.includes(type)) {
     const scoped = readState(root, projectKey(cwd, type))
     if (scoped.stack.length) return scoped
@@ -20,7 +32,7 @@ type Event = { type: string; data: {
 type Session = { id: string; header?: { cwd?: string } }
 type Turn = { row: Outcome; key: string; turn?: number; messages: number }
 
-export function observeTurns(root: string) {
+export function observeTurns(root: string, routes = new Map<string, string>()) {
   const turns = new Map<string, Turn>()
   return (session: Session, event: Event) => {
     const { id } = session
@@ -30,7 +42,7 @@ export function observeTurns(root: string) {
         turns.delete(id)
         const cwd = session.header?.cwd
         if (!cwd || !isAbsolute(cwd)) return
-        const state = selection(root, cwd)
+        const state = selection(root, cwd, routes.get(id))
         if (!enabled(preferences(root, state.key))) return
         const strategy = active(state)
         const row: Outcome = { id: randomUUID(), at: Date.now(), revision: state.revision, strategy,
@@ -55,7 +67,7 @@ export function observeTurns(root: string) {
         if (data.isError === true || data.result?.isError === true || data.message?.isError === true) row.toolErrors!++
       } else if (type === 'turn/end') {
         turns.delete(id)
-        const current = selection(root, session.header?.cwd ?? '')
+        const current = selection(root, session.header?.cwd ?? '', routes.get(id))
         if (current.key !== key || current.revision !== row.revision || active(current) !== row.strategy) return
         const reason = data.reason && typeof data.reason === 'object' && 'kind' in data.reason ? data.reason.kind : null
         row.reason = reason === 'completed' || reason === 'aborted' || reason === 'error' || reason === 'max-tokens' || reason === 'blocked' ? reason : 'unknown'
