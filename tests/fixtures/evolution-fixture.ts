@@ -1,7 +1,7 @@
 import { repairDiscovery, repairHoldout } from '../../src/repair'
 import { repairAnswers } from './repair-answers'
 import { replayDriver } from '../../scripts/replay'
-import { strategies } from '../../src/index'
+import { strategySpecs } from '../../src/strategy'
 import type { Propose } from '../../src/evolve'
 import fixed from '../../scripts/breed.json'
 import { extraDiscovery, extraHoldout } from '../../src/extra-tasks'
@@ -10,13 +10,11 @@ import { extraDiscovery, extraHoldout } from '../../src/extra-tasks'
 const replay: Record<string, Record<string, string>> = {}
 for (const [task, answers] of Object.entries(fixed)) {
   const row: Record<string, string> = { ...answers }
-  row.contract = row.baseline
-  row.reproduceContract = row.reproduce
-  row.boundaryContract = row.boundary
-  row.full = row.combined
-  if (task === 'page-limit' || task === 'port') {
-    for (const [id, text] of Object.entries(strategies)) {
-      if (!text.includes(strategies.contract)) row[id] = task === 'page-limit' ? 'round' : 'original'
+  for (const [id, spec] of Object.entries(strategySpecs)) {
+    const base = spec.reproduce ? (spec.boundary ? 'combined' : 'reproduce') : (spec.boundary ? 'boundary' : 'baseline')
+    row[id] = answers[base]
+    if (!spec.contract && (task === 'page-limit' || task === 'port')) {
+      row[id] = task === 'page-limit' ? 'round' : 'original'
     }
   }
   replay[task] = row
@@ -24,16 +22,16 @@ for (const [task, answers] of Object.entries(fixed)) {
 // Additional synthetic checks exercise the larger suite without using a paid driver.
 for (const [index, task] of [...extraDiscovery, ...extraHoldout].entries()) {
   const row: Record<string, string> = {}
-  for (const [id, text] of Object.entries(strategies)) {
+  for (const [id, spec] of Object.entries(strategySpecs)) {
     const field = (['contract', 'boundary', 'reproduce'] as const)[index % 3]
-    row[id] = text.includes(strategies[field]) ? task.answer : 'original'
+    row[id] = spec[field] ? task.answer : 'original'
   }
   replay[task.id] = row
 }
 for (const [index, task] of [...repairDiscovery, ...repairHoldout].entries()) {
   const field = (['boundary', 'contract', 'reproduce'] as const)[index % 3]
-  replay[task.id] = Object.fromEntries(Object.entries(strategies).map(([id, text]) =>
-    [id, text.includes(strategies[field]) ? repairAnswers[task.id] : task.original]))
+  replay[task.id] = Object.fromEntries(Object.entries(strategySpecs).map(([id, spec]) =>
+    [id, spec[field] ? repairAnswers[task.id] : task.original]))
 }
 export const execute = replayDriver(replay)
 export const propose: Propose = async ({ choices, failures }) => {

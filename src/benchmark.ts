@@ -1,3 +1,4 @@
+import { strategyDefinition } from './strategy'
 import { compare, groupTrials } from './evaluation'
 export { groupTrials, median } from './evaluation'
 import { strategies, type Usage } from './index'
@@ -76,7 +77,7 @@ export async function runTrials(tasks: EvaluationTask[], config: Config, run: Tr
   const planned = tasks.length * repeats * config.strategies.length
   const records: RecordRow[] = []
   const strategyHashes = new Map<Strategy, string>()
-  for (const id of config.strategies) strategyHashes.set(id, await hash(strategies[id]))
+  for (const id of config.strategies) strategyHashes.set(id, await hash(strategyDefinition(id)))
   const batch = { versions, config, planned, records, stopped: false }
   const presentations = new Map<number, ReturnType<typeof present>>()
   let state = seed

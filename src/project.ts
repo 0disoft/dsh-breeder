@@ -1,3 +1,4 @@
+import { strategyDefinition } from './strategy'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { strategies } from './index'
@@ -17,7 +18,7 @@ function verifyRun(run: Run, tasks: EvaluationTask[], expected: Strategy[]) {
       run.config.strategies.join(',') !== expected.join(',')) throw new Error('실험 구성이 다릅니다.')
   for (const row of run.records) {
     if (!expected.includes(row.strategy) || !Object.hasOwn(strategies, row.strategy) ||
-        row.strategyHash !== digest(strategies[row.strategy]) || !hashes.has(row.id) ||
+        row.strategyHash !== digest(strategyDefinition(row.strategy)) || !hashes.has(row.id) ||
         row.taskHash !== hashes.get(row.id) || row.presentationHash !== digest(presentations[row.repeat - 1].get(row.id)!.input)) {
       throw new Error('시험한 과제 또는 전략의 해시가 일치하지 않습니다.')
     }

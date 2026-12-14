@@ -1,19 +1,23 @@
 import { pairedRates, compare, consistentHashes, groupTrials, matchesSuite } from './evaluation'
-import { TrialFailure, type Progress, hash, runTrials, type Run, type Strategy, type TrialDriver } from './benchmark'
-import { strategies, type Usage } from './index'
+import { TrialFailure, type Progress, runTrials, type Run, type Strategy, type TrialDriver } from './benchmark'
+import { type Usage } from './index'
 import { suiteFor, type Suite } from './suite'
 
-const ids = Object.keys(strategies) as Strategy[]
-const fields = ['reproduce', 'boundary', 'contract'] as const
+import { choicesFor, type Choice } from './strategy'
+export type { Choice } from './strategy'
+import { selectParents, measure, failureGroups } from './population'
 const fixed = 'combined'
-export type Choice = { id: Strategy; parents: Strategy[]; instruction: string }
-export type Feedback = { current: Strategy; failures: Record<string, number>; choices: Choice[] }
+export type Feedback = { current: Strategy; failures: Record<string, number>; categories?: Record<string, number>; choices: Choice[] }
 export type Propose = (input: Feedback) => Promise<{ id: unknown; usage: Usage | null }>
 export type Settings = { seed: number; budget: number; timeoutMs: number; current?: Strategy; suite?: Suite; retryReserve?: number; validationRepeats?: number }
 
 type Generation = {
   candidate: Choice
   proposalUsage: Usage | null
+  parents?: Strategy[]
+  reason?: string
+  tokens?: number | null
+  elapsed?: number
   improved: boolean
   run: Run
 }
@@ -24,35 +28,6 @@ type Arm = {
   spent: number
   stop: 'budget' | 'stalled' | 'exhausted' | 'invalid' | 'incomplete'
   generations: Generation[]
-}
-
-// Only differences in the three known instructions may be inherited.
-function choicesFor(history: Strategy[], hashes: Map<Strategy, string>) {
-  const used = new Set(history.map(id => hashes.get(id)))
-  const choices: Choice[] = []
-  const differs = (a: Strategy, b: Strategy, field: typeof fields[number]) =>
-    strategies[a].includes(strategies[field]) !== strategies[b].includes(strategies[field])
-  for (const id of ids) {
-    const digest = hashes.get(id)!
-    if (used.has(digest)) continue
-    let parents: Strategy[] = []
-    for (const left of history) {
-      const right = history.find(other => other !== left && fields.every(field =>
-        !differs(id, left, field) || !differs(id, other, field)))
-      if (right) {
-        parents = [left, right]
-        break
-      }
-    }
-    if (!parents.length) {
-      const source = history.find(parent => fields.filter(field => differs(id, parent, field)).length === 1)
-      if (!source) continue
-      parents = [source]
-    }
-    choices.push({ id, parents, instruction: strategies[id] })
-    used.add(digest)
-  }
-  return choices
 }
 
 function successes(run: Run, id: Strategy) {
@@ -93,8 +68,6 @@ export function requestPlan(options: Settings) {
 export async function evolve(options: Settings, execute: TrialDriver, propose: Propose, progress?: Progress) {
   const { budget, seed, timeoutMs } = options
   const { discovery, holdout, initialLimit, validationLimit, validationRepeats } = requestPlan(options)
-  const hashes = new Map<Strategy, string>()
-  for (const id of ids) hashes.set(id, await hash(strategies[id]))
   const initial = await runTrials(discovery, {
     seed, timeoutMs, repeats: 1, strategies: ['baseline', fixed], maxRuns: initialLimit,
   }, execute, progress)
@@ -105,12 +78,13 @@ export async function evolve(options: Settings, execute: TrialDriver, propose: P
 
   async function search(guided: boolean) {
     const arm: Arm = { best: start, spent: 0, stop: 'budget', generations: [] }
-    const history: Strategy[] = [start, start === fixed ? 'baseline' : fixed]
+    const tried = new Set<Strategy>(['baseline', fixed])
+    const scores = [measure(initial, 'baseline'), measure(initial, fixed)]
     let bestRun = initial
     let stalled = 0
     let state = seed
     while (budget - arm.spent >= discovery.length + Number(guided)) {
-      const choices = choicesFor(history, hashes)
+      const choices = choicesFor(selectParents(scores, arm.best), tried)
       if (!choices.length) {
         arm.stop = 'exhausted'
         break
@@ -121,7 +95,8 @@ export async function evolve(options: Settings, execute: TrialDriver, propose: P
         for (let attempt = 1; attempt <= 2; attempt++) {
           arm.spent++
           try {
-            const answer = await propose({ current: arm.best, failures: failures(bestRun, arm.best), choices })
+            const counts = failures(bestRun, arm.best)
+            const answer = await propose({ current: arm.best, failures: counts, categories: failureGroups(counts), choices })
             candidate = choices.find(choice => choice.id === answer.id)
             proposalUsage = answer.usage
             break
@@ -147,7 +122,7 @@ export async function evolve(options: Settings, execute: TrialDriver, propose: P
         seed, timeoutMs, repeats: 1, strategies: [candidate.id], maxRuns: budget - arm.spent,
       }, execute, progress)
       arm.spent += run.records.length
-      const step = { candidate, run, proposalUsage, improved: false }
+      const step: Generation = { candidate, run, proposalUsage, improved: false }
       arm.generations.push(step)
       const groups = groupTrials(run)
       if (groups.incomplete || !groups.versions.has(host)) {
@@ -157,7 +132,14 @@ export async function evolve(options: Settings, execute: TrialDriver, propose: P
       const passed = successes(run, candidate.id)
       const previous = successes(bestRun, arm.best)
       step.improved = passed.size > previous.size && covers(passed, previous)
-      history.push(candidate.id)
+      tried.add(candidate.id)
+      const score = measure(run, candidate.id)
+      const prior = measure(bestRun, arm.best)
+      scores.push(score)
+      step.parents = selectParents(scores, step.improved ? candidate.id : arm.best)
+      step.tokens = score.tokens === null || prior.tokens === null ? null : score.tokens - prior.tokens
+      step.elapsed = score.elapsed - prior.elapsed
+      step.reason = step.improved ? '성공 증가' : !covers(passed, previous) ? '기존 성공 손실' : '추가 성공 없음'
       if (step.improved) {
         arm.best = candidate.id
         bestRun = run
@@ -264,6 +246,12 @@ export function evolutionReport(result: Evolution, offline: boolean) {
       lines.push('| ' + [i + 1, candidate.parents.join(' × '), candidate.id,
         successes(run, candidate.id).size + '/' + discovery.length, improved ? '예' : '아니요'].join(' | ') + ' |')
     })
+    for (const step of arm.generations) {
+      if (!step.reason) continue
+      lines.push('', '- ' + step.candidate.id + ' · ' + step.candidate.changes.join(', ') + ' · ' + step.reason +
+        ' · 토큰 차이 ' + (step.tokens ?? '미측정') + ' · 시간 차이 ' + step.elapsed + 'ms',
+        '  - 다음 부모: ' + step.parents!.join(', '))
+    }
     lines.push('')
   }
   const decision = {

@@ -104,7 +104,7 @@ test('API adapter accepts strict JSON, records measured usage, rejects extra fie
 })
 
 test('same winner is a search tie without suppressing a recommendation', async () => {
-  const settings = { ...config, budget: 7, validationRepeats: 3, seed: 1500 }
+  const settings = { ...config, budget: 7, validationRepeats: 3, seed: 0 }
   const run = await evolve(settings, r => r.strategy === 'full' ? perfect(r) : flat(r), async () => ({ id: 'full', usage: null }))
   expect(run.random?.best).toBe('full')
   expect(assessEvolution(run)).toMatchObject({ recommended: 'full', search: 'tie' })
