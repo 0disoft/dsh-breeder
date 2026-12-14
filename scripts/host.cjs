@@ -6,6 +6,7 @@ const root = path.join(path.dirname(process.execPath), 'resources/app.asar/dsh/n
 const load = name => require(path.join(root, name, 'lib/index.js'))
 const { Context } = load('cordis')
 const { LlmAdapter, createUserMessage } = load('dsh-llm')
+const projectProbe = process.argv[3] === '--project-probe'
 const version = require(path.join(root, 'dsh-agent/package.json')).version
 
 class OfflineModel extends LlmAdapter {
@@ -60,6 +61,7 @@ async function probe(replay) {
     const sessionId = randomUUID()
     const handle = await ctx.agents.create({
       sessionId,
+      meta: projectProbe ? { cwd: replay.cwd } : undefined,
       agentOptions: { provider: 'offline', model: 'fixture' },
       async setup(scope) {
         await scope.plugin(breeder, {
@@ -86,9 +88,10 @@ async function probe(replay) {
       const mod = load('dsh-' + service)
       await ctx.plugin(mod.default ?? mod, {})
     }
+    if (projectProbe) await ctx.plugin(require('..'))
     ctx.llm.registerAdapter(['offline'], model)
     if (replay) {
-      const agent = await start(replay.strategy, replay.task)
+      const agent = await start(projectProbe ? 'baseline' : replay.strategy, replay.task)
       await agent.whenIdle()
       const instruction = breeder.strategies[replay.strategy]
       assert.deepEqual(model.requests, [{ strategies: instruction ? [instruction] : [], tasks: [replay.task] }])

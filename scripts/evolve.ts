@@ -5,11 +5,13 @@ import { version } from '../package.json'
 import { discovery, holdout } from '../src/suite'
 import { evolve, evolutionReport, type Propose } from '../src/evolve'
 import type { TrialDriver } from '../src/benchmark'
+import { active, digest, projectKey, readState, storage } from '../src/project-state'
 import { deepSeek } from '../src/deepseek'
 
 const { values } = parseArgs({
   args: process.argv.slice(2),
   options: {
+    project: { type: 'string' },
     model: { type: 'string' },
     'approve-paid': { type: 'boolean' },
     budget: { type: 'string', default: '21' },
@@ -19,7 +21,9 @@ const { values } = parseArgs({
 const offline = values.model === undefined
 const budget = Number(values.budget)
 const seed = Number(values.seed)
-const limit = discovery.length * 2 + budget * 2 + holdout.length * 4
+const project = values.project ? readState(storage(offline), projectKey(values.project)) : null
+const current = project ? active(project) : undefined
+const limit = discovery.length * 2 + budget * 2 + holdout.length * (project ? 5 : 4)
 const timeoutMs = offline ? 10000 : 30000
 let execute: TrialDriver
 let propose: Propose
@@ -39,12 +43,18 @@ if (offline) {
   execute = client.execute
   propose = client.propose
 }
-const run = await evolve({ seed, budget, timeoutMs }, execute, propose)
+const run = await evolve({ seed, budget, timeoutMs, current }, execute, propose)
 const output = evolutionReport(run, offline)
 const dir = join(import.meta.dir, '../.cache/benchmarks', new Date().toISOString().replaceAll(':', '-'))
 mkdirSync(dir, { recursive: true })
-const records = { kind: 'evolution', model: values.model ?? 'offline-replay', version, ...run }
-writeFileSync(join(dir, 'records.json'), JSON.stringify(records, null, 2))
+const records = { kind: 'evolution', project: project?.key, model: values.model ?? 'offline-replay', version, ...run }
+const evidence = JSON.stringify(records, null, 2)
+writeFileSync(join(dir, 'records.json'), evidence)
+if (project && !offline && output.recommended) {
+  const receipts = join(storage(false), 'receipts', project.key)
+  mkdirSync(receipts, { recursive: true, mode: 0o700 })
+  writeFileSync(join(receipts, digest(evidence)), '', { mode: 0o600 })
+}
 writeFileSync(join(dir, 'report.md'), output.markdown)
 console.log(output.markdown)
 console.log(dir)

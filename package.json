@@ -1,15 +1,28 @@
 {
   "name": "dsh-breeder",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
-  "main": "./dist/index.js",
+  "main": "./dist/project-plugin.js",
   "scripts": {
-    "build": "bun build src/index.ts --target=node --outdir=dist",
+    "build": "bun build src/index.ts src/project-plugin.ts --target=node --outdir=dist",
     "benchmark": "bun run build && bun scripts/benchmark.ts",
     "probe": "bun run build && bun scripts/probe.ts",
     "breed": "bun run benchmark --breed",
     "report": "bun scripts/report.ts",
-    "evolve": "bun run build && bun scripts/evolve.ts"
-  }
+    "evolve": "bun run build && bun scripts/evolve.ts",
+    "project": "bun scripts/project.ts",
+    "probe:project": "bun run build && bun scripts/project-probe.ts",
+    "pack:plugin": "bun run build && bun pm pack --destination .cache"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "files": [
+    "dist/index.js",
+    "dist/project-plugin.js",
+    "cordis.patch.yml"
+  ]
 }

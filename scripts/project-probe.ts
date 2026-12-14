@@ -1,0 +1,38 @@
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { executable, hostScript } from './desktop'
+import { active, commitState, digest, projectKey, readState } from '../src/project-state'
+import { rollback, rollbackPlan } from '../src/project'
+import { strategies } from '../src/index'
+
+// Only this child process sees the temporary home. No real user approvals are read or changed.
+const home = mkdtempSync(join(tmpdir(), 'breeder-project-'))
+const root = join(home, '.dsh-breeder', 'projects')
+const project = join(home, 'project')
+const other = join(home, 'other')
+function check(cwd: string, strategy: keyof typeof strategies) {
+  const probe = spawnSync(executable, ['--expose-internals', hostScript, '--replay', '--project-probe'], {
+    input: JSON.stringify({ task: 'project probe', answer: '{}', strategy, cwd }),
+    env: { ...process.env, USERPROFILE: home, HOME: home, ELECTRON_RUN_AS_NODE: '1' },
+    timeout: 20000, encoding: 'utf8',
+  })
+  if (probe.error) throw probe.error
+  if (probe.status !== 0 || !JSON.parse(probe.stdout).host) throw Error(probe.stderr || 'No host result')
+  console.log('OK', cwd === project ? 'project' : 'other', strategy)
+}
+try {
+  mkdirSync(project)
+  mkdirSync(other)
+  const key = projectKey(project)
+  const state = commitState(root, readState(root, key), [{
+    id: 'full', hash: digest(strategies.full), evidence: 'fixture', approvedAt: new Date().toISOString(),
+  }])
+  check(project, active(state))
+  check(other, 'baseline')
+  rollback(root, key, false, rollbackPlan(state, false).approval)
+  check(project, 'baseline')
+} finally {
+  rmSync(home, { recursive: true, force: true })
+}

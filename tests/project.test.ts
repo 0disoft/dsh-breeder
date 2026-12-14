@@ -1,0 +1,91 @@
+import { afterEach, beforeEach, expect, test } from 'bun:test'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { evolve } from '../src/evolve'
+import { active, commitState, digest, projectKey, readState } from '../src/project-state'
+import { approve, review, rollback, rollbackPlan } from '../src/project'
+import { strategies } from '../src/index'
+import replay from '../scripts/breed.json'
+
+let root: string
+let key: string
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'breeder-state-'))
+  key = projectKey(root)
+})
+afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+async function experiment(current: 'baseline' | 'contract' = 'baseline') {
+  const run = await evolve({ seed: 42, budget: 7, timeoutMs: 1000, current }, request => {
+    const variant = replay[request.id as keyof typeof replay].combined
+    return { host: 'test', patch: request.strategy === 'full' ? { 'solution.ts': variant } : {},
+      usage: null, toolCalls: 0 }
+  }, async () => ({ id: 'full', usage: null }))
+  return { kind: 'evolution', model: 'offline-replay', project: key, ...run }
+}
+
+test('review is read-only and binds approval to project, evidence, strategy and revision', async () => {
+  const source = JSON.stringify(await experiment())
+  const plan = review(root, key, true, source)
+  expect(plan.counts).toEqual([0, 4])
+  expect(plan.hash).toBe(digest(strategies.full))
+  expect(readState(root, key).revision).toBe(0)
+  expect(() => approve(root, key, true, source, '')).toThrow()
+  expect(() => approve(root, key, true, source + ' ', plan.approval)).toThrow()
+  expect(() => approve(root, digest('other'), true, source, plan.approval)).toThrow()
+  const applied = approve(root, key, true, source, plan.approval)
+  expect(active(applied)).toBe('full')
+  expect(() => rollback(root, key, true, plan.approval)).toThrow()
+  const restored = rollback(root, key, true, rollbackPlan(applied, true).approval)
+  expect(active(restored)).toBe('baseline')
+  expect(() => approve(root, key, true, source, plan.approval)).toThrow()
+  expect(() => rollbackPlan(restored, true)).toThrow()
+})
+
+test('prior non-default strategy is tested and restored exactly', async () => {
+  const prior = { id: 'contract' as const, hash: digest(strategies.contract), evidence: 'test', approvedAt: 'earlier' }
+  commitState(root, readState(root, key), [prior])
+  const run = await experiment('contract')
+  expect(run.validation?.config.strategies).toContain('contract')
+  const source = JSON.stringify(run)
+  const plan = review(root, key, true, source)
+  const applied = approve(root, key, true, source, plan.approval)
+  const restored = rollback(root, key, true, rollbackPlan(applied, true).approval)
+  expect(restored.stack).toEqual([prior])
+  expect(active(restored)).toBe('contract')
+})
+
+test('live mode rejects offline, relabeled and modified records without a matching local receipt', async () => {
+  const data = await experiment()
+  expect(() => review(root, key, false, JSON.stringify(data))).toThrow()
+  data.model = 'test-model'
+  const source = JSON.stringify(data)
+  expect(() => review(root, key, false, source)).toThrow()
+  const dir = join(root, 'receipts', key)
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, digest(source)), '')
+  expect(review(root, key, false, source).recommended).toBe('full')
+  expect(() => review(root, key, false, source + ' ')).toThrow()
+})
+
+test('changed hashes and missing validation results cannot be approved', async () => {
+  const data = await experiment()
+  for (const field of ['strategyHash', 'taskHash'] as const) {
+    const changed = structuredClone(data)
+    changed.validation!.records[0][field] = 'changed'
+    expect(() => review(root, key, true, JSON.stringify(changed))).toThrow()
+  }
+  data.validation!.records.pop()
+  expect(() => review(root, key, true, JSON.stringify(data))).toThrow()
+})
+
+test('reject stale writes, incompatible plugin text and a concurrent writer', () => {
+  const original = readState(root, key)
+  const next = commitState(root, original, [])
+  expect(() => commitState(root, original, [])).toThrow()
+  expect(() => commitState(root, next, [{ id: 'full', hash: 'old', evidence: '', approvedAt: '' }])).toThrow()
+  writeFileSync(join(root, key + '.json.lock'), '')
+  expect(() => commitState(root, next, [])).toThrow()
+  expect(readState(root, key)).toEqual(next)
+})

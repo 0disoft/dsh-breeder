@@ -8,7 +8,7 @@ const fixed = 'combined'
 export type Choice = { id: Strategy; parents: Strategy[]; instruction: string }
 export type Feedback = { current: Strategy; failures: Record<string, number>; choices: Choice[] }
 export type Propose = (input: Feedback) => Promise<{ id: unknown; usage: Usage | null }>
-export type Settings = { seed: number; budget: number; timeoutMs: number }
+export type Settings = { seed: number; budget: number; timeoutMs: number; current?: Strategy }
 
 type Generation = {
   candidate: Choice
@@ -154,8 +154,9 @@ export async function evolve(options: Settings, execute: TrialDriver, propose: P
   result.random = await search(false)
   if (result.random.stop === 'incomplete') return result
   const finalists = new Set<Strategy>(['baseline', fixed, result.guided.best, result.random.best])
+  if (options.current) finalists.add(options.current)
   result.validation = await runTrials(holdout, {
-    seed, timeoutMs, repeats: 1, strategies: [...finalists], maxRuns: 4 * holdout.length,
+    seed, timeoutMs, repeats: 1, strategies: [...finalists], maxRuns: Math.max(4, finalists.size) * holdout.length,
   }, execute)
   return result
 }
@@ -194,10 +195,12 @@ export function evolutionReport(result: Evolution, offline: boolean) {
     lines.push('')
   }
   let decision = '판정 보류'
+  let recommended: Strategy | null = null
   if (validation && guided && random) {
     const runs = [initial, ...guided.generations.map(g => g.run), ...random.generations.map(g => g.run), validation]
     const versions = new Set(runs.flatMap(run => run.records.map(row => row.host)).filter(Boolean))
     const required: Strategy[] = [fixed, 'baseline', guided.best, random.best]
+    if (options.current) required.push(options.current)
     const valid = runs.every(run => !groupTrials(run).incomplete) && versions.size === 1 &&
       guided.spent <= options.budget && random.spent <= options.budget &&
       required.every(id => validation.config.strategies.includes(id)) &&
@@ -212,14 +215,17 @@ export function evolutionReport(result: Evolution, offline: boolean) {
       const base = successes(validation, 'baseline')
       const previous = successes(validation, fixed)
       const control = successes(validation, random.best)
-      if (covers(candidate, base) && covers(candidate, previous) &&
+      const current = successes(validation, options.current ?? 'baseline')
+      if (covers(candidate, current) && candidate.size > current.size && covers(candidate, base) && covers(candidate, previous) &&
           candidate.size > Math.max(previous.size, base.size, control.size)) {
+        recommended = guided.best
         decision = '예비 추천: ' + guided.best
       } else {
-        decision = covers(previous, base) ? '우위 없음 · 고정 조합 유지' : '기본 전략 유지'
+        if (options.current) decision = '우위 없음 · 현재 프로젝트 전략 유지'
+        else decision = covers(previous, base) ? '우위 없음 · 고정 조합 유지' : '기본 전략 유지'
       }
     }
   }
   lines.splice(2, 0, '**' + decision + '**', '')
-  return { decision, incomplete: decision === '판정 보류', markdown: lines.join(String.fromCharCode(10)) }
+  return { decision, recommended, incomplete: decision === '판정 보류', markdown: lines.join(String.fromCharCode(10)) }
 }

@@ -1,7 +1,35 @@
 # dsh-breeder
 
 DeepSeek Harness에서 작업 전략을 바꿔가며 같은 과제를 비교하는 실험용 플러그인입니다.
-0.3.0은 세대별 전략 탐색을 지원합니다. 기본값은 고정 응답을 사용하는 오프라인 실행입니다. 임의 코드 실행과 마켓 설치는 지원하지 않습니다.
+0.4.0은 프로젝트별로 검증한 전략을 비교하고 승인 후 적용하거나 한 단계씩 복구합니다. 기본 실험은 고정 응답을 사용하는 오프라인 실행입니다. 임의 코드 실행이나 마켓 배포는 지원하지 않습니다.
+
+## 프로젝트 전략 관리
+
+Windows PowerShell에서 이 저장소를 현재 폴더로 두고 실행하세요. 아래 예제에서 $project는 전략을 적용할 프로젝트의 기존 폴더입니다. 실험은 해당 폴더의 코드를 읽지 않습니다. 내장 검증 과제에서 현재 지시문과 후보를 비교하므로 실제 프로젝트의 품질 향상을 보장하지 않습니다.
+
+### 연습용 비교·적용·복구
+
+~~~powershell
+$project = (Get-Location).Path
+bun run evolve --project $project
+$records = '<출력된 결과 폴더>/records.json'
+bun run project compare --demo --project $project --records $records
+bun run project apply --demo --project $project --records $records --approve <비교에서 받은 코드>
+bun run project status --demo --project $project
+bun run project rollback --demo --project $project
+bun run project rollback --demo --project $project --approve <복구에서 받은 코드>
+~~~
+
+비교와 복구 미리보기는 설정을 바꾸지 않습니다. 현재 전략, 후보의 검증 결과와 지시문을 읽고 승인하세요. 승인 코드는 프로젝트 경로, 설정 변경 번호, 원본 기록과 지시문의 SHA-256을 묶어 계산한 확인값입니다. 내용이 달라지면 다시 비교해야 합니다. 사용자 인증이나 전자서명을 대체하지 않습니다.
+
+### 실제 프로젝트에 사용하기
+
+1. bun run probe:project로 임시 환경을 확인하고 bun run pack:plugin으로 .cache에 로컬 플러그인 패키지를 만듭니다. 실제 앱 프로필에는 자동 설치하지 않습니다. 패키지는 세션의 시스템 지시문만 설정하며 전략 관리 명령은 이 저장소에서 실행합니다.
+2. 아래 API 실행 절차에 --project $project를 추가하세요. 현재 전략을 독립 검증에 포함합니다. 프로젝트 실행은 기본 예산에서 최대 74회입니다. API 자체 호출과 하네스 적용은 별개입니다.
+3. 예비 추천이 나온 경우 위 관리 명령에서 --demo를 빼고 실제 API 실행의 records.json을 지정하세요. 해당 PC에서 이 프로젝트로 생성한 원본 기록만 승인할 수 있습니다. 추천이 없거나 해시가 맞지 않으면 설정을 변경하지 않습니다.
+4. 플러그인을 로드한 하네스에서 승인한 폴더를 작업 경로로 새 세션을 여세요. 상위·하위 경로에는 자동 적용하지 않습니다. 이전 설정으로 복구할 때도 새 세션에서 확인하세요.
+
+실제 설정과 원본 기록 확인 정보는 사용자 홈의 .dsh-breeder/projects, 연습용은 .dsh-breeder/demo에 저장합니다. 플러그인은 실제 설정만 읽고 경로를 찾지 못하거나 승인 당시 지시문이 변경된 경우 추가 지시를 넣지 않습니다. 실험 대상 프로젝트의 파일과 전역 프롬프트는 변경하지 않습니다.
 
 ## 세대별 탐색
 
