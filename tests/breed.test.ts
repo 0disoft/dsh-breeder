@@ -8,7 +8,7 @@ import replay from '../scripts/breed.json'
 
 const config = { seed: 42, repeats: 2, maxRuns: 64, timeoutMs: 10000 }
 const fixture: Driver = ({ id, strategy }) => ({
-  patch: { 'solution.ts': replay[id as keyof typeof replay][strategy] },
+  patch: { 'solution.ts': (replay[id as keyof typeof replay] as Record<string, string>)[strategy] },
   host: 'test', usage: { inputTokens: 10, outputTokens: 2 }, toolCalls: 0,
 })
 

@@ -1,0 +1,18 @@
+import { spawnSync } from 'node:child_process'
+import type { Driver } from '../src/benchmark'
+import { executable, hostScript } from './desktop'
+
+export function replayDriver(replay: Record<string, Record<string, string>>): Driver {
+  return ({ id, strategy, task, timeoutMs }) => {
+    const answer = JSON.stringify({ 'solution.ts': replay[id][strategy] })
+    const result = spawnSync(executable, ['--expose-internals', hostScript, '--replay'], {
+      input: JSON.stringify({ task, strategy, answer }),
+      timeout: timeoutMs,
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+      encoding: 'utf8',
+    })
+    if (result.error?.code === 'ETIMEDOUT') return 'timeout'
+    if (result.error || result.status !== 0) throw new Error('Host failed')
+    return JSON.parse(result.stdout)
+  }
+}

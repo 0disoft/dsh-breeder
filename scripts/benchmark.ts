@@ -1,14 +1,13 @@
-import { spawnSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { benchmark, report, type Driver } from '../src/benchmark'
+import { benchmark, report } from '../src/benchmark'
 import { breed, experimentReport, population } from '../src/breed'
 import { discovery, holdout } from '../src/suite'
 import { tasks } from '../src/tasks'
 import { version } from '../package.json'
 import { createHash } from 'node:crypto'
-import { executable, hostScript } from './desktop'
+import { replayDriver } from './replay'
 
 const { values } = parseArgs({
   args: process.argv.slice(2),
@@ -35,18 +34,7 @@ for (const task of suite) {
     }
   }
 }
-const execute: Driver = ({ id, strategy, task, timeoutMs }) => {
-  const answer = JSON.stringify({ 'solution.ts': replay[id][strategy] })
-  const result = spawnSync(executable, ['--expose-internals', hostScript, '--replay'], {
-    input: JSON.stringify({ task, strategy, answer }),
-    timeout: timeoutMs,
-    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
-    encoding: 'utf8',
-  })
-  if (result.error?.code === 'ETIMEDOUT') return 'timeout'
-  if (result.error || result.status !== 0) throw new Error('Host failed')
-  return JSON.parse(result.stdout)
-}
+const execute = replayDriver(replay)
 
 const config = {
   seed: Number(values.seed), repeats: Number(values.repeats ?? (values.breed ? 2 : 1)),

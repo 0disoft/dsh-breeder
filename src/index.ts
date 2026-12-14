@@ -6,9 +6,14 @@ const parents = {
 } as const
 
 export const parentIds = ['reproduce', 'boundary'] as const
+const contract = 'Check input types, rounding and the specified rejection rules.'
 export const strategies = {
   baseline: '',
   ...parents,
+  contract,
+  reproduceContract: parents.reproduce + ' ' + contract,
+  boundaryContract: parents.boundary + ' ' + contract,
+  full: parents.reproduce + ' ' + parents.boundary + ' ' + contract,
   combined: parentIds.map(id => parents[id]).join(' '),
 } as const
 

@@ -1,0 +1,26 @@
+import { replayDriver } from './replay'
+import { strategies } from '../src/index'
+import type { Propose } from '../src/evolve'
+import fixed from './breed.json'
+
+// A separate synthetic scenario: rounding and port bounds require a contract check.
+const replay: Record<string, Record<string, string>> = {}
+for (const [task, answers] of Object.entries(fixed)) {
+  const row: Record<string, string> = { ...answers }
+  row.contract = row.baseline
+  row.reproduceContract = row.reproduce
+  row.boundaryContract = row.boundary
+  row.full = row.combined
+  if (task === 'page-limit' || task === 'port') {
+    for (const [id, text] of Object.entries(strategies)) {
+      if (!text.includes(strategies.contract)) row[id] = task === 'page-limit' ? 'round' : 'original'
+    }
+  }
+  replay[task] = row
+}
+export const execute = replayDriver(replay)
+export const propose: Propose = async ({ choices, failures }) => {
+  const contract = choices.find(choice => choice.id === 'full')
+  const selected = failures.fraction && contract ? contract : choices[0]
+  return { id: selected.id, usage: null }
+}

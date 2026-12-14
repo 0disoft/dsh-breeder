@@ -34,18 +34,25 @@ export type RecordRow = {
   usage: Usage | null
 }
 
-async function hash(value: string) {
+export async function hash(value: string) {
   const data = new TextEncoder().encode(value)
   const digest = await crypto.subtle.digest('SHA-256', data)
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
 }
 
 export async function benchmark(tasks: Task[], config: Config, run: Driver) {
+  if (!config.strategies.includes('baseline') || config.strategies.length < 2) throw new Error('Invalid strategy set')
+  return runTrials(tasks, config, run)
+}
+
+export type TrialDriver = (request: Request) => ReturnType<Driver> | Promise<ReturnType<Driver>>
+
+export async function runTrials(tasks: Task[], config: Config, run: TrialDriver) {
   const { seed, repeats, maxRuns, timeoutMs } = config
   if (![repeats, maxRuns, timeoutMs].every(n => Number.isSafeInteger(n) && n > 0) ||
       !Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff) throw new Error('Invalid run limits or seed')
   if (!tasks.length || new Set(tasks.map(t => t.id)).size !== tasks.length) throw new Error('Invalid task set')
-  if (!config.strategies.includes('baseline') || config.strategies.length < 2 ||
+  if (!config.strategies.length ||
       new Set(config.strategies).size !== config.strategies.length ||
       config.strategies.some(id => !Object.hasOwn(strategies, id))) throw new Error('Invalid strategy set')
 
@@ -75,7 +82,7 @@ export async function benchmark(tasks: Task[], config: Config, run: Driver) {
           }
           const start = performance.now()
           try {
-            const result = run({ id: task.id, task: input, strategy, timeoutMs })
+            const result = await run({ id: task.id, task: input, strategy, timeoutMs })
             if (result === 'timeout') {
               row.status = 'timeout'
             } else {
