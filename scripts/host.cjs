@@ -29,7 +29,7 @@ class OfflineModel extends LlmAdapter {
       const texts = role => options.messages.filter(message => message.role === role)
         .flatMap(message => message.content.map(block => block.text))
       this.requests.push({
-        strategies: texts('system').filter(text => Object.values(breeder.strategies).includes(text)),
+        strategies: texts('system').filter(text => Object.values(breeder.strategies).includes(text) || text === breeder.strategies[this.replay?.strategy]),
         tasks: texts('user'),
       })
       if (!this.replay && this.requests.length === 1) {

@@ -1,3 +1,4 @@
+import { validationMetrics } from '../src/evaluation'
 import { TrialFailure } from '../src/benchmark'
 import { expect, test } from 'bun:test'
 import { deepSeek } from '../src/deepseek'
@@ -12,6 +13,53 @@ const flat: TrialDriver = () => ({ patch: {}, usage: null, host: 'test', toolCal
 const perfect: TrialDriver = request => ({
   patch: { 'solution.ts': replay[request.id as keyof typeof replay].combined },
   usage: null, host: 'test', toolCalls: 0,
+})
+
+test('compound proposals accept only reviewed clauses and are bound to the evaluated instruction', async () => {
+  const settings = { ...config, rules: true, budget: 7 }
+  const proposal = { id: 'full', when: 'rounding', action: 'adjacent', usage: null }
+  const run = await evolve(settings, r => r.strategy.startsWith('rule:') ? perfect(r) : flat(r), async () => proposal)
+  expect(assessEvolution(run).recommended).toBe('rule:full:rounding:adjacent')
+  run.guided!.generations[0].candidate.instruction = 'modified'
+  expect(assessEvolution(run).outcome).toBe('pending')
+  const invalid = await evolve(settings, flat, async () => ({ ...proposal, action: 'constructor' }))
+  expect(invalid.guided?.stop).toBe('invalid')
+  const disabled = await evolve(config, flat, async () => proposal)
+  expect(disabled.guided?.stop).toBe('invalid')
+})
+
+test('efficiency decisions require measured savings without regression and respect the time threshold', async () => {
+  const run = await evolve({ ...config, seed: 0, goal: 'economy', budget: 7 }, r => ({
+    host: 'fake', toolCalls: 0, patch: { 'solution.ts': replay[r.id as keyof typeof replay].combined },
+    usage: { inputTokens: r.strategy === 'full' ? 80 : 100, outputTokens: 0 },
+  }), async () => ({ id: 'full', usage: null }))
+  for (const row of run.validation!.records) row.elapsedMs = row.strategy === 'full' ? 120 : 100
+  expect(assessEvolution(run).recommended).toBe('full')
+  run.options.goal = 'accuracy'
+  expect(assessEvolution(run).recommended).toBeNull()
+  run.options.goal = 'balanced'
+  expect(assessEvolution(run).recommended).toBeNull()
+  run.options.goal = 'economy'
+  const row = run.validation!.records.find(r => r.strategy === 'full')!
+  row.usage = null
+  expect(assessEvolution(run).recommended).toBeNull()
+  row.usage = { inputTokens: 1, outputTokens: 0 }
+  row.status = 'timeout'
+  expect(assessEvolution(run).recommended).toBeNull()
+})
+
+test('offline discovery shares duplicates but all three validation repetitions execute independently', async () => {
+  let calls = 0
+  const run = await evolve({ ...config, seed: 0, budget: 7, replay: true, validationRepeats: 3 }, r => {
+    calls++
+    return r.strategy === 'full' ? perfect(r) : flat(r)
+  }, async () => ({ id: 'full', usage: null }))
+  expect(run.random!.generations[0].reused).toBe(true)
+  expect(calls).toBe(3 * discovery.length + run.validation!.planned)
+  const metrics = () => validationMetrics(run.validation!, 'baseline').find(m => m.strategy === 'full')!
+  expect(metrics().passAll).toBe(1)
+  run.validation!.records.find(row => row.strategy === 'full')!.status = 'timeout'
+  expect(metrics().passAll).toBe(0.75)
 })
 
 test('charges proposals and stops both arms after two generations without improvement', async () => {

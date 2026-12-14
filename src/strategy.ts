@@ -13,7 +13,8 @@ const legacy = {
   baseline: '00000', reproduce: '10000', boundary: '01000', contract: '00100',
   reproduceContract: '10100', boundaryContract: '01100', full: '11100', combined: '11000',
 }
-type Id = keyof typeof legacy | `s-${number}`
+type Base = keyof typeof legacy | `s-${number}`
+type Id = Base | `rule:${string}`
 const codes = new Map<string, Id>(Object.entries(legacy).map(([id, code]) => [code, id as Id]))
 let combinations = ['']
 for (const field of fields) {
@@ -28,9 +29,28 @@ for (const [code, id] of codes) {
   specs[id] = Object.freeze(spec)
   rendered[id] = fields.map(field => instructions[field][spec[field]]).filter(Boolean).join(' ')
 }
+// Compound IDs are self-contained: replay and the host rebuild only reviewed clauses.
+export const conditions = { rounding: 'When rounding is involved', boundary: 'For range limits', input: 'When validating input', regression: 'When changing existing behavior' }
+export const actions = { adjacent: 'check examples immediately on both sides of the threshold.', invalid: 'verify rejection of invalid inputs.', preserve: 'compare previously passing examples against the original behavior.' }
+export const strategyIds = Object.keys(rendered) as Base[]
+export function baseOf(id: Id) { return (id.startsWith('rule:') ? id.split(':')[1] : id) as Base }
+for (const base of strategyIds) {
+  for (const [when, condition] of Object.entries(conditions)) {
+    for (const [action, instruction] of Object.entries(actions)) {
+      const id = 'rule:' + base + ':' + when + ':' + action
+      Object.defineProperty(specs, id, { value: specs[base] })
+      Object.defineProperty(rendered, id, { value: [rendered[base], condition + ', ' + instruction].filter(Boolean).join(' ') })
+    }
+  }
+}
 export const strategySpecs = Object.freeze(specs)
 export const strategies = Object.freeze(rendered)
-export const strategyIds = Object.keys(strategies) as Id[]
+export function ruleChoice(base: Choice, when: unknown, action: unknown): Choice | undefined {
+  if (typeof when !== 'string' || typeof action !== 'string' || !Object.hasOwn(conditions, when) || !Object.hasOwn(actions, action)) return
+  const id: Id = `rule:${base.id}:${when}:${action}`
+  if (!Object.hasOwn(strategies, id)) return
+  return { ...base, id, instruction: strategies[id], changes: [...base.changes, when + ' → ' + action] }
+}
 
 export function strategyDefinition(id: Id) {
   return JSON.stringify([strategySpecs[id], strategies[id]])

@@ -8,6 +8,14 @@ export function validationMetrics(run: Run, reference: Strategy, prices?: { inpu
   return run.config.strategies.map(strategy => {
     const rows = run.records.filter(row => row.strategy === strategy)
     const passed = rows.filter(row => row.status === 'pass')
+    const outcomes = new Map<string, boolean[]>()
+    for (const row of rows.filter(row => row.status !== 'error')) {
+      const attempts = outcomes.get(row.id) ?? []
+      attempts.push(row.status === 'pass')
+      outcomes.set(row.id, attempts)
+    }
+    const passAll = run.config.repeats > 1 && outcomes.size ? [...outcomes.values()].filter(attempts =>
+      attempts.length === run.config.repeats && attempts.every(Boolean)).length / outcomes.size : null
     const durations = new Map<string, number>()
     let tokens = 0, cost = 0
     for (const row of rows) {
@@ -21,7 +29,7 @@ export function validationMetrics(run: Run, reference: Strategy, prices?: { inpu
     }
     const times = [...durations.values()].sort((a, b) => a - b)
     const measured = passed.length > 0 && rows.every(row => row.usage)
-    return { strategy, firstPass: passed.filter(row => row.attempt === 1).length / pairs.size,
+    return { strategy, passAll, firstPass: passed.filter(row => row.attempt === 1).length / pairs.size,
       regression: priorPasses ? compare(pairs, strategy, reference).losses / priorPasses : null,
       p95: times[Math.ceil(times.length * 0.95) - 1], tokensPerPass: measured ? tokens / passed.length : null,
       usdPerPass: measured && prices?.inputPrice && prices.outputPrice ? cost / passed.length : null }

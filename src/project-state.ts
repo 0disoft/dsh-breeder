@@ -24,7 +24,7 @@ export function storage(demo: boolean) {
   return join(homedir(), '.dsh-breeder', demo ? 'demo' : 'projects')
 }
 
-export type Selection = { id: Strategy; hash: string; evidence: string; approvedAt: string }
+export type Selection = { instruction?: string; id: Strategy; hash: string; evidence: string; approvedAt: string }
 export type State = { key: string; revision: number; stack: Selection[] }
 
 export function readState(root: string, key: string): State {
@@ -41,7 +41,8 @@ export function readState(root: string, key: string): State {
 export function active(state: State): Strategy {
   if (!state.stack.length) return 'baseline'
   const entry = state.stack.at(-1)!
-  if (!Object.hasOwn(strategies, entry.id) || digest(strategies[entry.id]) !== entry.hash) {
+  if (!Object.hasOwn(strategies, entry.id) || digest(strategies[entry.id]) !== entry.hash ||
+      (entry.id.startsWith('rule:') && entry.instruction !== strategies[entry.id])) {
     throw new Error('승인 당시 지시문과 현재 버전이 다릅니다. 복구가 필요합니다.')
   }
   return entry.id

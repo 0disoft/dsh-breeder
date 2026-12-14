@@ -34,8 +34,9 @@ for (const [index, task] of [...repairDiscovery, ...repairHoldout].entries()) {
     [id, spec[field] ? repairAnswers[task.id] : task.original]))
 }
 export const execute = replayDriver(replay)
-export const propose: Propose = async ({ choices, failures }) => {
+export const propose: Propose = async ({ choices, failures, rules }) => {
   const contract = choices.find(choice => choice.id === 'full')
   const selected = failures.fraction && contract ? contract : choices[0]
+  if (rules) return { id: selected.id, when: failures.fraction ? 'rounding' : 'regression', action: failures.fraction ? 'adjacent' : 'preserve', usage: null }
   return { id: selected.id, usage: null }
 }

@@ -67,7 +67,7 @@ export function review(root: string, key: string, demo: boolean, source: string)
 export function approve(root: string, key: string, demo: boolean, source: string, approval: string) {
   const plan = review(root, key, demo, source)
   if (approval !== plan.approval) throw new Error('승인 코드가 일치하지 않습니다. 다시 비교하세요.')
-  const next = { id: plan.recommended, hash: plan.hash, evidence: plan.evidence, approvedAt: new Date().toISOString() }
+  const next = { instruction: strategies[plan.recommended], id: plan.recommended, hash: plan.hash, evidence: plan.evidence, approvedAt: new Date().toISOString() }
   return commitState(root, plan.before, [...plan.before.stack, next])
 }
 

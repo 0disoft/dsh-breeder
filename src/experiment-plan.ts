@@ -5,7 +5,7 @@ import { digest } from './project-state'
 
 export const numberFlags = ['seed', 'budget', 'validation-repeats', 'retry-reserve', 'max-requests', 'max-tokens', 'max-cost', 'input-price', 'output-price'] as const
 export const modelFlags = ['model', 'optimizer', 'judge'] as const
-type Input = Partial<Record<typeof numberFlags[number] | typeof modelFlags[number] | 'suite', string>>
+type Input = Partial<Record<typeof numberFlags[number] | typeof modelFlags[number] | 'suite' | 'goal' | 'rules', string>>
 export const nativeEndpoint = 'https://api.deepseek.com/chat/completions'
 
 // Endpoints and credentials come from the server environment only, never from the browser.
@@ -32,7 +32,10 @@ export function experimentPlan(input: Input, current?: Settings['current'], proj
   if (projectSpec && worker && (worker.endpoint !== nativeEndpoint || !/^[a-zA-Z0-9._-]{1,80}$/.test(worker.model) || input['max-tokens'] || input['max-cost'])) {
     throw Error('프로젝트 하네스 검증은 기본 DeepSeek 작업 모델과 요청 횟수 제한만 지원합니다.')
   }
-  const options: Settings = { projectSpec, suite, current, timeoutMs: offline ? 10000 : 30000, seed: number('seed') ?? 42,
+  const goal = input.goal ?? 'accuracy'
+  if (goal !== 'accuracy' && goal !== 'balanced' && goal !== 'economy') throw Error('최적화 목표를 확인하세요.')
+  if (input.rules !== undefined && !['on', 'off'].includes(input.rules)) throw Error('규칙 생성 설정을 확인하세요.')
+  const options: Settings = { goal, rules: input.rules === 'on', replay: offline, projectSpec, suite, current, timeoutMs: offline ? 10000 : 30000, seed: number('seed') ?? 42,
     budget: number('budget') ?? (suiteFor(suite).discovery.length + 1) * 3,
     retryReserve: number('retry-reserve') ?? 1, validationRepeats: number('validation-repeats') ?? 1 }
   if (!Number.isSafeInteger(options.seed)) throw Error('시드는 정수여야 합니다.')

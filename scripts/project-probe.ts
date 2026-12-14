@@ -39,6 +39,12 @@ try {
   check(other, 'baseline')
   rollback(root, key, false, rollbackPlan(state, false).approval)
   check(project, 'baseline')
+  const id = 'rule:full:rounding:adjacent'
+  const instruction = strategies[id]
+  const generated = commitState(root, readState(root, key), [{
+    id, instruction, hash: digest(instruction), evidence: 'fixture', approvedAt: new Date().toISOString(),
+  }])
+  check(project, active(generated))
 } finally {
   rmSync(home, { recursive: true, force: true })
 }

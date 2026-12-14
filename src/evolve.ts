@@ -4,15 +4,17 @@ import { TrialFailure, type Progress, runTrials, type Run, type Strategy, type T
 import { type Usage } from './index'
 import { suiteFor, type Suite } from './suite'
 
-import { choicesFor, type Choice } from './strategy'
+import { actions, baseOf, conditions, ruleChoice, strategies, choicesFor, type Choice } from './strategy'
 export type { Choice } from './strategy'
 import { selectParents, measure, failureGroups } from './population'
 const fixed = 'combined'
-export type Feedback = { projectTasks?: string[]; current: Strategy; failures: Record<string, number>; categories?: Record<string, number>; choices: Choice[] }
-export type Propose = (input: Feedback) => Promise<{ id: unknown; usage: Usage | null }>
-export type Settings = { projectSpec?: ProjectSpec; seed: number; budget: number; timeoutMs: number; current?: Strategy; suite?: Suite; retryReserve?: number; validationRepeats?: number }
+export type Goal = 'accuracy' | 'balanced' | 'economy'
+export type Feedback = { rules?: { conditions: typeof conditions; actions: typeof actions }; goal?: Goal; projectTasks?: string[]; current: Strategy; failures: Record<string, number>; categories?: Record<string, number>; choices: Choice[] }
+export type Propose = (input: Feedback) => Promise<{ id: unknown; when?: unknown; action?: unknown; usage: Usage | null }>
+export type Settings = { goal?: Goal; rules?: boolean; replay?: boolean; projectSpec?: ProjectSpec; seed: number; budget: number; timeoutMs: number; current?: Strategy; suite?: Suite; retryReserve?: number; validationRepeats?: number }
 
 type Generation = {
+  reused?: boolean
   candidate: Choice
   proposalUsage: Usage | null
   parents?: Strategy[]
@@ -77,6 +79,8 @@ export async function evolve(options: Settings, execute: TrialDriver, propose: P
   const baseline = successes(initial, 'baseline')
   const start = covers(successes(initial, fixed), baseline) ? fixed : 'baseline'
 
+  // Only exact duplicates within this deterministic discovery run can be shared.
+  const cache = new Map<Strategy, Run>()
   async function search(guided: boolean) {
     const arm: Arm = { best: start, spent: 0, stop: 'budget', generations: [] }
     const tried = new Set<Strategy>(['baseline', fixed])
@@ -97,8 +101,13 @@ export async function evolve(options: Settings, execute: TrialDriver, propose: P
           arm.spent++
           try {
             const counts = failures(bestRun, arm.best)
-            const answer = await propose({ projectTasks: options.projectSpec?.focus, current: arm.best, failures: counts, categories: failureGroups(counts), choices })
+            const answer = await propose({ goal: options.goal, rules: options.rules ? { conditions, actions } : undefined,
+              projectTasks: options.projectSpec?.focus, current: arm.best, failures: counts, categories: failureGroups(counts), choices })
             candidate = choices.find(choice => choice.id === answer.id)
+            if (candidate && (answer.when !== undefined || answer.action !== undefined)) {
+              candidate = options.rules ? ruleChoice(candidate, answer.when, answer.action) : undefined
+            }
+            if (candidate && tried.has(candidate.id)) candidate = undefined
             proposalUsage = answer.usage
             break
           } catch (error) {
@@ -119,28 +128,34 @@ export async function evolve(options: Settings, execute: TrialDriver, propose: P
         arm.stop = 'invalid'
         break
       }
-      const run = await runTrials(discovery, {
+      const cached = options.replay ? cache.get(candidate.id) : undefined
+      const run = cached ?? await runTrials(discovery, {
         seed, timeoutMs, repeats: 1, strategies: [candidate.id], maxRuns: budget - arm.spent,
       }, execute, progress)
       arm.spent += run.records.length
-      const step: Generation = { candidate, run, proposalUsage, improved: false }
+      const step: Generation = { reused: !!cached, candidate, run, proposalUsage, improved: false }
       arm.generations.push(step)
       const groups = groupTrials(run)
       if (groups.incomplete || !groups.versions.has(host)) {
         arm.stop = 'incomplete'
         break
       }
+      if (options.replay && !cached && run.records.length === discovery.length) cache.set(candidate.id, run)
       const passed = successes(run, candidate.id)
       const previous = successes(bestRun, arm.best)
       step.improved = passed.size > previous.size && covers(passed, previous)
       tried.add(candidate.id)
+      tried.add(baseOf(candidate.id))
       const score = measure(run, candidate.id)
       const prior = measure(bestRun, arm.best)
+      const cheaper = score.tokens !== null && prior.tokens !== null && prior.tokens > 0 && score.tokens <= prior.tokens * 0.9
+      if (options.goal && options.goal !== 'accuracy' && cheaper && passed.size > 0 && passed.size === previous.size && covers(passed, previous) &&
+          (options.goal === 'economy' || score.elapsed <= prior.elapsed * 1.1)) step.improved = true
       scores.push(score)
       step.parents = selectParents(scores, step.improved ? candidate.id : arm.best)
       step.tokens = score.tokens === null || prior.tokens === null ? null : score.tokens - prior.tokens
       step.elapsed = score.elapsed - prior.elapsed
-      step.reason = step.improved ? '성공 증가' : !covers(passed, previous) ? '기존 성공 손실' : '추가 성공 없음'
+      step.reason = step.improved ? (passed.size > previous.size ? '성공 증가' : '동일 성공 · 토큰 절감') : !covers(passed, previous) ? '기존 성공 손실' : '추가 성공 없음'
       if (step.improved) {
         arm.best = candidate.id
         bestRun = run
@@ -180,7 +195,7 @@ export function assessEvolution(result: Evolution) {
   const { options, guided, random, validation, initial } = result
   const { discovery, holdout } = suiteFor(options.suite)
   const pending = { outcome: 'pending', recommended: null, search: 'inconclusive' } as const
-  if (!validation || !guided || !random) return pending
+  if (!validation || !guided || !random || !['accuracy','balanced','economy'].includes(options.goal ?? 'accuracy')) return pending
   const runs = [initial, ...guided.generations.map(g => g.run), ...random.generations.map(g => g.run), validation]
   const hosts = new Set(runs.flatMap(run => run.records.map(row => row.host)).filter(Boolean))
   const required = new Set<Strategy>(['baseline', fixed, guided.best, random.best])
@@ -198,6 +213,8 @@ export function assessEvolution(result: Evolution) {
     if (arm.spent !== counted + (arm.proposalRetries ?? 0)) return pending
     for (const step of arm.generations) {
       if (!matchesSuite(step.run, ids, [step.candidate.id])) return pending
+      if (step.candidate.id.startsWith('rule:') && (!options.rules || arm !== guided ||
+          !Object.hasOwn(strategies, step.candidate.id) || strategies[step.candidate.id] !== step.candidate.instruction)) return pending
     }
   }
   const { pairs } = groupTrials(validation)
@@ -208,13 +225,29 @@ export function assessEvolution(result: Evolution) {
     guided.spent < random.spent ? 'guided' : 'random'
   // Neither arm owns the recommendation. Require no lost pass against any reference.
   const references = new Set<Strategy>([current, 'baseline', fixed])
-  const candidates = [...new Set([guided.best, random.best])].filter(candidate =>
-    [...references].every(id => {
-      const delta = compare(pairs, candidate, id)
-      return delta.losses === 0 && delta.wins > 0
-    }))
-  const recommended = candidates.length === 1 ? candidates[0] : candidates.length === 2 && control.wins !== control.losses
-    ? (control.wins > control.losses ? guided.best : random.best) : null
+  const goal = options.goal ?? 'accuracy'
+  const costEffective = (candidate: Strategy, reference: Strategy) => {
+    const a = measure(validation, candidate)
+    const b = measure(validation, reference)
+    return a.passed > 0 && a.tokens !== null && b.tokens !== null && b.tokens > 0 && a.tokens <= b.tokens * 0.9 &&
+      (goal === 'economy' || a.elapsed <= b.elapsed * 1.1)
+  }
+  const candidates = [...new Set([guided.best, random.best])].filter(candidate => {
+    if (candidate === current) return false
+    const comparisons = [...references].map(id => compare(pairs, candidate, id))
+    if (comparisons.some(delta => delta.losses > 0)) return false
+    if (comparisons.every(delta => delta.wins > 0)) return true
+    return goal !== 'accuracy' && !options.replay && compare(pairs, candidate, current).wins === 0 && costEffective(candidate, current)
+  })
+  let recommended: Strategy | null = candidates.length === 1 ? candidates[0] : null
+  if (candidates.length === 2) {
+    const [a, b] = candidates
+    if (control.wins !== control.losses) recommended = control.wins > control.losses ? a : b
+    else if (goal !== 'accuracy' && !options.replay && !control.losses) {
+      if (costEffective(a,b)) recommended = a
+      else if (costEffective(b,a)) recommended = b
+    }
+  }
   if (recommended && options.projectSpec && !verified(options.projectSpec, result.projectCheck, current, recommended)) return pending
   if (recommended) return { outcome: 'recommend' as const, recommended, search }
   if (options.current) return { outcome: 'current' as const, recommended: null, search }
@@ -231,10 +264,12 @@ export function evolutionReport(result: ReportData, offline: boolean) {
   const { options, guided, random, validation, initial } = result
   const { discovery, holdout } = suiteFor(options.suite)
   const { outcome, recommended, search } = assessEvolution(result)
-  const calls = initial.records.length + (guided?.spent ?? 0) + (random?.spent ?? 0) + (validation?.records.length ?? 0)
+  const skipped = random?.generations.filter(step => step.reused).reduce((sum, step) => sum + step.run.records.length, 0) ?? 0
+  const calls = initial.records.length + (guided?.spent ?? 0) + (random?.spent ?? 0) + (validation?.records.length ?? 0) - skipped
   const lines = ['# Breeder 세대별 탐색', '', offline ? '고정 응답과 규칙 기반 제안입니다. 모델 성능 측정이 아닙니다.' :
     'API 직접 비교입니다.', '',
     '평가: ' + (options.suite ?? 'smoke') + ' · 시드: ' + options.seed + ' · 탐색·독립 검증 요청: ' + calls + ' · 탐색별 상한: ' + options.budget, '']
+  lines.push('목표: ' + (options.goal ?? 'accuracy') + ' · 오프라인 중복 평가 생략: ' + skipped + '건')
   if (options.projectSpec) {
     lines.push('프로젝트 검증: ' + options.projectSpec.focus.join(', '))
     for (const row of result.projectCheck?.rows ?? []) {
@@ -298,10 +333,22 @@ export function evolutionReport(result: ReportData, offline: boolean) {
     const candidate = recommended ?? guided!.best
     const reference = options.current ?? 'baseline'
     const pct = (rate: number | null) => rate === null ? '—' : (rate * 100).toFixed(1) + '%'
-    lines.push('', '| 전략 | 첫 시도 성공률 | 회귀율 | P95 실행 시간 | 성공당 토큰 | 성공당 USD(추정) |', '|---|---:|---:|---:|---:|---:|')
+    lines.push('', '| 전략 | 첫 시도 성공률 | Pass^' + repeats + ' | 회귀율 | P95 실행 시간 | 성공당 토큰 | 성공당 USD(추정) |', '|---|---:|---:|---:|---:|---:|---:|')
     for (const m of validationMetrics(validation, reference, result.spending?.limits)) {
-      lines.push('| ' + [m.strategy, pct(m.firstPass), pct(m.regression), m.p95 + 'ms',
+      lines.push('| ' + [m.strategy, pct(m.firstPass), pct(m.passAll), pct(m.regression), m.p95 + 'ms',
         offline ? '—' : m.tokensPerPass?.toFixed(1) ?? '—', offline ? '—' : m.usdPerPass?.toFixed(6) ?? '—'].join(' | ') + ' |')
+    }
+    if (recommended) {
+      const before = measure(validation, reference)
+      const after = measure(validation, recommended)
+      const gap = (id: Strategy) => {
+        const discoveryRun = [...guided!.generations, ...random!.generations].find(step => step.candidate.id === id)?.run
+        if (!discoveryRun) return '—'
+        return ((measure(discoveryRun, id).passed / discovery.length - measure(validation, id).passed / total) * 100).toFixed(1) + '%p'
+      }
+      lines.push('추천 후보의 탐색 − 독립 검증 성공률: ' + gap(recommended))
+      lines.push('', '추천 근거: 통과 ' + before.passed + ' → ' + after.passed + ' · 토큰 ' + (before.tokens ?? '미측정') + ' → ' + (after.tokens ?? '미측정') +
+        ' · 실행 시간 ' + before.elapsed + ' → ' + after.elapsed + 'ms', '추천 지시문: ' + strategies[recommended])
     }
     const stats = pairedRates(groupTrials(validation).pairs, candidate, reference)
     const pp = (rate: number) => (100 * rate).toFixed(1) + '%p'

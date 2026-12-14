@@ -26,6 +26,7 @@ const { values } = parseArgs({
     'max-requests': { type: 'string' }, 'max-tokens': { type: 'string' }, 'max-cost': { type: 'string' },
     'input-price': { type: 'string' }, 'output-price': { type: 'string' },
     budget: { type: 'string' },
+    goal: { type: 'string' }, rules: { type: 'string' },
     suite: { type: 'string', default: 'smoke' },
     'validation-repeats': { type: 'string', default: '1' },
     'retry-reserve': { type: 'string', default: '1' },
@@ -91,7 +92,7 @@ if (plan && current) {
     const maximum = 16 * plan.tasks.length
     if (spending.requests + maximum > spending.limits.requests) throw Error('하네스 검증 요청 예산이 부족합니다.')
     session.markPending()
-    const result = await runHarness(plan.tasks, [current, recommended], values.model)
+    const result = await runHarness(plan.tasks, [current, recommended], values.model, offline ? 2 : 1)
     if (roles && !result.version?.endsWith('/' + run.initial.records.find(r => r.host)?.host?.replace('deepseek-api:', ''))) throw Error('하네스 모델 불일치')
     spending.requests += result.rows.reduce((sum, row) => sum + row.requests, 0)
     run.projectCheck = { ...result, hash: plan.spec.hash }
