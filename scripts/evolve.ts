@@ -25,7 +25,7 @@ const { values } = parseArgs({
     'approve-paid': { type: 'boolean' },
     'max-requests': { type: 'string' }, 'max-tokens': { type: 'string' }, 'max-cost': { type: 'string' },
     'input-price': { type: 'string' }, 'output-price': { type: 'string' },
-    budget: { type: 'string' },
+    adaptive: { type: 'string' }, concurrency: { type: 'string' }, budget: { type: 'string' },
     goal: { type: 'string' }, rules: { type: 'string' },
     suite: { type: 'string', default: 'smoke' },
     'validation-repeats': { type: 'string', default: '1' },
@@ -69,6 +69,7 @@ const resume = values.resume
 if (resume !== undefined && !/^[a-zA-Z0-9_-]+[.][a-zA-Z0-9_-]+$/.test(resume)) throw Error('Invalid run ID')
 const pause = values['pause-after'] === undefined ? undefined : Number(values['pause-after'])
 if (pause !== undefined && (!Number.isSafeInteger(pause) || pause < 1)) throw Error('Invalid pause point')
+if (pause && options.concurrency !== 1) throw Error('일시 중지는 동시 실행 1에서만 지원합니다.')
 const fresh = resume ? null : journal(metadata, experiments)
 const dir = fresh?.dir ?? runDir(resume!)
 if (resume && !existsSync(join(dir, 'checkpoint.json'))) throw Error('Missing checkpoint')

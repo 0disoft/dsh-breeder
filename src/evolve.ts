@@ -1,17 +1,17 @@
 import { verified, type ProjectCheck, type ProjectSpec } from './project-validation'
-import { validationMetrics, pairedRates, compare, consistentHashes, groupTrials, matchesSuite } from './evaluation'
+import { frontier, validationMetrics, pairedRates, compare, consistentHashes, groupTrials, matchesSuite } from './evaluation'
 import { TrialFailure, type Progress, runTrials, type Run, type Strategy, type TrialDriver } from './benchmark'
 import { type Usage } from './index'
 import { suiteFor, type Suite } from './suite'
 
-import { compose, actions, baseOf, conditions, ruleChoice, strategies, choicesFor, type Choice } from './strategy'
+import { editsFor, compose, actions, baseOf, conditions, ruleChoice, strategies, choicesFor, type Choice } from './strategy'
 export type { Choice } from './strategy'
 import { selectParents, measure, failureGroups } from './population'
 const fixed = 'combined'
 export type Goal = 'accuracy' | 'balanced' | 'economy'
 export type Feedback = { rules?: { conditions: typeof conditions; actions: typeof actions }; goal?: Goal; projectTasks?: string[]; current: Strategy; failures: Record<string, number>; categories?: Record<string, number>; choices: Choice[] }
 export type Propose = (input: Feedback) => Promise<{ id: unknown; steps?: unknown; when?: unknown; action?: unknown; usage: Usage | null }>
-export type Settings = { goal?: Goal; rules?: boolean; replay?: boolean; projectSpec?: ProjectSpec; seed: number; budget: number; timeoutMs: number; current?: Strategy; suite?: Suite; retryReserve?: number; validationRepeats?: number }
+export type Settings = { adaptive?: boolean; concurrency?: number; goal?: Goal; rules?: boolean; replay?: boolean; projectSpec?: ProjectSpec; seed: number; budget: number; timeoutMs: number; current?: Strategy; suite?: Suite; retryReserve?: number; validationRepeats?: number }
 
 type Generation = {
   reused?: boolean
@@ -53,6 +53,7 @@ function failures(run: Run, id: Strategy) {
 }
 
 export function requestPlan(options: Settings) {
+  if (![1,2,3,4].includes(options.concurrency ?? 1)) throw Error('Concurrency must be 1..4')
   const { budget, retryReserve = 1, validationRepeats = 1 } = options
   if (!Number.isInteger(validationRepeats) || validationRepeats < 1 || validationRepeats > 10) {
     throw Error('Validation repeats must be 1..10')
@@ -72,7 +73,7 @@ export async function evolve(options: Settings, execute: TrialDriver, propose: P
   const { budget, seed, timeoutMs } = options
   const { discovery, holdout, initialLimit, validationLimit, validationRepeats } = requestPlan(options)
   const initial = await runTrials(discovery, {
-    seed, timeoutMs, repeats: 1, strategies: ['baseline', fixed], maxRuns: initialLimit,
+    concurrency: options.concurrency, seed, timeoutMs, repeats: 1, strategies: ['baseline', fixed], maxRuns: initialLimit,
   }, execute, progress)
   const initialGroups = groupTrials(initial)
   const host = [...initialGroups.versions][0]
@@ -89,7 +90,13 @@ export async function evolve(options: Settings, execute: TrialDriver, propose: P
     let stalled = 0
     let state = seed
     while (budget - arm.spent >= discovery.length + Number(guided)) {
-      const choices = choicesFor(selectParents(scores, arm.best), tried)
+      const parents = selectParents(scores, arm.best)
+      const choices = choicesFor(parents, tried)
+      if (options.adaptive && guided) {
+        const edits = editsFor(arm.best, parents, tried)
+        const texts = new Set(edits.map(choice => choice.instruction))
+        choices.splice(0, choices.length, ...edits, ...choices.filter(choice => !texts.has(choice.instruction)))
+      }
       if (!choices.length) {
         arm.stop = 'exhausted'
         break
@@ -130,10 +137,12 @@ export async function evolve(options: Settings, execute: TrialDriver, propose: P
         break
       }
       const cached = options.replay ? cache.get(candidate.id) : undefined
+      const previous = successes(bestRun, arm.best)
+      const prune = options.adaptive && !candidate.changes[0]?.startsWith('제거:')
       const run = cached ?? await runTrials(discovery, {
         phase: guided ? 'guided' : 'random',
-        seed, timeoutMs, repeats: 1, strategies: [candidate.id], maxRuns: budget - arm.spent,
-      }, execute, progress)
+        concurrency: options.concurrency, seed, timeoutMs, repeats: 1, strategies: [candidate.id], maxRuns: budget - arm.spent,
+      }, execute, progress, prune ? previous : undefined)
       arm.spent += run.records.length
       const step: Generation = { reused: !!cached, candidate, run, proposalUsage, improved: false }
       arm.generations.push(step)
@@ -142,9 +151,13 @@ export async function evolve(options: Settings, execute: TrialDriver, propose: P
         arm.stop = 'incomplete'
         break
       }
-      if (options.replay && !cached && run.records.length === discovery.length) cache.set(candidate.id, run)
+      if (options.replay && !cached && !run.pruned && run.records.length === discovery.length) cache.set(candidate.id, run)
       const passed = successes(run, candidate.id)
-      const previous = successes(bestRun, arm.best)
+      if (run.pruned) {
+        tried.add(candidate.id)
+        if (++stalled === 2) { arm.stop = 'stalled'; break }
+        continue
+      }
       step.improved = passed.size > previous.size && covers(passed, previous)
       tried.add(candidate.id)
       tried.add(baseOf(candidate.id))
@@ -182,7 +195,7 @@ export async function evolve(options: Settings, execute: TrialDriver, propose: P
   if (options.current) finalists.add(options.current)
   result.validation = await runTrials(holdout, {
     phase: 'validation',
-    seed, timeoutMs, repeats: validationRepeats, strategies: [...finalists], maxRuns: validationLimit(finalists.size),
+    concurrency: options.concurrency, seed, timeoutMs, repeats: validationRepeats, strategies: [...finalists], maxRuns: validationLimit(finalists.size),
   }, execute, progress)
   return result
 }
@@ -198,7 +211,7 @@ export function assessEvolution(result: Evolution) {
   const { options, guided, random, validation, initial } = result
   const { discovery, holdout } = suiteFor(options.suite)
   const pending = { outcome: 'pending', recommended: null, search: 'inconclusive' } as const
-  if (!validation || !guided || !random || !['accuracy','balanced','economy'].includes(options.goal ?? 'accuracy')) return pending
+  if (!validation || validation.pruned || initial.pruned || !guided || !random || !['accuracy','balanced','economy'].includes(options.goal ?? 'accuracy')) return pending
   const runs = [initial, ...guided.generations.map(g => g.run), ...random.generations.map(g => g.run), validation]
   const hosts = new Set(runs.flatMap(run => run.records.map(row => row.host)).filter(Boolean))
   const required = new Set<Strategy>(['baseline', fixed, guided.best, random.best])
@@ -214,9 +227,17 @@ export function assessEvolution(result: Evolution) {
     if (arm.stop === 'invalid' || arm.stop === 'incomplete' || arm.spent > options.budget) return pending
     const counted = arm.generations.reduce((sum, g) => sum + g.run.records.length + Number(arm === guided), 0)
     if (arm.spent !== counted + (arm.proposalRetries ?? 0)) return pending
+    const base = successes(initial, 'baseline')
+    const combined = successes(initial, fixed)
+    let protectedIds = covers(combined, base) ? combined : base
     for (const step of arm.generations) {
-      if (!matchesSuite(step.run, ids, [step.candidate.id])) return pending
-      if ((step.candidate.id.startsWith('doc:') || step.candidate.id.startsWith('rule:')) && (!options.rules || arm !== guided ||
+      if (step.run.pruned) {
+        if (!options.adaptive || step.improved || step.candidate.id === arm.best || step.run.planned >= ids.length ||
+            !step.run.records.some(row => protectedIds.has(row.id) && row.status !== 'pass' && row.status !== 'error') ||
+            !matchesSuite(step.run, ids.slice(0,step.run.planned), [step.candidate.id])) return pending
+      } else if (!matchesSuite(step.run, ids, [step.candidate.id])) return pending
+      if (step.improved) protectedIds = successes(step.run, step.candidate.id)
+      if ((step.candidate.id.startsWith('doc:') || step.candidate.id.startsWith('rule:')) && ((!options.rules && !(options.adaptive && step.candidate.id.includes(':~') && !step.candidate.id.includes('.'))) || arm !== guided ||
           !Object.hasOwn(strategies, step.candidate.id) || strategies[step.candidate.id] !== step.candidate.instruction)) return pending
     }
   }
@@ -303,7 +324,7 @@ export function evolutionReport(result: ReportData, offline: boolean) {
       '| 세대 | 부모 | 후보 | 통과 | 개선 |', '|---|---|---|---|---|')
     arm.generations.forEach(({ candidate, run, improved }, i) => {
       lines.push('| ' + [i + 1, candidate.parents.join(' × '), candidate.id,
-        successes(run, candidate.id).size + '/' + discovery.length, improved ? '예' : '아니요'].join(' | ') + ' |')
+        successes(run, candidate.id).size + '/' + run.planned, run.pruned ? '회귀로 조기 중단' : improved ? '예' : '아니요'].join(' | ') + ' |')
     })
     for (const step of arm.generations) {
       if (!step.reason) continue
@@ -335,6 +356,8 @@ export function evolutionReport(result: ReportData, offline: boolean) {
     }
     const candidate = recommended ?? guided!.best
     const reference = options.current ?? 'baseline'
+    const alternatives = frontier(validation, reference, offline)
+    lines.push('', '회귀 없는 파레토 후보 (비교용): ' + (alternatives.map(m => m.strategy).join(', ') || '없음'))
     const pct = (rate: number | null) => rate === null ? '—' : (rate * 100).toFixed(1) + '%'
     lines.push('', '| 전략 | 첫 시도 성공률 | Pass^' + repeats + ' | 회귀율 | P95 실행 시간 | 성공당 토큰 | 성공당 USD(추정) |', '|---|---:|---:|---:|---:|---:|---:|')
     for (const m of validationMetrics(validation, reference, result.spending?.limits)) {
@@ -363,5 +386,5 @@ export function evolutionReport(result: ReportData, offline: boolean) {
     for (const [id, t] of stats.tasks) lines.push('| ' + id + ' | ' + t.reference + '/' + repeats + ' | ' + t.candidate + '/' + repeats + ' |')
   }
   lines.splice(2, 0, '**' + decision + '**', '')
-  return { decision, recommended, incomplete: outcome === 'pending', markdown: lines.join(String.fromCharCode(10)) }
+  return { alternatives: validation && outcome !== 'pending' ? frontier(validation, options.current ?? 'baseline', offline) : [], decision, recommended, incomplete: outcome === 'pending', markdown: lines.join(String.fromCharCode(10)) }
 }

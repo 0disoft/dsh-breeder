@@ -75,7 +75,7 @@ function api(data: Record<string, any>) {
   if (action === 'run' || action === 'plan') {
     if (typeof suite !== 'string') throw Error('평가 세트를 확인하세요.')
     const input: Record<string, string> = { suite }
-    for (const flag of [...numberFlags, ...modelFlags, 'goal', 'rules']) {
+    for (const flag of [...numberFlags, ...modelFlags, 'goal', 'rules', 'adaptive']) {
       if (data[flag] === undefined || data[flag] === '') continue
       if (typeof data[flag] !== 'string') throw Error('입력 형식을 확인하세요.')
       input[flag] = data[flag]

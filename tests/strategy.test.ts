@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { strategies, strategyIds, choicesFor, strategySpecs, fields } from '../src/strategy'
+import { editsFor, compileDocument, documentFor, strategies, strategyIds, choicesFor, strategySpecs, fields } from '../src/strategy'
 import { failureGroups, selectParents } from '../src/population'
 
 test('all 108 prompts are distinct and old approvals keep their text', () => {
@@ -33,4 +33,14 @@ test('keep cost tradeoffs but discard dominated candidates and cap the parent se
   ], 'full')
   expect(parents).toEqual(['full','combined','baseline','reproduce','contract'])
   expect(failureGroups({ upper: 2, lower: 3, fraction: 1 })).toEqual({ boundary: 5, rounding: 1 })
+})
+
+
+test('document mutations round-trip through the host registry and preserve order', () => {
+  const choices = editsFor('full', ['s-11111'], new Set(['full']))
+  for (const label of ['추가:', '제거:', '순서 변경:', '교차:']) {
+    expect(choices.some(choice => choice.changes[0].startsWith(label))).toBe(true)
+  }
+  for (const choice of choices) expect(compileDocument(documentFor(choice.id))).toBe(choice.instruction)
+  expect(Object.hasOwn(strategies,'doc:full:~review1')).toBe(false)
 })

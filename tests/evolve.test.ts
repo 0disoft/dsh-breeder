@@ -172,3 +172,45 @@ test('plan caps validation repeats and rejects unknown failures without retry', 
   expect(run.initial.records[0].failure).toBe('unknown')
   expect(JSON.stringify(run)).not.toContain('private')
 })
+
+
+test('adaptive discovery prunes regressions but never truncates validation or ablations', async () => {
+  const settings = { ...config, adaptive: true, concurrency: 2, validationRepeats: 2 }
+  const run = await evolve(settings, r => r.strategy === 'combined' ? perfect(r) : flat(r), first)
+  const ablation = run.guided!.generations[0]
+  expect(ablation.candidate.changes[0]).toContain('제거:')
+  expect(ablation.run.planned).toBe(discovery.length)
+  const short = run.random!.generations.find(g => g.run.pruned)!
+  expect(short.run.planned).toBeLessThan(discovery.length)
+  expect(run.validation!.records.length).toBe(holdout.length * run.validation!.config.strategies.length * 2)
+  expect(assessEvolution(run).outcome).not.toBe('pending')
+  short.improved = true
+  expect(assessEvolution(run).outcome).toBe('pending')
+})
+
+test('parallel driver bounds active calls and rejects invalid limits before dispatch', async () => {
+  let active = 0, peak = 0
+  const execute: TrialDriver = async request => {
+    peak = Math.max(peak, ++active)
+    await Bun.sleep(2)
+    active--
+    return perfect(request)
+  }
+  await expect(evolve({ ...config, concurrency: 5 }, execute, first)).rejects.toThrow()
+  expect(peak).toBe(0)
+  const run = await evolve({ ...config, concurrency: 3, budget: 7 }, execute, first)
+  expect(peak).toBe(3)
+  expect(active).toBe(0)
+  expect(run.guided!.spent).toBeLessThanOrEqual(7)
+  expect(run.random!.spent).toBeLessThanOrEqual(7)
+})
+
+test('frontier keeps time/token alternatives but excludes a dominated strategy', async () => {
+  const run = await evolve({ ...config, budget: 7 }, perfect, first)
+  for (const row of run.validation!.records) {
+    row.elapsedMs = row.strategy === 'combined' ? 5 : 10
+    row.usage = { inputTokens: row.strategy === 'baseline' ? 10 : 30, outputTokens: 0 }
+  }
+  const ids = evolutionReport(run,false).alternatives.map(m => m.strategy)
+  expect(ids).toEqual(['baseline','combined'])
+})

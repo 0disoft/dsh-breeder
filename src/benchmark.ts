@@ -18,6 +18,7 @@ export class TrialFailure extends Error {
 }
 
 export type Config = {
+  concurrency?: number
   phase?: string
   strategies: Strategy[]
   seed: number
@@ -68,7 +69,7 @@ export async function benchmark(tasks: EvaluationTask[], config: Config, run: Dr
 type TrialResult = ReturnType<Driver> | { restored: RecordRow }
 export type TrialDriver = (request: Request) => TrialResult | Promise<TrialResult>
 
-export async function runTrials(tasks: EvaluationTask[], config: Config, run: TrialDriver, progress?: Progress) {
+export async function runTrials(tasks: EvaluationTask[], config: Config, run: TrialDriver, progress?: Progress, protect?: Set<string>) {
   const { seed, repeats, maxRuns, timeoutMs } = config
   if (![repeats, maxRuns, timeoutMs].every(n => Number.isSafeInteger(n) && n > 0) ||
       !Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff) throw new Error('Invalid run limits or seed')
@@ -81,13 +82,16 @@ export async function runTrials(tasks: EvaluationTask[], config: Config, run: Tr
   const records: RecordRow[] = []
   const strategyHashes = new Map<Strategy, string>()
   for (const id of config.strategies) strategyHashes.set(id, await hash(strategyDefinition(id)))
-  const batch = { versions, config, planned, records, stopped: false }
+  const width = config.concurrency ?? 1
+  if (!Number.isInteger(width) || width < 1 || width > 4) throw Error('Concurrency must be 1..4')
+  const jobs: (() => Promise<boolean>)[] = []
+  let issued = 0
+  const batch = { versions, config, planned, records, stopped: false, pruned: false }
   const presentations = new Map<number, ReturnType<typeof present>>()
   let state = seed
   for (const task of tasks) {
     const taskHash = await hash(taskDefinition(task))
     for (let repeat = 1; repeat <= repeats; repeat++) {
-      if (records.length >= maxRuns) return { ...batch, stopped: true }
       if (!presentations.has(repeat)) presentations.set(repeat, present(tasks, seed, repeat))
       const { input, instruction, grade } = presentations.get(repeat)!.get(task.id)!
       const presentationHash = await hash(input)
@@ -100,54 +104,67 @@ export async function runTrials(tasks: EvaluationTask[], config: Config, run: Tr
         order[j] = previous
       }
       for (const strategy of order) {
-        for (let attempt = 1; attempt <= 2; attempt++) {
-          if (records.length >= maxRuns) return { ...batch, stopped: true }
-          const attemptId = await hash(JSON.stringify([config.phase, taskHash, presentationHash, strategy, repeat, attempt]))
-          const row: RecordRow = {
-            attemptId,
-            id: task.id, taskHash, presentationHash, strategy, strategyHash: strategyHashes.get(strategy)!, repeat, attempt,
-            status: 'error', checks: [], host: null, usage: null, toolCalls: null, elapsedMs: 0,
-          }
-          const start = performance.now()
-          let failure: TrialFailure | undefined
-          let result: TrialResult | undefined
-          try {
-            result = await run({ attemptId, instruction, id: task.id, task: input, strategy, timeoutMs })
-          } catch (error) {
-            failure = error instanceof TrialFailure ? error : new TrialFailure('unknown')
-            row.failure = failure.kind
-          }
-          if (result && typeof result === 'object' && 'restored' in result) {
-            const old = result.restored
-            if (old.attemptId !== attemptId || old.id !== row.id || old.strategy !== strategy || old.repeat !== repeat || old.attempt !== attempt ||
-                old.strategyHash !== row.strategyHash || old.taskHash !== taskHash || old.presentationHash !== presentationHash ||
-                (old.status === 'error' && old.failure !== 'rate-limit' && old.failure !== 'transient')) throw Error('Incompatible saved evaluation')
-            records.push(old)
-            if (old.status === 'error') continue
-            break
-          }
-          if (result === 'timeout') {
-            row.status = 'timeout'
-          } else if (result) {
-            row.host = result.host
-            row.usage = result.usage
-            row.toolCalls = result.toolCalls
-            try {
-              const verdict = grade(result.patch, result.format)
-              row.status = verdict.status
-              row.checks = verdict.checks
-            } catch {
-              row.failure = 'grader'
+        jobs.push(async () => {
+          for (let attempt = 1; attempt <= 2; attempt++) {
+            if (issued >= maxRuns) return false
+            issued++
+            const attemptId = await hash(JSON.stringify([config.phase, taskHash, presentationHash, strategy, repeat, attempt]))
+            const row: RecordRow = {
+              attemptId,
+              id: task.id, taskHash, presentationHash, strategy, strategyHash: strategyHashes.get(strategy)!, repeat, attempt,
+              status: 'error', checks: [], host: null, usage: null, toolCalls: null, elapsedMs: 0,
             }
+            const start = performance.now()
+            let failure: TrialFailure | undefined
+            let result: TrialResult | undefined
+            try {
+              result = await run({ attemptId, instruction, id: task.id, task: input, strategy, timeoutMs })
+            } catch (error) {
+              failure = error instanceof TrialFailure ? error : new TrialFailure('unknown')
+              row.failure = failure.kind
+            }
+            if (result && typeof result === 'object' && 'restored' in result) {
+              const old = result.restored
+              if (old.attemptId !== attemptId || old.id !== row.id || old.strategy !== strategy || old.repeat !== repeat || old.attempt !== attempt ||
+                  old.strategyHash !== row.strategyHash || old.taskHash !== taskHash || old.presentationHash !== presentationHash ||
+                  (old.status === 'error' && old.failure !== 'rate-limit' && old.failure !== 'transient')) throw Error('Incompatible saved evaluation')
+              records.push(old)
+              if (old.status === 'error') continue
+              break
+            }
+            if (result === 'timeout') {
+              row.status = 'timeout'
+            } else if (result) {
+              row.host = result.host
+              row.usage = result.usage
+              row.toolCalls = result.toolCalls
+              try {
+                const verdict = grade(result.patch, result.format)
+                row.status = verdict.status
+                row.checks = verdict.checks
+              } catch {
+                row.failure = 'grader'
+              }
+            }
+            row.elapsedMs = Math.round(performance.now() - start)
+            records.push(row)
+            progress?.(row)
+            if (row.status !== 'error') break
+            if (!failure?.retryable) return false
+            if (attempt === 1 && issued < maxRuns) await failure.wait()
           }
-          row.elapsedMs = Math.round(performance.now() - start)
-          records.push(row)
-          progress?.(row)
-          if (row.status !== 'error') break
-          if (!failure?.retryable) return { ...batch, stopped: true }
-          if (attempt === 1 && records.length < maxRuns) await failure.wait()
-        }
+          return true
+        })
       }
+    }
+  }
+  for (let i = 0; i < jobs.length; i += width) {
+    const wave = jobs.slice(i, i + width)
+    const completed = await Promise.allSettled(wave.map(job => job()))
+    for (const item of completed) if (item.status === 'rejected') throw item.reason
+    if (completed.some(item => item.status === 'fulfilled' && !item.value)) return { ...batch, stopped: true }
+    if (protect && i + width < jobs.length && records.some(row => protect.has(row.id) && row.status !== 'pass' && row.status !== 'error')) {
+      return { ...batch, planned: i + width, pruned: true }
     }
   }
   return batch

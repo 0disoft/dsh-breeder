@@ -29,7 +29,7 @@ export function validationMetrics(run: Run, reference: Strategy, prices?: { inpu
     }
     const times = [...durations.values()].sort((a, b) => a - b)
     const measured = passed.length > 0 && rows.every(row => row.usage)
-    return { strategy, passAll, firstPass: passed.filter(row => row.attempt === 1).length / pairs.size,
+    return { strategy, passed: passed.length, passAll, firstPass: passed.filter(row => row.attempt === 1).length / pairs.size,
       regression: priorPasses ? compare(pairs, strategy, reference).losses / priorPasses : null,
       p95: times[Math.ceil(times.length * 0.95) - 1], tokensPerPass: measured ? tokens / passed.length : null,
       usdPerPass: measured && prices?.inputPrice && prices.outputPrice ? cost / passed.length : null }
@@ -148,4 +148,17 @@ export function pairedRates(groups: Groups, candidate: Strategy, reference: Stra
   return { tasks, lower: samples[49], upper: samples[1949],
     delta: deltas.reduce((sum, n) => sum + n, 0) / deltas.length,
     wins: deltas.filter(n => n > 0).length, losses: deltas.filter(n => n < 0).length }
+}
+
+// Missing measurements cannot win a cost comparison. Keep equivalent alternatives.
+export function frontier(run: Run, reference: Strategy, replay = false) {
+  const metrics = validationMetrics(run, reference).filter(m => m.passed && !m.regression)
+  return metrics.filter(a => !metrics.some(b => {
+    if (b.passed < a.passed || (b.passAll ?? 0) < (a.passAll ?? 0)) return false
+    const better = b.passed > a.passed || (b.passAll ?? 0) > (a.passAll ?? 0)
+    if (replay) return better
+    if (a.tokensPerPass === null || b.tokensPerPass === null) return false
+    return b.p95 <= a.p95 && b.tokensPerPass <= a.tokensPerPass &&
+      (better || b.p95 < a.p95 || b.tokensPerPass < a.tokensPerPass)
+  }))
 }

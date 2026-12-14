@@ -11,6 +11,8 @@
 <section class="row"><label>평가 세트<select id="suite"><option value="smoke">기본 · 10문제</option><option value="standard">표준 · 30문제</option><option value="repair">수식 수정 · 10문제</option></select></label>
 <label>최적화 목표<select id="goal"><option value="accuracy">정확도 우선</option><option value="balanced">균형</option><option value="economy">토큰 절감</option></select></label>
 <label>조건부 규칙 생성<select id="rules"><option value="off">사용 안 함</option><option value="on">허용된 규칙 조합</option></select></label>
+<label>탐색 방식<select id="adaptive"><option value="off">기본</option><option value="on">복합 전략 · 회귀 시 조기 중단</option></select></label>
+<label>동시 실행<input type="number" id="concurrency" min="1" max="4" value="1"></label>
 <label>검증 반복<input id="validation-repeats" type="number" min="1" max="10" value="1"></label>
 <div class="row" id="paidModel" hidden>
 <label>작업 모델<input id="model" placeholder="모델 ID"></label>
