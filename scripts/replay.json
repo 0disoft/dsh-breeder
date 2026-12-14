@@ -1,0 +1,5 @@
+{
+  "parse-zero": { "baseline": "original", "boundary": "strict" },
+  "page-limit": { "baseline": "clamp", "boundary": "round" },
+  "unicode-length": { "baseline": "points", "boundary": "points" }
+}

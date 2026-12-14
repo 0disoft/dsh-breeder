@@ -1,14 +1,7 @@
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
+import { executable, hostScript } from './desktop'
 
-const home = join(process.env.LOCALAPPDATA ?? '', 'Programs', 'DeepSeek Harness')
-const exe = join(home, 'DeepSeek Harness.exe')
-if (process.platform !== 'win32' || !process.env.LOCALAPPDATA || !existsSync(exe)) {
-  console.error('DeepSeek Harness Windows desktop installation not found')
-  process.exit(1)
-}
-const result = spawnSync(exe, ['--expose-internals', join(import.meta.dir, 'host.cjs')], {
+const result = spawnSync(executable, ['--expose-internals', hostScript], {
   env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
   timeout: 20000,
   encoding: 'utf8',

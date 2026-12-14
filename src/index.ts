@@ -1,6 +1,7 @@
 export const name = 'dsh-breeder'
 
 export const strategies = {
+  baseline: '',
   reproduce: 'Reproduce the failure before editing.',
   boundary: 'Check boundary values after editing.',
 } as const
@@ -23,7 +24,8 @@ export function apply(ctx: Scope, trial: Trial) {
   if (!trial?.sessionId || !Object.hasOwn(strategies, trial.strategy) || typeof trial.onEnd !== 'function') {
     throw new Error('Breeder requires a session, a known strategy and a result handler')
   }
-  ctx.systemPrompt.section({ name, text: strategies[trial.strategy], order: 100 })
+  const text = strategies[trial.strategy]
+  if (text) ctx.systemPrompt.section({ name, text, order: 100 })
   let usage: Usage | null = null
   let incomplete = false
   ctx.on('session/event', (session, event) => {

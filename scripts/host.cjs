@@ -9,6 +9,11 @@ const { LlmAdapter, createUserMessage } = load('dsh-llm')
 const version = require(path.join(root, 'dsh-agent/package.json')).version
 
 class OfflineModel extends LlmAdapter {
+  constructor(replay) {
+    super()
+    this.replay = replay
+  }
+
   requests = []
   blocked = Promise.withResolvers()
   active = 0
@@ -26,7 +31,7 @@ class OfflineModel extends LlmAdapter {
         strategies: texts('system').filter(text => Object.values(breeder.strategies).includes(text)),
         tasks: texts('user'),
       })
-      if (this.requests.length === 1) {
+      if (!this.replay && this.requests.length === 1) {
         this.blocked.resolve()
         await new Promise(resolve => {
           if (options.signal.aborted) resolve()
@@ -34,7 +39,7 @@ class OfflineModel extends LlmAdapter {
         })
         return
       }
-      const text = 'OK'
+      const text = this.replay?.answer ?? 'OK'
       yield { type: 'block-start', index: 0, blockType: 'text' }
       yield { type: 'text-delta', index: 0, text }
       yield { type: 'block-end', index: 0, block: { type: 'text', text } }
@@ -46,9 +51,9 @@ class OfflineModel extends LlmAdapter {
   }
 }
 
-async function probe() {
+async function probe(replay) {
   const ctx = new Context()
-  const model = new OfflineModel()
+  const model = new OfflineModel(replay)
   const handles = []
   const reports = []
   async function start(strategy, text) {
@@ -64,6 +69,14 @@ async function probe() {
       },
     })
     handles.push(handle)
+    if (replay) {
+      handle.agent.ctx.on('session/event', (session, event) => {
+        if (session.id === sessionId && event.type === 'assistant/message') {
+          replay.messages.push(event.data.message.content)
+        }
+      })
+      handle.agent.ctx.on('tools/result', () => { replay.toolCalls++ })
+    }
     handle.agent.followup(createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'user' } }))
     return handle.agent
   }
@@ -74,6 +87,19 @@ async function probe() {
       await ctx.plugin(mod.default ?? mod, {})
     }
     ctx.llm.registerAdapter(['offline'], model)
+    if (replay) {
+      const agent = await start(replay.strategy, replay.task)
+      await agent.whenIdle()
+      const instruction = breeder.strategies[replay.strategy]
+      assert.deepEqual(model.requests, [{ strategies: instruction ? [instruction] : [], tasks: [replay.task] }])
+      assert.equal(reports.length, 1)
+      assert.equal(reports[0].reason.kind, 'completed')
+      assert.equal(model.active, 0)
+      assert.equal(replay.messages.length, 1)
+      const [block] = replay.messages[0]
+      assert.equal(block.type, 'text')
+      return { host: version, usage: reports[0].usage, toolCalls: replay.toolCalls, patch: JSON.parse(block.text) }
+    }
     const first = await start('reproduce', 'task-alpha')
     await model.blocked.promise
     const second = await start('boundary', 'task-beta')
@@ -106,8 +132,17 @@ async function probe() {
   console.log(JSON.stringify({ version, model: 'offline', isolatedSessions: 2, reports, remaining: 0 }))
 }
 
-const watchdog = setTimeout(() => { console.error('Probe timed out'); process.exit(1) }, 8000)
-probe().then(() => console.log('BREEDER_PROBE_OK')).catch(error => {
+// The benchmark parent enforces its own configurable deadline.
+const watchdog = process.argv[2] === '--replay' ? undefined : setTimeout(() => {
+  console.error('Probe timed out')
+  process.exit(1)
+}, 8000)
+const replay = process.argv[2] === '--replay'
+  ? { ...JSON.parse(require('node:fs').readFileSync(0, 'utf8')), messages: [], toolCalls: 0 }
+  : null
+probe(replay).then(result => {
+  console.log(replay ? JSON.stringify(result) : 'BREEDER_PROBE_OK')
+}).catch(error => {
   console.error(error)
   process.exitCode = 1
 }).finally(() => clearTimeout(watchdog))
