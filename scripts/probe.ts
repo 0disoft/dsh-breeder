@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process'
-import { executable, hostScript } from './desktop'
+import { requireDesktop, hostScript } from './desktop'
 
-const result = spawnSync(executable, ['--expose-internals', hostScript], {
+const result = spawnSync(requireDesktop(), ['--expose-internals', hostScript], {
   env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
   timeout: 20000,
   encoding: 'utf8',

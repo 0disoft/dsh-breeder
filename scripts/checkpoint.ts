@@ -66,6 +66,7 @@ export function checkpoint(dir: string, config: object, spending: Spending, offl
     verify() {
       if (cursor !== restored) throw Error('Incomplete checkpoint replay')
     },
+    markPending() { save(true) },
     async advisory(call: () => Promise<string>) {
       save(true)
       try { return await call() } catch { return 'unavailable' }

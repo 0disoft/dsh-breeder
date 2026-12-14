@@ -6,7 +6,7 @@
 <label>작업 유형<select id="type"><option value="">기본</option><option value="bugfix">버그 수정</option><option value="feature">기능 추가</option><option value="refactor">리팩터링</option><option value="docs">문서</option></select></label>
 <label>실행 환경<select id="env"><option value="demo">연습 · 오프라인</option><option value="live">실제 · 유료 API</option></select></label><button id="open">불러오기</button></section>
 <div id="workspace" hidden>
-<nav><button data-tab="experiment" aria-pressed="true">실험</button><button data-tab="tracking">성과</button><button data-tab="settings">설정</button></nav>
+<nav><button data-tab="experiment" aria-pressed="true">실험</button><button data-tab="cases">프로젝트 사례</button><button data-tab="tracking">성과</button><button data-tab="settings">설정</button></nav>
 <div id="experiment" class="tab">
 <section class="row"><label>평가 세트<select id="suite"><option value="smoke">기본 · 10문제</option><option value="standard">표준 · 30문제</option><option value="repair">수식 수정 · 10문제</option></select></label>
 <label>검증 반복<input id="validation-repeats" type="number" min="1" max="10" value="1"></label>
@@ -23,6 +23,9 @@
 <section><h2>추천 전략</h2><strong id="candidate">—</strong><p id="instruction"></p><button id="apply" class="primary" disabled>승인 및 적용</button></section></div>
 <section><h2>실험 기록</h2><select id="runs" aria-label="실험 기록"></select><button id="prev">이전</button> <button id="next">다음</button><pre id="report"></pre></section>
 </div>
+<div class="tab" id="cases" hidden><section><h2>프로젝트 검증 사례</h2>
+<p id="availability"></p><div class="row"><label>JSON 배열<input type="file" id="caseFile" accept=".json"></label><button id="importCases">가져오기</button><button id="exportCases">내보내기</button></div>
+<p>예시: [{"task":"pages","input":37,"expected":4}]</p><pre id="caseList"></pre></section></div>
 <div class="tab" id="tracking" hidden><section><h2>모델별 성과</h2><div class="row"><label>모델 ID<input list="models" id="trackedModel" placeholder="작업에 사용한 모델"></label><datalist id="models"></datalist><button id="reload">새로고침</button><button id="pass">성공 추가</button><button id="fail">실패 추가</button></div><p id="trend"></p><div class="split"><p id="currentStats"></p><p id="priorStats"></p></div><p id="advice"></p>
 </section><section id="pending" hidden><h2>미확인 기록</h2>
 <div class="row"><select id="turn" aria-label="미확인 기록"></select><button id="success">성공</button><button id="failure">실패</button><button id="partial">부분 완료</button></div></section><section><h2>현재 적용 경로</h2><pre id="history"></pre></section></div>

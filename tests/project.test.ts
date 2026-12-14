@@ -2,6 +2,9 @@ import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
+import { importCases } from '../src/observations'
+import { validationPlan } from '../src/project-validation'
+import { browserCommand, desktopPaths } from '../scripts/desktop'
 import { evolve } from '../src/evolve'
 import { active, commitState, digest, projectKey, readState } from '../src/project-state'
 import { approve, review, rollback, rollbackPlan } from '../src/project'
@@ -24,6 +27,39 @@ async function experiment(current: 'baseline' | 'contract' = 'baseline', validat
   }, async () => ({ id: 'full', usage: null }))
   return { kind: 'evolution', model: 'offline-replay', project: key, ...run }
 }
+
+test('platform launchers do not interpolate addresses into shell commands', () => {
+  const address = 'http://127.0.0.1:8000/#test'
+  expect(browserCommand('darwin', address)).toEqual(['open', address])
+  expect(browserCommand('linux', address)).toEqual(['xdg-open', address])
+  expect(browserCommand('win32', address).at(-1)).toBe(address)
+  expect(desktopPaths('darwin', '/Users/test')[0]).toContain('MacOS')
+  expect(desktopPaths('linux', '/home/test')).toContain('/usr/bin/deepseek-harness')
+})
+
+test('approved private checks gate recommendations and invalidate stale approvals', async () => {
+  const run = await experiment()
+  const cases = [{ task: 'pages', input: 37, expected: 4 }]
+  const preview = importCases(root, key, cases)
+  expect(validationPlan(root, key)).toBeUndefined()
+  expect(() => importCases(root, key, cases, 'invalid')).toThrow()
+  importCases(root, key, cases, preview.approval)
+  expect(() => importCases(root, key, [{ ...cases[0], expected: 5 }])).toThrow()
+  expect(() => review(root, key, true, JSON.stringify(run))).toThrow()
+  const { spec } = validationPlan(root, key)!
+  run.options.projectSpec = spec
+  expect(() => review(root, key, true, JSON.stringify(run))).toThrow()
+  const rows = ['baseline', 'full'].map(strategy => ({ task: 'pages', strategy, passed: true, verified: true,
+    reproduced: true, checks: Array(spec.sizes[0]).fill(true), requests: 5 }))
+  run.projectCheck = { hash: spec.hash, version: 'fixture', rows }
+  const source = JSON.stringify(run)
+  const plan = review(root, key, true, source)
+  rows[1].checks[0] = false
+  expect(() => review(root, key, true, JSON.stringify(run))).toThrow()
+  const next = [{ task: 'pages', input: 48, expected: 4 }]
+  importCases(root, key, next, importCases(root, key, next).approval)
+  expect(() => approve(root, key, true, source, plan.approval)).toThrow()
+})
 
 test('review is read-only and binds approval to project, evidence, strategy and revision', async () => {
   const source = JSON.stringify(await experiment())

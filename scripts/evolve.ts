@@ -1,3 +1,5 @@
+import { validationPlan } from '../src/project-validation'
+import { checkIsolation, runHarness } from './harness-runner'
 import { basename, join } from 'node:path'
 import { catalog, experiments, runDir } from './catalog'
 import { checkpoint } from './checkpoint'
@@ -7,7 +9,7 @@ import { parseArgs } from 'node:util'
 import { version } from '../package.json'
 import { journal } from './journal'
 import { versions } from '../src/tasks'
-import { evolve, evolutionReport, type Propose } from '../src/evolve'
+import { assessEvolution, evolve, evolutionReport, type Propose } from '../src/evolve'
 import type { TrialDriver } from '../src/benchmark'
 import { active, digest, projectKey, readState, storage } from '../src/project-state'
 import { deepSeek } from '../src/deepseek'
@@ -34,7 +36,8 @@ const offline = values.model === undefined
 if (values.type !== undefined && !values.project) throw Error('--type requires --project')
 const project = values.project ? readState(storage(offline), projectKey(values.project, values.type)) : null
 const current = project ? active(project) : undefined
-const { options, roles, spending, limit, signature } = experimentPlan(values, current)
+const plan = project ? validationPlan(storage(offline), project.key) : undefined
+const { options, roles, spending, limit, signature } = experimentPlan(values, current, plan?.spec)
 if (values['plan-id'] && values['plan-id'] !== signature) throw Error('실험 조건이 변경됐습니다.')
 let judge: ReturnType<typeof deepSeek>['judge'] | undefined
 let execute: TrialDriver
@@ -46,7 +49,7 @@ if (offline) {
   propose = feedback => { spending.reserve(0, 0); return fixture.propose(feedback) }
   console.log('오프라인 고정 응답 · 유료 호출 없음')
 } else {
-  console.log('API · 최대 ' + Math.min(limit, spending.limits.requests) + '회 · 응답당 최대 256토큰 · 입력에 따라 비용 변동')
+  console.log('API · 최대 ' + Math.min(limit, spending.limits.requests) + '회 · 일반 응답 256토큰, 하네스 응답 1024토큰 상한')
   if (!values['approve-paid']) {
     console.error('유료 실행에는 --approve-paid가 필요합니다. 요청을 보내지 않았습니다.')
     process.exit(1)
@@ -58,6 +61,7 @@ if (offline) {
   propose = roles.optimizer === roles.worker ? worker.propose : client(roles.optimizer).propose
   if (roles.judge) judge = client(roles.judge).judge
 }
+if (plan) await checkIsolation()
 const metadata = { ...options, signature, versions, version, project: project?.key, revision: project?.revision, model: values.model, limits: spending.limits }
 const resume = values.resume
 if (resume !== undefined && !/^[a-zA-Z0-9_-]+[.][a-zA-Z0-9_-]+$/.test(resume)) throw Error('Invalid run ID')
@@ -81,6 +85,18 @@ const run = await evolve(options, session.driver(execute), session.proposer(prop
   }
 })
 session.verify()
+if (plan && current) {
+  const { recommended } = assessEvolution({ ...run, options: { ...options, projectSpec: undefined } })
+  if (recommended) {
+    const maximum = 16 * plan.tasks.length
+    if (spending.requests + maximum > spending.limits.requests) throw Error('하네스 검증 요청 예산이 부족합니다.')
+    session.markPending()
+    const result = await runHarness(plan.tasks, [current, recommended], values.model)
+    if (roles && !result.version?.endsWith('/' + run.initial.records.find(r => r.host)?.host?.replace('deepseek-api:', ''))) throw Error('하네스 모델 불일치')
+    spending.requests += result.rows.reduce((sum, row) => sum + row.requests, 0)
+    run.projectCheck = { ...result, hash: plan.spec.hash }
+  }
+}
 const review = roles && judge && run.validation && !evolutionReport(run, offline).incomplete
   ? await session.advisory(() => judge!({ current: current ?? 'baseline', repeats: run.validation!.config.repeats,
       results: run.validation!.config.strategies.map(strategy => ({ strategy, passed: run.validation!.records.filter(r => r.strategy === strategy && r.status === 'pass').length })),
@@ -105,7 +121,7 @@ if (existsSync(join(dir, 'events.jsonl'))) unlinkSync(join(dir, 'events.jsonl'))
 if (fresh) fresh.finish()
 else if (existsSync(join(dir, 'partial.jsonl'))) unlinkSync(join(dir, 'partial.jsonl'))
 if (existsSync(join(dir, 'checkpoint.json'))) unlinkSync(join(dir, 'checkpoint.json'))
-console.log('누적 요청:', spending.requests, '토큰:', spending.tokens, '예상 USD:', spending.cost)
+console.log('누적 요청:', spending.requests, '하네스 제외 토큰:', spending.tokens, '예상 USD:', spending.cost)
 console.log(output.markdown)
 console.log(dir)
 if (output.incomplete) process.exitCode = 2

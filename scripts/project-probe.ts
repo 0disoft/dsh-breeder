@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { executable, hostScript } from './desktop'
+import { requireDesktop, hostScript } from './desktop'
 import { active, commitState, digest, projectKey, readState } from '../src/project-state'
 import { rollback, rollbackPlan } from '../src/project'
 import { strategies } from '../src/index'
@@ -14,7 +14,7 @@ const root = join(home, '.dsh-breeder', 'projects')
 const project = join(home, 'project')
 const other = join(home, 'other')
 function check(cwd: string, strategy: keyof typeof strategies) {
-  const probe = spawnSync(executable, ['--expose-internals', hostScript, '--replay', '--project-probe'], {
+  const probe = spawnSync(requireDesktop(), ['--expose-internals', hostScript, '--replay', '--project-probe'], {
     input: JSON.stringify({ task: 'project probe', answer: '{}', strategy, cwd }),
     env: { ...process.env, USERPROFILE: home, HOME: home, ELECTRON_RUN_AS_NODE: '1' },
     timeout: 20000, encoding: 'utf8',

@@ -1,28 +1,19 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { codeTasks } from './code-tasks'
 import { digest } from './project-state'
 
-// Explicitly map a failed task to a reviewed, built-in regression example.
-// Raw task text, project files and terminal output never enter the log.
-export function recordFailure(root: string, key: string, task: string, input: number, expected: number, approve?: string) {
-  if (!codeTasks.some(t => t.id === task) || ![input, expected].every(Number.isSafeInteger)) throw Error('Invalid regression case')
-  const record = { task, input, expected }
-  const approval = digest(JSON.stringify([key, record]))
-  if (approve !== undefined) {
-    if (approval !== approve) throw Error('Case approval mismatch')
-    mkdirSync(join(root, 'cases'), { recursive: true, mode: 0o700 })
-    appendFileSync(join(root, 'cases', key + '.jsonl'), JSON.stringify(record) + String.fromCharCode(10), { mode: 0o600 })
-  }
-  return { record, approval }
-}
-
-export function projectCases(root: string, key: string) {
+type Case = { task: string; input: number; expected: number }
+export function caseList(root: string, key: string): Case[] {
   const file = join(root, 'cases', key + '.jsonl')
   if (!existsSync(file)) return []
+  return readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line))
+}
+function compile(rows: Case[]) {
   const tasks = new Map<string, typeof codeTasks[number]>()
-  for (const line of readFileSync(file, 'utf8').trim().split(String.fromCharCode(10))) {
-    const { task, input, expected } = JSON.parse(line)
+  for (const row of rows) {
+    if (!row || Object.keys(row).sort().join() !== 'expected,input,task') throw Error('task, input, expected만 허용합니다.')
+    const { task, input, expected } = row
     const base = codeTasks.find(t => t.id === task)
     if (!base || ![input, expected].every(Number.isSafeInteger)) throw Error('Invalid project case')
     const item = tasks.get(task) ?? structuredClone(base)
@@ -32,4 +23,32 @@ export function projectCases(root: string, key: string) {
     tasks.set(task, item)
   }
   return [...tasks.values()]
+}
+export function projectCases(root: string, key: string) {
+  return compile(caseList(root, key))
+}
+export function importCases(root: string, key: string, rows: Case[], approve?: string) {
+  if (!Array.isArray(rows) || !rows.length || rows.length > 256) throw Error('1~256개 사례를 입력하세요.')
+  const dir = join(root, 'cases')
+  const file = join(dir, key + '.jsonl')
+  const before = caseList(root, key)
+  const merged = [...before]
+  compile([...before, ...rows])
+  for (const row of rows) if (!merged.some(r => r.task === row.task && r.input === row.input)) merged.push(row)
+  const approval = digest(JSON.stringify([root, key, before, rows]))
+  if (approve !== undefined) {
+    if (approve !== approval) throw Error('Case approval mismatch')
+    mkdirSync(dir, { recursive: true, mode: 0o700 })
+    writeFileSync(file + '.lock', '', { flag: 'wx' })
+    try {
+      if (JSON.stringify(caseList(root, key)) !== JSON.stringify(before)) throw Error('사례가 변경됐습니다.')
+      writeFileSync(file + '.tmp', merged.map(row => JSON.stringify(row)).join('\n') + '\n', { mode: 0o600 })
+      renameSync(file + '.tmp', file)
+    } finally { unlinkSync(file + '.lock') }
+  }
+  return { approval, added: merged.length - before.length }
+}
+export function recordFailure(root: string, key: string, task: string, input: number, expected: number, approve?: string) {
+  const record = { task, input, expected }
+  return { record, ...importCases(root, key, [record], approve) }
 }

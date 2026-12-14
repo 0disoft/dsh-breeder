@@ -5,6 +5,10 @@ import { executable, hostScript } from './desktop'
 export function replayDriver(replay: Record<string, Record<string, string>>): Driver {
   return ({ id, strategy, task, timeoutMs }) => {
     const answer = JSON.stringify({ 'solution.ts': replay[id][strategy] })
+    if (!executable) {
+      if (process.env.BREEDER_HARNESS_EXE) throw new TrialFailure('host')
+      return { host: 'portable-fixture', patch: JSON.parse(answer), usage: null, toolCalls: 0 }
+    }
     const result = spawnSync(executable, ['--expose-internals', hostScript, '--replay'], {
       input: JSON.stringify({ task, strategy, answer }),
       timeout: timeoutMs,

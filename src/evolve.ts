@@ -1,3 +1,4 @@
+import { verified, type ProjectCheck, type ProjectSpec } from './project-validation'
 import { validationMetrics, pairedRates, compare, consistentHashes, groupTrials, matchesSuite } from './evaluation'
 import { TrialFailure, type Progress, runTrials, type Run, type Strategy, type TrialDriver } from './benchmark'
 import { type Usage } from './index'
@@ -7,9 +8,9 @@ import { choicesFor, type Choice } from './strategy'
 export type { Choice } from './strategy'
 import { selectParents, measure, failureGroups } from './population'
 const fixed = 'combined'
-export type Feedback = { current: Strategy; failures: Record<string, number>; categories?: Record<string, number>; choices: Choice[] }
+export type Feedback = { projectTasks?: string[]; current: Strategy; failures: Record<string, number>; categories?: Record<string, number>; choices: Choice[] }
 export type Propose = (input: Feedback) => Promise<{ id: unknown; usage: Usage | null }>
-export type Settings = { seed: number; budget: number; timeoutMs: number; current?: Strategy; suite?: Suite; retryReserve?: number; validationRepeats?: number }
+export type Settings = { projectSpec?: ProjectSpec; seed: number; budget: number; timeoutMs: number; current?: Strategy; suite?: Suite; retryReserve?: number; validationRepeats?: number }
 
 type Generation = {
   candidate: Choice
@@ -96,7 +97,7 @@ export async function evolve(options: Settings, execute: TrialDriver, propose: P
           arm.spent++
           try {
             const counts = failures(bestRun, arm.best)
-            const answer = await propose({ current: arm.best, failures: counts, categories: failureGroups(counts), choices })
+            const answer = await propose({ projectTasks: options.projectSpec?.focus, current: arm.best, failures: counts, categories: failureGroups(counts), choices })
             candidate = choices.find(choice => choice.id === answer.id)
             proposalUsage = answer.usage
             break
@@ -152,7 +153,7 @@ export async function evolve(options: Settings, execute: TrialDriver, propose: P
     return arm
   }
 
-  const result: { options: Settings; initial: Run; guided: Arm | null; random: Arm | null; validation: Run | null } = {
+  const result: { projectCheck?: ProjectCheck; options: Settings; initial: Run; guided: Arm | null; random: Arm | null; validation: Run | null } = {
     options, initial, guided: null, random: null, validation: null,
   }
   if (initialGroups.incomplete) return result
@@ -214,6 +215,7 @@ export function assessEvolution(result: Evolution) {
     }))
   const recommended = candidates.length === 1 ? candidates[0] : candidates.length === 2 && control.wins !== control.losses
     ? (control.wins > control.losses ? guided.best : random.best) : null
+  if (recommended && options.projectSpec && !verified(options.projectSpec, result.projectCheck, current, recommended)) return pending
   if (recommended) return { outcome: 'recommend' as const, recommended, search }
   if (options.current) return { outcome: 'current' as const, recommended: null, search }
   const fallback = compare(pairs, fixed, 'baseline')
@@ -231,8 +233,16 @@ export function evolutionReport(result: ReportData, offline: boolean) {
   const { outcome, recommended, search } = assessEvolution(result)
   const calls = initial.records.length + (guided?.spent ?? 0) + (random?.spent ?? 0) + (validation?.records.length ?? 0)
   const lines = ['# Breeder 세대별 탐색', '', offline ? '고정 응답과 규칙 기반 제안입니다. 모델 성능 측정이 아닙니다.' :
-    'API 직접 비교입니다. 데스크톱 도구 실행 실험이 아닙니다.', '',
-    '평가: ' + (options.suite ?? 'smoke') + ' · 시드: ' + options.seed + ' · 총 요청: ' + calls + ' · 탐색별 상한: ' + options.budget, '']
+    'API 직접 비교입니다.', '',
+    '평가: ' + (options.suite ?? 'smoke') + ' · 시드: ' + options.seed + ' · 탐색·독립 검증 요청: ' + calls + ' · 탐색별 상한: ' + options.budget, '']
+  if (options.projectSpec) {
+    lines.push('프로젝트 검증: ' + options.projectSpec.focus.join(', '))
+    for (const row of result.projectCheck?.rows ?? []) {
+      lines.push('- ' + row.task + ' · ' + row.strategy + ' · 검사 ' + row.checks.filter(Boolean).length + '/' + row.checks.length +
+        ' · 재현 ' + (row.reproduced ? 'O' : 'X') + ' · 수정 후 검증 ' + (row.verified ? 'O' : 'X'))
+    }
+    if (result.projectCheck && !recommended) lines.push('프로젝트 검증 미통과 · 적용 불가')
+  }
   if (result.roles) {
     const { worker, optimizer, judge } = result.roles
     lines.push('작업: ' + worker.model + ' · 전략 제안: ' + optimizer.model)

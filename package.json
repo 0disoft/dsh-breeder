@@ -1,6 +1,6 @@
 {
   "name": "dsh-breeder",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "private": true,
   "type": "module",
   "main": "./dist/project-plugin.js",
@@ -31,9 +31,10 @@
     "tests/fixtures",
     "manager",
     "Breeder.cmd",
+    "Breeder.sh",
     "cordis.patch.yml"
   ],
-  "devDependencies": {
+  "dependencies": {
     "@jitl/quickjs-wasmfile-release-sync": "^0.32.0",
     "quickjs-emscripten-core": "^0.32.0"
   }

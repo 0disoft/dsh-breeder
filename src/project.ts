@@ -1,3 +1,4 @@
+import { validationPlan } from './project-validation'
 import { strategyDefinition } from './strategy'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -44,6 +45,8 @@ export function review(root: string, key: string, demo: boolean, source: string)
     throw new Error('이 프로젝트에서 생성한 원본 검증 기록이 필요합니다.')
   }
   if (current !== (run.options.current ?? 'baseline')) throw new Error('현재 전략이 바뀌었습니다. 다시 검증하세요.')
+  const spec = validationPlan(root, key)?.spec
+  if (JSON.stringify(spec) !== JSON.stringify(run.options.projectSpec)) throw Error('프로젝트 사례가 다릅니다. 다시 실험하세요.')
   const { discovery, holdout } = suiteFor(run.options.suite)
   const { recommended, outcome } = assessEvolution(run)
   const validation = run.validation

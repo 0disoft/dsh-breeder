@@ -111,6 +111,10 @@ async function cost() {
 }
 async function refresh(settings = false) {
   state = await api('status', { offset, model: $('trackedModel').value.trim() })
+  const { cases } = await api('cases')
+  $('caseList').textContent = cases.length ? JSON.stringify(cases, null, 2) : '등록한 사례 없음'
+  $('availability').textContent = state.desktop ? '등록하면 최종 후보를 가상 파일에서 추가 검증합니다.' : '데스크톱 하네스 미감지 · 일반 실험만 가능합니다.'
+  $('importCases').disabled = !state.desktop
   $('version').textContent = 'v' + state.version
   $('status').textContent = state.status
   $('run').disabled = state.running || !state.strategy
@@ -158,6 +162,7 @@ bind('run', async () => {
   const { limit, paid, roles, limits, signature } = plan
   if (paid) {
     const names = Object.values(roles).filter(Boolean).map(role => role.model + ' · ' + new URL(role.endpoint).host)
+    if (plan.focus) names.push('하네스 검증: ' + plan.focus.join(', '))
     const cap = limits.cost ? '예상 비용 상한 $' + limits.cost : '금액 상한 없음'
     if (!confirm([...names, cap, '유료 API를 최대 ' + limit + '회 호출할까요?'].join('\n'))) return
   }
@@ -220,14 +225,29 @@ for (const id of ['prune', 'clear']) bind(id, async () => {
   await refresh()
   toast('성과 기록을 정리했습니다.')
 })
+bind('importCases', async () => {
+  const file = $('caseFile').files[0]
+  if (!file || file.size > 12000) throw Error('12KB 이하의 JSON 파일을 선택하세요.')
+  const cases = JSON.parse(await file.text())
+  const { approval, added } = await api('import', { cases })
+  if (!confirm(added + '건을 추가할까요? 이후 추천에는 데스크톱 하네스 검증이 필요합니다.')) return
+  await api('import', { cases, approval })
+  $('caseFile').value = ''
+  await refresh()
+  toast('프로젝트 사례를 저장했습니다.')
+})
+bind('exportCases', async () => download((await api('cases')).cases, 'breeder-cases.json'))
 bind('export', async () => {
   const data = await api('export')
+  download(data, 'breeder-' + data.state.key.slice(0, 12) + '.json')
+})
+function download(data, filename) {
   const link = document.createElement('a')
   link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
-  link.download = 'breeder-' + data.state.key.slice(0, 12) + '.json'
+  link.download = filename
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 4000)
-})
+}
 setInterval(async () => {
   if (busy || $('workspace').hidden || (!state.running && !state.hours)) return
   const project = scope

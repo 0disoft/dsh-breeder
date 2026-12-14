@@ -1,3 +1,6 @@
+import { validationPlan } from '../src/project-validation'
+import { importCases, caseList } from '../src/observations'
+import { browserCommand, executable } from './desktop'
 import { randomUUID } from 'node:crypto'
 import { readFileSync, realpathSync } from 'node:fs'
 import { join, isAbsolute } from 'node:path'
@@ -55,12 +58,14 @@ function api(data: Record<string, any>) {
     const pending = pref.outcomes.filter(row => row.source === 'session' && row.status === 'unknown' && row.model === selected).reverse()
     let strategy
     try { strategy = active(state) } catch { /* keep rollback accessible */ }
-    return { version, ...index.page(key, demo, data.offset), revision: state.revision, strategy,
+    return { version, desktop: !!executable, ...index.page(key, demo, data.offset), revision: state.revision, strategy,
       prompt: strategy ? strategies[strategy] : '승인 지시문이 바뀌었습니다. 이전 전략을 복구하세요.',
       history: state.stack, mode: pref.mode, retention: pref.retention, auto: enabled(pref), models, selected,
       pending: pending.slice(0, 50), trend: trend(pref, state, selected),
       hours: schedules.get(scope)?.hours, running: job.running, status: job.scope === scope ? job.status : job.running ? '다른 프로젝트 실험 중' : '대기 중' }
   }
+  if (action === 'cases') return { cases: caseList(root, key) }
+  if (action === 'import') return importCases(root, key, data.cases, approval)
   if (action === 'run' || action === 'plan') {
     if (typeof suite !== 'string') throw Error('평가 세트를 확인하세요.')
     const input: Record<string, string> = { suite }
@@ -71,8 +76,10 @@ function api(data: Record<string, any>) {
       args.push('--' + flag, input[flag])
     }
     if (demo !== (input.model === undefined)) throw Error('실행 환경과 모델 ID를 확인하세요.')
-    const { roles, limit, signature, spending } = experimentPlan(input, active(state))
-    if (action === 'plan') return { limit, signature, paid: !demo, roles, limits: spending.limits }
+    const spec = validationPlan(root, key)?.spec
+    if (spec && !executable) throw Error('프로젝트 검증에는 데스크톱 하네스가 필요합니다.')
+    const { roles, limit, signature, spending } = experimentPlan(input, active(state), spec)
+    if (action === 'plan') return { limit, signature, focus: spec?.focus, paid: !demo, roles, limits: spending.limits }
     if (!demo) {
       for (const role of Object.values(roles!)) {
         if (role && !process.env[role.credential]) throw Error(role.credential + ' 환경 변수가 필요합니다.')
@@ -148,5 +155,8 @@ const address = server.url.href + '#' + secret
 if (process.argv.includes('--no-open')) console.log(address)
 else {
   console.log('Breeder 실행 중 · 종료: Ctrl+C')
-  Bun.spawn(['rundll32.exe', 'url.dll,FileProtocolHandler', address], { windowsHide: true })
+  try {
+    const opener = Bun.spawn(browserCommand(process.platform, address), { windowsHide: true, stderr: 'ignore' })
+    if (await opener.exited !== 0) console.log(address)
+  } catch { console.log(address) }
 }

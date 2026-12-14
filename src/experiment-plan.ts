@@ -20,7 +20,7 @@ export function roleConfig(role: 'worker' | 'optimizer' | 'judge', model: string
   return { model, endpoint: url.href.replace(/\/+$/, '') + '/chat/completions', credential: prefix + '_API_KEY' }
 }
 
-export function experimentPlan(input: Input, current?: Settings['current']) {
+export function experimentPlan(input: Input, current?: Settings['current'], projectSpec?: Settings['projectSpec']) {
   const suite = input.suite ?? 'smoke'
   if (suite !== 'smoke' && suite !== 'standard' && suite !== 'repair') throw Error('평가 세트를 확인하세요.')
   const number = (key: typeof numberFlags[number]) => input[key] === undefined ? undefined : Number(input[key])
@@ -29,11 +29,14 @@ export function experimentPlan(input: Input, current?: Settings['current']) {
   const worker = offline ? undefined : roleConfig('worker', input.model!)
   const roles = worker ? { worker, optimizer: input.optimizer === undefined ? worker : roleConfig('optimizer', input.optimizer),
     judge: input.judge === undefined ? undefined : roleConfig('judge', input.judge) } : undefined
-  const options: Settings = { suite, current, timeoutMs: offline ? 10000 : 30000, seed: number('seed') ?? 42,
+  if (projectSpec && worker && (worker.endpoint !== nativeEndpoint || !/^[a-zA-Z0-9._-]{1,80}$/.test(worker.model) || input['max-tokens'] || input['max-cost'])) {
+    throw Error('프로젝트 하네스 검증은 기본 DeepSeek 작업 모델과 요청 횟수 제한만 지원합니다.')
+  }
+  const options: Settings = { projectSpec, suite, current, timeoutMs: offline ? 10000 : 30000, seed: number('seed') ?? 42,
     budget: number('budget') ?? (suiteFor(suite).discovery.length + 1) * 3,
     retryReserve: number('retry-reserve') ?? 1, validationRepeats: number('validation-repeats') ?? 1 }
   if (!Number.isSafeInteger(options.seed)) throw Error('시드는 정수여야 합니다.')
-  const limit = requestPlan(options).limit + Number(!!roles?.judge)
+  const limit = requestPlan(options).limit + Number(!!roles?.judge) + 16 * (projectSpec?.focus.length ?? 0)
   const spending = new Spending({ requests: number('max-requests') ?? limit, tokens: number('max-tokens'),
     cost: number('max-cost'), inputPrice: number('input-price'), outputPrice: number('output-price') })
   const signature = digest(JSON.stringify({ options, roles, limits: spending.limits }))
