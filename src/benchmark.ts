@@ -117,8 +117,9 @@ export async function runTrials(tasks: EvaluationTask[], config: Config, run: Tr
             const old = result.restored
             if (old.id !== row.id || old.strategy !== strategy || old.repeat !== repeat || old.attempt !== attempt ||
                 old.strategyHash !== row.strategyHash || old.taskHash !== taskHash || old.presentationHash !== presentationHash ||
-                old.status === 'error') throw Error('Incompatible saved evaluation')
+                (old.status === 'error' && old.failure !== 'rate-limit' && old.failure !== 'transient')) throw Error('Incompatible saved evaluation')
             records.push(old)
+            if (old.status === 'error') continue
             break
           }
           if (result === 'timeout') {

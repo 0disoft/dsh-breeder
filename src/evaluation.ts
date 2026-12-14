@@ -1,5 +1,33 @@
 import type { Run, RecordRow, Strategy } from './benchmark'
 
+// Completed validation only. Count retry time and spend against the original task.
+export function validationMetrics(run: Run, reference: Strategy, prices?: { inputPrice?: number; outputPrice?: number }) {
+  const { pairs, incomplete } = groupTrials(run)
+  if (incomplete || !run.config.strategies.includes(reference)) return []
+  const priorPasses = [...pairs.values()].filter(group => group.get(reference)?.status === 'pass').length
+  return run.config.strategies.map(strategy => {
+    const rows = run.records.filter(row => row.strategy === strategy)
+    const passed = rows.filter(row => row.status === 'pass')
+    const durations = new Map<string, number>()
+    let tokens = 0, cost = 0
+    for (const row of rows) {
+      const key = row.id + ':' + row.repeat
+      durations.set(key, (durations.get(key) ?? 0) + row.elapsedMs)
+      if (!row.usage) continue
+      tokens += row.usage.inputTokens + row.usage.outputTokens
+      if (prices?.inputPrice && prices.outputPrice) {
+        cost += (row.usage.inputTokens * prices.inputPrice + row.usage.outputTokens * prices.outputPrice) / 1e6
+      }
+    }
+    const times = [...durations.values()].sort((a, b) => a - b)
+    const measured = passed.length > 0 && rows.every(row => row.usage)
+    return { strategy, firstPass: passed.filter(row => row.attempt === 1).length / pairs.size,
+      regression: priorPasses ? compare(pairs, strategy, reference).losses / priorPasses : null,
+      p95: times[Math.ceil(times.length * 0.95) - 1], tokensPerPass: measured ? tokens / passed.length : null,
+      usdPerPass: measured && prices?.inputPrice && prices.outputPrice ? cost / passed.length : null }
+  })
+}
+
 export function median(values: number[]) {
   if (!values.length) return '—'
   values.sort((a, b) => a - b)

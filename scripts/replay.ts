@@ -11,7 +11,7 @@ export function replayDriver(replay: Record<string, Record<string, string>>): Dr
       env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
       encoding: 'utf8',
     })
-    if (result.error?.code === 'ETIMEDOUT') return 'timeout'
+    if (result.error && 'code' in result.error && result.error.code === 'ETIMEDOUT') return 'timeout'
     if (result.error || result.status !== 0) throw new TrialFailure('host')
     return JSON.parse(result.stdout)
   }

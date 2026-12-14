@@ -9,10 +9,19 @@
 <nav><button data-tab="experiment" aria-pressed="true">실험</button><button data-tab="tracking">성과</button><button data-tab="settings">설정</button></nav>
 <div id="experiment" class="tab">
 <section class="row"><label>평가 세트<select id="suite"><option value="smoke">기본 · 10문제</option><option value="standard">표준 · 30문제</option><option value="repair">수식 수정 · 10문제</option></select></label>
-<label id="paidModel" hidden>모델 ID<input id="model" placeholder="DeepSeek 모델 ID"></label><button class="primary" id="run">새 실험</button><span class="note" id="cost"></span></section>
+<label>검증 반복<input id="validation-repeats" type="number" min="1" max="10" value="1"></label>
+<div class="row" id="paidModel" hidden>
+<label>작업 모델<input id="model" placeholder="모델 ID"></label>
+<label>전략 제안 모델<input id="optimizer" placeholder="기본: 작업 모델"></label>
+<label>평가 모델<input id="judge" placeholder="기본: 사용 안 함"></label>
+<label>토큰 상한<input type="number" min="1" id="max-tokens"></label>
+<label>비용 상한(USD)<input type="number" step="any" id="max-cost"></label>
+<label>입력 USD/100만 토큰<input type="number" step="any" id="input-price"></label>
+<label>출력 USD/100만 토큰<input type="number" step="any" id="output-price"></label>
+</div><button class="primary" id="run">새 실험</button><span class="note" id="cost"></span></section>
 <div class="split"><section><h2>현재 전략</h2><strong id="active"></strong><p id="prompt"></p><button id="rollback">이전 전략 복구</button></section>
 <section><h2>추천 전략</h2><strong id="candidate">—</strong><p id="instruction"></p><button id="apply" class="primary" disabled>승인 및 적용</button></section></div>
-<section><h2>실험 기록</h2><select id="runs" aria-label="실험 기록"></select><pre id="report"></pre></section>
+<section><h2>실험 기록</h2><select id="runs" aria-label="실험 기록"></select><button id="prev">이전</button> <button id="next">다음</button><pre id="report"></pre></section>
 </div>
 <div class="tab" id="tracking" hidden><section><h2>작업 결과 직접 기록</h2><div class="row"><label>모델 ID<input id="trackedModel" placeholder="작업에 사용한 모델"></label><button id="pass">성공</button><button id="fail">실패</button></div><p id="trend"></p><p id="advice"></p></section><section><h2>현재 적용 경로</h2><pre id="history"></pre></section></div>
 <div class="tab" id="settings" hidden><section><h2>실험 자동화</h2><div class="row"><label>모드<select id="mode"><option value="manual">수동</option><option value="observe">관찰</option><option value="suggest">개선 제안</option><option value="scheduled">예약 · 오프라인</option></select></label><label id="interval" hidden>실행 간격<select id="hours"><option>24</option><option>6</option><option>1</option></select></label><label>성과 정리 기준(일)<select id="retention"><option>7</option><option>30</option><option>90</option><option>365</option></select></label><button class="primary" id="save">저장</button></div><p id="schedule"></p></section>

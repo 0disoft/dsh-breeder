@@ -1,0 +1,41 @@
+import { requestPlan, type Settings } from './evolve'
+import { Spending } from './spending'
+import { suiteFor } from './suite'
+import { digest } from './project-state'
+
+export const numberFlags = ['seed', 'budget', 'validation-repeats', 'retry-reserve', 'max-requests', 'max-tokens', 'max-cost', 'input-price', 'output-price'] as const
+export const modelFlags = ['model', 'optimizer', 'judge'] as const
+type Input = Partial<Record<typeof numberFlags[number] | typeof modelFlags[number] | 'suite', string>>
+export const nativeEndpoint = 'https://api.deepseek.com/chat/completions'
+
+// Endpoints and credentials come from the server environment only, never from the browser.
+export function roleConfig(role: 'worker' | 'optimizer' | 'judge', model: string, env = process.env) {
+  if (typeof model !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,159}$/.test(model) || model === 'offline-replay') throw Error('모델 ID를 확인하세요.')
+  const prefix = 'BREEDER_' + role.toUpperCase()
+  const base = env[prefix + '_BASE_URL']
+  if (!base) return { model, endpoint: nativeEndpoint, credential: 'DEEPSEEK_API_KEY' }
+  const url = new URL(base)
+  if (url.username || url.password || url.search || url.hash || (url.protocol !== 'https:' &&
+      !(url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)))) throw Error('API 주소는 HTTPS 또는 로컬 주소여야 합니다.')
+  return { model, endpoint: url.href.replace(/\/+$/, '') + '/chat/completions', credential: prefix + '_API_KEY' }
+}
+
+export function experimentPlan(input: Input, current?: Settings['current']) {
+  const suite = input.suite ?? 'smoke'
+  if (suite !== 'smoke' && suite !== 'standard' && suite !== 'repair') throw Error('평가 세트를 확인하세요.')
+  const number = (key: typeof numberFlags[number]) => input[key] === undefined ? undefined : Number(input[key])
+  const offline = input.model === undefined
+  if (offline && (input.optimizer !== undefined || input.judge !== undefined)) throw Error('작업 모델이 필요합니다.')
+  const worker = offline ? undefined : roleConfig('worker', input.model!)
+  const roles = worker ? { worker, optimizer: input.optimizer === undefined ? worker : roleConfig('optimizer', input.optimizer),
+    judge: input.judge === undefined ? undefined : roleConfig('judge', input.judge) } : undefined
+  const options: Settings = { suite, current, timeoutMs: offline ? 10000 : 30000, seed: number('seed') ?? 42,
+    budget: number('budget') ?? (suiteFor(suite).discovery.length + 1) * 3,
+    retryReserve: number('retry-reserve') ?? 1, validationRepeats: number('validation-repeats') ?? 1 }
+  if (!Number.isSafeInteger(options.seed)) throw Error('시드는 정수여야 합니다.')
+  const limit = requestPlan(options).limit + Number(!!roles?.judge)
+  const spending = new Spending({ requests: number('max-requests') ?? limit, tokens: number('max-tokens'),
+    cost: number('max-cost'), inputPrice: number('input-price'), outputPrice: number('output-price') })
+  const signature = digest(JSON.stringify({ options, roles, limits: spending.limits }))
+  return { options, roles, spending, signature, limit: offline ? 0 : Math.min(limit, spending.limits.requests) }
+}

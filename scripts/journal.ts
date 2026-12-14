@@ -3,8 +3,7 @@ import { join } from 'node:path'
 import type { RecordRow } from '../src/benchmark'
 
 // Partial logs are diagnostics only. A truncated experiment must never be approvable.
-export function journal(metadata: object) {
-  const root = join(import.meta.dir, '../.cache/benchmarks')
+export function journal(metadata: object, root = join(import.meta.dir, '../.cache/benchmarks')) {
   mkdirSync(root, { recursive: true })
   const dir = mkdtempSync(join(root, new Date().toISOString().replaceAll(':', '-') + '-'))
   const file = join(dir, 'partial.jsonl')

@@ -1,4 +1,4 @@
-import { pairedRates, compare, consistentHashes, groupTrials, matchesSuite } from './evaluation'
+import { validationMetrics, pairedRates, compare, consistentHashes, groupTrials, matchesSuite } from './evaluation'
 import { TrialFailure, type Progress, runTrials, type Run, type Strategy, type TrialDriver } from './benchmark'
 import { type Usage } from './index'
 import { suiteFor, type Suite } from './suite'
@@ -220,14 +220,25 @@ export function assessEvolution(result: Evolution) {
   return { outcome: fallback.losses ? 'baseline' as const : 'fixed' as const, recommended: null, search }
 }
 
-export function evolutionReport(result: Evolution, offline: boolean) {
+type ReportData = Evolution & {
+  roles?: { worker: { model: string }; optimizer: { model: string }; judge?: { model: string } }
+  review?: string
+  spending?: { limits: { inputPrice?: number; outputPrice?: number } }
+}
+export function evolutionReport(result: ReportData, offline: boolean) {
   const { options, guided, random, validation, initial } = result
   const { discovery, holdout } = suiteFor(options.suite)
   const { outcome, recommended, search } = assessEvolution(result)
   const calls = initial.records.length + (guided?.spent ?? 0) + (random?.spent ?? 0) + (validation?.records.length ?? 0)
   const lines = ['# Breeder 세대별 탐색', '', offline ? '고정 응답과 규칙 기반 제안입니다. 모델 성능 측정이 아닙니다.' :
-    'DeepSeek API 직접 비교입니다. 데스크톱 도구 실행 실험이 아닙니다.', '',
+    'API 직접 비교입니다. 데스크톱 도구 실행 실험이 아닙니다.', '',
     '평가: ' + (options.suite ?? 'smoke') + ' · 시드: ' + options.seed + ' · 총 요청: ' + calls + ' · 탐색별 상한: ' + options.budget, '']
+  if (result.roles) {
+    const { worker, optimizer, judge } = result.roles
+    lines.push('작업: ' + worker.model + ' · 전략 제안: ' + optimizer.model)
+    if (judge) lines.push('참고 평가: ' + judge.model + ' · ' + (result.review ?? '미실행') + ' (채택 판정과 무관)')
+    lines.push('')
+  }
   for (const [name, arm] of [['제안 기반', guided], ['무작위', random]] as const) {
     if (!arm) continue
     const evaluations = arm.generations.flatMap(g => g.run.records)
@@ -276,6 +287,12 @@ export function evolutionReport(result: Evolution, offline: boolean) {
     }
     const candidate = recommended ?? guided!.best
     const reference = options.current ?? 'baseline'
+    const pct = (rate: number | null) => rate === null ? '—' : (rate * 100).toFixed(1) + '%'
+    lines.push('', '| 전략 | 첫 시도 성공률 | 회귀율 | P95 실행 시간 | 성공당 토큰 | 성공당 USD(추정) |', '|---|---:|---:|---:|---:|---:|')
+    for (const m of validationMetrics(validation, reference, result.spending?.limits)) {
+      lines.push('| ' + [m.strategy, pct(m.firstPass), pct(m.regression), m.p95 + 'ms',
+        offline ? '—' : m.tokensPerPass?.toFixed(1) ?? '—', offline ? '—' : m.usdPerPass?.toFixed(6) ?? '—'].join(' | ') + ' |')
+    }
     const stats = pairedRates(groupTrials(validation).pairs, candidate, reference)
     const pp = (rate: number) => (100 * rate).toFixed(1) + '%p'
     lines.push('', candidate + ' − ' + reference + ': ' + pp(stats.delta) + ' · 개선 ' + stats.wins + '개 · 퇴보 ' + stats.losses + '개',

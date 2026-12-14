@@ -1,16 +1,18 @@
 import { randomUUID } from 'node:crypto'
-import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
+import { readFileSync, realpathSync } from 'node:fs'
 import { join, isAbsolute } from 'node:path'
 import { version } from '../package.json'
 import { active, projectKey, readState, storage } from '../src/project-state'
 import { approve, review, rollback, rollbackPlan } from '../src/project'
 import { preferences, savePreferences, trend, addOutcome } from '../src/management'
 import { strategies } from '../src/index'
-import { suiteFor } from '../src/suite'
-import { requestPlan, evolutionReport } from '../src/evolve'
+import { catalog, runDir } from './catalog'
+import { experimentPlan, numberFlags, modelFlags } from '../src/experiment-plan'
+import { evolutionReport } from '../src/evolve'
 
 const base = join(import.meta.dir, '..')
-const runs = join(base, '.cache/benchmarks')
+const index = catalog()
+index.rebuild()
 const secret = randomUUID()
 const files = new Map([['/', 'index.html'], ['/app.js', 'app.js'], ['/style.css', 'style.css']])
 let job = { running: false, status: '대기 중', scope: '' }
@@ -29,7 +31,7 @@ function start(args: string[], scope: string) {
 
 function source(id: string, key: string, demo: boolean) {
   if (!/^[a-zA-Z0-9_-]+[.][a-zA-Z0-9_-]+$/.test(id)) throw Error('잘못된 실험 ID')
-  const text = readFileSync(join(runs, id, 'records.json'), 'utf8')
+  const text = readFileSync(join(runDir(id), 'records.json'), 'utf8')
   const run = JSON.parse(text)
   if (run.kind !== 'evolution' || run.project !== key || (run.model === 'offline-replay') !== demo) throw Error('실험 범위 불일치')
   return { text, run }
@@ -48,22 +50,31 @@ function api(data: Record<string, any>) {
   if (type) args.push('--type', type)
   if (action === 'progress') return { running: job.running, status: job.scope === scope ? job.status : job.running ? '다른 프로젝트 실험 중' : '대기 중' }
   if (action === 'status') {
-    const ids = existsSync(runs) ? readdirSync(runs).sort().reverse().filter(name => {
-      try { source(name, key, demo); return true } catch { return false }
-    }) : []
-    return { version, ids, revision: state.revision, strategy: active(state), prompt: strategies[active(state)],
+    let strategy
+    try { strategy = active(state) } catch { /* keep rollback accessible */ }
+    return { version, ...index.page(key, demo, data.offset), revision: state.revision, strategy,
+      prompt: strategy ? strategies[strategy] : '승인 지시문이 바뀌었습니다. 이전 전략을 복구하세요.',
       history: state.stack, mode: pref.mode, retention: pref.retention, trend: trend(pref, state, model),
       hours: schedules.get(scope)?.hours, running: job.running, status: job.scope === scope ? job.status : job.running ? '다른 프로젝트 실험 중' : '대기 중' }
   }
   if (action === 'run' || action === 'plan') {
-    if (!['smoke','repair','standard'].includes(suite)) throw Error('평가 세트를 확인하세요.')
-    const budget = (suiteFor(suite).discovery.length + 1) * 3
-    const limit = requestPlan({ suite, budget, current: active(state), seed: 42, timeoutMs: 30000 }).limit
-    if (action === 'plan') return { limit: demo ? 0 : limit, paid: !demo }
+    if (typeof suite !== 'string') throw Error('평가 세트를 확인하세요.')
+    const input: Record<string, string> = { suite }
+    for (const flag of [...numberFlags, ...modelFlags]) {
+      if (data[flag] === undefined || data[flag] === '') continue
+      if (typeof data[flag] !== 'string') throw Error('입력 형식을 확인하세요.')
+      input[flag] = data[flag]
+      args.push('--' + flag, input[flag])
+    }
+    if (demo !== (input.model === undefined)) throw Error('실행 환경과 모델 ID를 확인하세요.')
+    const { roles, limit, signature, spending } = experimentPlan(input, active(state))
+    if (action === 'plan') return { limit, signature, paid: !demo, roles, limits: spending.limits }
     if (!demo) {
-      if (!process.env.DEEPSEEK_API_KEY || model === 'offline-replay' || typeof model !== 'string' || !/^[a-zA-Z0-9._-]{1,80}$/.test(model)) throw Error('환경 변수 DEEPSEEK_API_KEY와 모델 ID가 필요합니다.')
-      if (data.paid !== true || data.limit !== limit) throw Error('유료 호출 확인이 필요합니다.')
-      args.push('--model', model, '--approve-paid', '--max-requests', String(limit))
+      for (const role of Object.values(roles!)) {
+        if (role && !process.env[role.credential]) throw Error(role.credential + ' 환경 변수가 필요합니다.')
+      }
+      if (data.paid !== true || data.limit !== limit || data.signature !== signature) throw Error('유료 호출 확인이 필요합니다.')
+      args.push('--approve-paid', '--plan-id', signature)
     }
     start([...args, '--suite', suite], scope)
   } else if (action === 'settings') {

@@ -1,21 +1,22 @@
+import { nativeEndpoint } from './experiment-plan'
 import type { Spending } from './spending'
 import { strategies } from './index'
 import { TrialFailure, type TrialDriver } from './benchmark'
 import type { Propose } from './evolve'
 
-export function deepSeek(model: string, key: string | undefined, timeoutMs: number, send = fetch, spending?: Spending) {
-  if (!key || !/^[a-zA-Z0-9._-]{1,80}$/.test(model) || model === 'offline-replay') {
-    throw new Error('Set DEEPSEEK_API_KEY and a valid model ID')
+export function deepSeek(model: string, key: string | undefined, timeoutMs: number, send = fetch, spending?: Spending, endpoint = nativeEndpoint) {
+  if (!key || !/^[a-zA-Z0-9._:/-]{1,160}$/.test(model) || model === 'offline-replay') {
+    throw new Error('Missing role API key or invalid model ID')
   }
   let resolved: string | undefined
 
   async function complete(system: string, content: string) {
     const settle = spending?.reserve(Buffer.byteLength(system) + Buffer.byteLength(content) + 256, 256)
-    const response = await send('https://api.deepseek.com/chat/completions', {
+    const response = await send(endpoint, {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(timeoutMs),
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
       body: JSON.stringify({
-        model, max_tokens: 256, thinking: { type: 'disabled' }, response_format: { type: 'json_object' },
+        model, max_tokens: 256, thinking: endpoint === nativeEndpoint ? { type: 'disabled' } : undefined, response_format: { type: 'json_object' },
         messages: [{ role: 'system', content: system }, { role: 'user', content }],
       }),
     }).catch(error => {
@@ -51,7 +52,7 @@ export function deepSeek(model: string, key: string | undefined, timeoutMs: numb
     } catch {
       // Malformed candidate answers fail grading; never persist model text.
     }
-    return { value, usage, host: 'deepseek-api:' + resolved }
+    return { value, usage, host: (endpoint === nativeEndpoint ? 'deepseek-api:' : 'compatible:') + resolved }
   }
   const propose: Propose = async feedback => {
     const result = await complete(
@@ -72,5 +73,10 @@ export function deepSeek(model: string, key: string | undefined, timeoutMs: numb
       throw error
     }
   }
-  return { propose, execute }
+  async function judge(summary: object) {
+    const { value } = await complete('Review validation evidence for regressions and weak sample sizes. Return JSON {"verdict":"supported"|"uncertain"|"regression"}.', JSON.stringify(summary))
+    const verdict = value && typeof value === 'object' && 'verdict' in value ? value.verdict : null
+    return verdict === 'supported' || verdict === 'uncertain' || verdict === 'regression' ? verdict : 'unavailable'
+  }
+  return { propose, execute, judge }
 }

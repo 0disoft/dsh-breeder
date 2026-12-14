@@ -82,18 +82,30 @@ function renderTrend({ current, prior, decline, suggest }) {
     (decline ? '성공률이 10%p 이상 하락했습니다. ' : '') + (suggest ? '새 실험을 권장합니다.' : '')
   $('pass').disabled = $('fail').disabled = state.mode === 'manual'
 }
+let offset = 0
+function parameters() {
+  const input = { suite: $('suite').value, 'validation-repeats': $('validation-repeats').value }
+  if (!scope.demo) {
+    for (const field of $('paidModel').querySelectorAll('input')) input[field.id] = field.value.trim()
+  }
+  return input
+}
 async function cost() {
-  const plan = await api('plan', { suite: $('suite').value })
+  $('cost').textContent = ''
+  if (!state.strategy || (!scope.demo && !$('model').value.trim())) return
+  const plan = await api('plan', parameters())
   $('cost').textContent = plan.paid ? '최대 ' + plan.limit + '회 · 토큰 사용량에 따라 과금' : '유료 호출 없음'
   return plan
 }
 async function refresh(settings = false) {
-  state = await api('status', { model: $('trackedModel').value.trim() })
+  state = await api('status', { offset, model: $('trackedModel').value.trim() })
   $('version').textContent = 'v' + state.version
   $('status').textContent = state.status
-  $('run').disabled = state.running
+  $('run').disabled = state.running || !state.strategy
+  $('prev').hidden = offset === 0
+  $('next').hidden = !state.more
   $('paidModel').hidden = scope.demo
-  $('active').textContent = state.strategy + ' · 변경 ' + state.revision + '회'
+  $('active').textContent = (state.strategy || '복구 필요') + ' · 변경 ' + state.revision + '회'
   $('prompt').textContent = state.prompt
   $('rollback').disabled = !state.history.length
   $('history').textContent = ['baseline', ...state.history.map(item => item.id + ' · ' + new Date(item.approvedAt).toLocaleString())].join('\n')
@@ -109,23 +121,34 @@ async function refresh(settings = false) {
   renderTrend(state.trend)
   $('runs').replaceChildren(...state.ids.map(id => new Option(id, id)))
   $('runs').disabled = !state.ids.length
+  $('workspace').hidden = false
   await report()
   await cost()
-  $('workspace').hidden = false
 }
 bind('open', async () => {
+  offset = 0
   scope = { path: $('path').value.trim(), type: $('type').value, demo: $('env').value === 'demo' }
   $('workspace').hidden = true
   await refresh(true)
 })
-bind('suite', cost, 'change')
+bind('prev', async () => { offset = Math.max(0, offset - 50); await refresh() })
+bind('next', async () => { offset += 50; await refresh() })
+for (const field of document.querySelectorAll('#suite,#validation-repeats,#paidModel input')) {
+  field.oninput = () => { $('cost').textContent = '' }
+  field.onchange = () => { if (!busy) cost().catch(error => toast(error.message, 'error')) }
+}
 bind('runs', report, 'change')
 bind('run', async () => {
-  const model = $('model').value.trim()
-  const { limit, paid } = await cost()
-  if (paid && !model) throw Error('모델 ID를 입력하세요.')
-  if (paid && !confirm(model + ' 유료 API를 최대 ' + limit + '회 호출할까요? 금액 상한은 없습니다.')) return
-  await api('run', { suite: $('suite').value, model, paid, limit })
+  const plan = await cost()
+  if (!plan) throw Error('작업 모델을 입력하세요.')
+  const { limit, paid, roles, limits, signature } = plan
+  if (paid) {
+    const names = Object.values(roles).filter(Boolean).map(role => role.model + ' · ' + new URL(role.endpoint).host)
+    const cap = limits.cost ? '예상 비용 상한 $' + limits.cost : '금액 상한 없음'
+    if (!confirm([...names, cap, '유료 API를 최대 ' + limit + '회 호출할까요?'].join('\n'))) return
+  }
+  await api('run', { ...parameters(), paid, limit, signature })
+  offset = 0
   await refresh()
 })
 bind('apply', async () => {
