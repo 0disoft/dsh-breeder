@@ -1,0 +1,36 @@
+:root {
+  color-scheme:dark; --bg:#121419; --panel:#1b1e25; --border:#363c48; --text:#f1f3f8; --sub:#adb7c8;
+  --accent:#8dbaff; --hover:#303a4d; --ok:#73dfb3; --error:#ff9c97; --line:1px solid var(--border);
+  --xs:6px; --sm:12px; --md:18px; --lg:28px; --radius:9px; --layer:10; --width:1060px;
+  --font:'Geist Sans','Noto Sans KR',sans-serif; --body:15px; --small:13px; --title:26px; --heading:18px; --weight:600; --leading:1.6;
+  --cols:repeat(auto-fit,minmax(min(100%,340px),1fr)); --field:190px;
+}
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+body {background:var(--bg);color:var(--text);font:var(--body)/var(--leading) var(--font);margin:0}
+main {max-width:var(--width);margin:auto;padding:var(--md)}
+header,nav,.row {display:flex;align-items:center;gap:var(--sm);flex-wrap:wrap}
+header,nav {margin:var(--sm) 0 var(--md)}
+h1,h2,p {margin:0}
+h1 {font-size:var(--title)}
+h2 {font-size:var(--heading);margin-bottom:var(--sm)}
+section {padding:var(--md);background:var(--panel);border:var(--line);border-radius:var(--radius);margin-bottom:var(--md)}
+.row {align-items:end}
+label {display:grid;gap:var(--xs);max-width:100%}
+label,span,p,pre {color:var(--sub);font-size:var(--small)}
+p,pre {margin:var(--sm) 0;overflow-wrap:anywhere}
+pre {white-space:pre-wrap;overflow:auto}
+strong {font-size:var(--heading);color:var(--accent)}
+#status {margin-left:auto;color:var(--ok)}
+.grow {flex:1 1 var(--field)}
+input,select,button {font:inherit;font-size:var(--body);color:var(--text);background:var(--bg);border:var(--line);border-radius:var(--xs);padding:var(--xs) var(--sm);max-width:100%;min-width:0}
+button {cursor:pointer;font-weight:var(--weight)}
+button:hover,button[aria-pressed=true] {background:var(--hover);border-color:var(--accent)}
+.primary {background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.primary:hover {color:var(--text)}
+button:disabled {cursor:default;background:var(--panel);color:var(--sub);border-color:var(--border)}
+.danger,#toast.error {color:var(--error)}
+.split {display:grid;grid-template-columns:var(--cols);gap:var(--md)}
+.note {align-self:center}
+#toast {position:fixed;bottom:var(--lg);right:var(--lg);background:var(--panel);border:var(--line);border-radius:var(--radius);padding:var(--sm) var(--md);z-index:var(--layer);color:var(--ok)}
+#toast.info {color:var(--accent)}

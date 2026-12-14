@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Breeder · 전략 관리</title><link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script></head>
+<body><main>
+<header><h1>Breeder</h1><span id="version">DeepSeek Harness</span><span id="status">연결 대기</span></header>
+<section class="row"><label class="grow">프로젝트 폴더<input id="path" placeholder="프로젝트 절대 경로" autocomplete="off"></label>
+<label>작업 유형<select id="type"><option value="">기본</option><option value="bugfix">버그 수정</option><option value="feature">기능 추가</option><option value="refactor">리팩터링</option><option value="docs">문서</option></select></label>
+<label>실행 환경<select id="env"><option value="demo">연습 · 오프라인</option><option value="live">실제 · 유료 API</option></select></label><button id="open">불러오기</button></section>
+<div id="workspace" hidden>
+<nav><button data-tab="experiment" aria-pressed="true">실험</button><button data-tab="tracking">성과</button><button data-tab="settings">설정</button></nav>
+<div id="experiment" class="tab">
+<section class="row"><label>평가 세트<select id="suite"><option value="smoke">기본 · 10문제</option><option value="standard">표준 · 30문제</option><option value="repair">수식 수정 · 10문제</option></select></label>
+<label id="paidModel" hidden>모델 ID<input id="model" placeholder="DeepSeek 모델 ID"></label><button class="primary" id="run">새 실험</button><span class="note" id="cost"></span></section>
+<div class="split"><section><h2>현재 전략</h2><strong id="active"></strong><p id="prompt"></p><button id="rollback">이전 전략 복구</button></section>
+<section><h2>추천 전략</h2><strong id="candidate">—</strong><p id="instruction"></p><button id="apply" class="primary" disabled>승인 및 적용</button></section></div>
+<section><h2>실험 기록</h2><select id="runs" aria-label="실험 기록"></select><pre id="report"></pre></section>
+</div>
+<div class="tab" id="tracking" hidden><section><h2>작업 결과 직접 기록</h2><div class="row"><label>모델 ID<input id="trackedModel" placeholder="작업에 사용한 모델"></label><button id="pass">성공</button><button id="fail">실패</button></div><p id="trend"></p><p id="advice"></p></section><section><h2>현재 적용 경로</h2><pre id="history"></pre></section></div>
+<div class="tab" id="settings" hidden><section><h2>실험 자동화</h2><div class="row"><label>모드<select id="mode"><option value="manual">수동</option><option value="observe">관찰</option><option value="suggest">개선 제안</option><option value="scheduled">예약 · 오프라인</option></select></label><label id="interval" hidden>실행 간격<select id="hours"><option>24</option><option>6</option><option>1</option></select></label><label>성과 정리 기준(일)<select id="retention"><option>7</option><option>30</option><option>90</option><option>365</option></select></label><button class="primary" id="save">저장</button></div><p id="schedule"></p></section>
+<section><h2>프로젝트 데이터</h2><div class="row"><button id="export">전략·성과 내보내기</button><button id="prune">보존 기간 지난 성과 삭제</button><button class="danger" id="clear">성과 전체 삭제</button></div></section></div>
+</div></main><aside id="toast" role="status" hidden></aside></body></html>
