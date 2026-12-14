@@ -11,7 +11,7 @@ import { journal } from './journal'
 import { versions } from '../src/tasks'
 import { assessEvolution, evolve, evolutionReport, type Propose } from '../src/evolve'
 import type { TrialDriver } from '../src/benchmark'
-import { active, digest, projectKey, readState, storage } from '../src/project-state'
+import { active, deployment, digest, projectKey, readState, storage } from '../src/project-state'
 import { deepSeek } from '../src/deepseek'
 
 const { values } = parseArgs({
@@ -38,7 +38,7 @@ if (values.type !== undefined && !values.project) throw Error('--type requires -
 const project = values.project ? readState(storage(offline), projectKey(values.project, values.type)) : null
 const current = project ? active(project) : undefined
 const plan = project ? validationPlan(storage(offline), project.key) : undefined
-const { options, roles, spending, limit, signature } = experimentPlan(values, current, plan?.spec)
+const { options, roles, spending, limit, signature } = experimentPlan(values, current, plan?.spec, project)
 if (values['plan-id'] && values['plan-id'] !== signature) throw Error('실험 조건이 변경됐습니다.')
 let judge: ReturnType<typeof deepSeek>['judge'] | undefined
 let execute: TrialDriver
@@ -51,7 +51,8 @@ if (offline) {
   console.log('오프라인 고정 응답 · 유료 호출 없음')
 } else {
   console.log('API · 최대 ' + Math.min(limit, spending.limits.requests) + '회 · 일반 응답 256토큰, 하네스 응답 1024토큰 상한')
-  if (!values['approve-paid']) {
+  console.log('승인할 계획: --plan-id', signature)
+  if (!values['approve-paid'] || !values['plan-id']) {
     console.error('유료 실행에는 --approve-paid가 필요합니다. 요청을 보내지 않았습니다.')
     process.exit(1)
   }
@@ -63,7 +64,7 @@ if (offline) {
   if (roles.judge) judge = client(roles.judge).judge
 }
 if (plan) await checkIsolation()
-const metadata = { ...options, signature, versions, version, project: project?.key, revision: project?.revision, model: values.model, limits: spending.limits }
+const metadata = { deployment: project && deployment(project), ...options, signature, versions, version, project: project?.key, revision: project?.revision, model: values.model, limits: spending.limits }
 const resume = values.resume
 if (resume !== undefined && !/^[a-zA-Z0-9_-]+[.][a-zA-Z0-9_-]+$/.test(resume)) throw Error('Invalid run ID')
 const pause = values['pause-after'] === undefined ? undefined : Number(values['pause-after'])
@@ -103,7 +104,7 @@ const review = roles && judge && run.validation && !evolutionReport(run, offline
       results: run.validation!.config.strategies.map(strategy => ({ strategy, passed: run.validation!.records.filter(r => r.strategy === strategy && r.status === 'pass').length })),
       problems: run.validation!.planned / run.validation!.config.strategies.length })) : undefined
 
-const records = { spending, roles, review, versions, kind: 'evolution', project: project?.key, model: values.model ?? 'offline-replay', version, ...run }
+const records = { runId: basename(dir), deployment: metadata.deployment, revision: metadata.revision, signature, spending, roles, review, versions, kind: 'evolution', project: project?.key, model: values.model ?? 'offline-replay', version, ...run }
 const output = evolutionReport(records, offline)
 const evidence = JSON.stringify(records, null, 2)
 writeFileSync(join(dir, 'records.json'), evidence)

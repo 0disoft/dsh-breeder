@@ -15,7 +15,7 @@ function toast(message, kind = '') {
 async function api(action, fields = {}) {
   const response = await fetch('/api', {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'x-breeder': secret },
-    body: JSON.stringify({ ...scope, action, ...fields }),
+    body: JSON.stringify({ ...scope, action, ...fields, api: 1 }),
   })
   if (response.status === 403) throw Error('연결이 만료됐습니다. 관리 화면을 다시 실행하세요.')
   const result = await response.json()
@@ -125,8 +125,8 @@ async function refresh(settings = false) {
   $('paidModel').hidden = scope.demo
   $('active').textContent = (state.strategy || '복구 필요') + ' · 변경 ' + state.revision + '회'
   $('prompt').textContent = state.prompt
-  $('rollback').disabled = !state.history.length
-  $('history').textContent = ['baseline', ...state.history.map(item => item.id + ' · ' + new Date(item.approvedAt).toLocaleString())].join('\n')
+  $('rollback').disabled = !state.canRollback
+  $('history').textContent = ['baseline', ...state.history.map(item => item.kind + ' · ' + item.id + ' · ' + new Date(item.approvedAt).toLocaleString())].join('\n')
   if (settings) {
     $('mode').querySelector('[value=scheduled]').disabled = !scope.demo
     $('routeSetting').hidden = scope.demo || !!scope.type

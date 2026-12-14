@@ -4,13 +4,13 @@ import { TrialFailure, type Progress, runTrials, type Run, type Strategy, type T
 import { type Usage } from './index'
 import { suiteFor, type Suite } from './suite'
 
-import { actions, baseOf, conditions, ruleChoice, strategies, choicesFor, type Choice } from './strategy'
+import { compose, actions, baseOf, conditions, ruleChoice, strategies, choicesFor, type Choice } from './strategy'
 export type { Choice } from './strategy'
 import { selectParents, measure, failureGroups } from './population'
 const fixed = 'combined'
 export type Goal = 'accuracy' | 'balanced' | 'economy'
 export type Feedback = { rules?: { conditions: typeof conditions; actions: typeof actions }; goal?: Goal; projectTasks?: string[]; current: Strategy; failures: Record<string, number>; categories?: Record<string, number>; choices: Choice[] }
-export type Propose = (input: Feedback) => Promise<{ id: unknown; when?: unknown; action?: unknown; usage: Usage | null }>
+export type Propose = (input: Feedback) => Promise<{ id: unknown; steps?: unknown; when?: unknown; action?: unknown; usage: Usage | null }>
 export type Settings = { goal?: Goal; rules?: boolean; replay?: boolean; projectSpec?: ProjectSpec; seed: number; budget: number; timeoutMs: number; current?: Strategy; suite?: Suite; retryReserve?: number; validationRepeats?: number }
 
 type Generation = {
@@ -104,7 +104,8 @@ export async function evolve(options: Settings, execute: TrialDriver, propose: P
             const answer = await propose({ goal: options.goal, rules: options.rules ? { conditions, actions } : undefined,
               projectTasks: options.projectSpec?.focus, current: arm.best, failures: counts, categories: failureGroups(counts), choices })
             candidate = choices.find(choice => choice.id === answer.id)
-            if (candidate && (answer.when !== undefined || answer.action !== undefined)) {
+            if (candidate && answer.steps !== undefined) candidate = options.rules ? compose(candidate, answer.steps) : undefined
+            else if (candidate && (answer.when !== undefined || answer.action !== undefined)) {
               candidate = options.rules ? ruleChoice(candidate, answer.when, answer.action) : undefined
             }
             if (candidate && tried.has(candidate.id)) candidate = undefined
@@ -130,6 +131,7 @@ export async function evolve(options: Settings, execute: TrialDriver, propose: P
       }
       const cached = options.replay ? cache.get(candidate.id) : undefined
       const run = cached ?? await runTrials(discovery, {
+        phase: guided ? 'guided' : 'random',
         seed, timeoutMs, repeats: 1, strategies: [candidate.id], maxRuns: budget - arm.spent,
       }, execute, progress)
       arm.spent += run.records.length
@@ -179,6 +181,7 @@ export async function evolve(options: Settings, execute: TrialDriver, propose: P
   const finalists = new Set<Strategy>(['baseline', fixed, result.guided.best, result.random.best])
   if (options.current) finalists.add(options.current)
   result.validation = await runTrials(holdout, {
+    phase: 'validation',
     seed, timeoutMs, repeats: validationRepeats, strategies: [...finalists], maxRuns: validationLimit(finalists.size),
   }, execute, progress)
   return result
@@ -213,7 +216,7 @@ export function assessEvolution(result: Evolution) {
     if (arm.spent !== counted + (arm.proposalRetries ?? 0)) return pending
     for (const step of arm.generations) {
       if (!matchesSuite(step.run, ids, [step.candidate.id])) return pending
-      if (step.candidate.id.startsWith('rule:') && (!options.rules || arm !== guided ||
+      if ((step.candidate.id.startsWith('doc:') || step.candidate.id.startsWith('rule:')) && (!options.rules || arm !== guided ||
           !Object.hasOwn(strategies, step.candidate.id) || strategies[step.candidate.id] !== step.candidate.instruction)) return pending
     }
   }

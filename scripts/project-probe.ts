@@ -10,7 +10,7 @@ import { strategies } from '../src/index'
 
 // Only this child process sees the temporary home. No real user approvals are read or changed.
 const home = mkdtempSync(join(tmpdir(), 'breeder-project-'))
-const root = join(home, '.dsh-breeder', 'projects')
+const root = join(home, '.dsh-breeder', 'v1', 'projects')
 const project = join(home, 'project')
 const other = join(home, 'other')
 function check(cwd: string, strategy: keyof typeof strategies, task = 'project probe') {
@@ -39,7 +39,7 @@ try {
   check(other, 'baseline')
   rollback(root, key, false, rollbackPlan(state, false).approval)
   check(project, 'baseline')
-  const id = 'rule:full:rounding:adjacent'
+  const id = 'doc:full:rounding.adjacent:regression.preserve'
   const instruction = strategies[id]
   const generated = commitState(root, readState(root, key), [{
     id, instruction, hash: digest(instruction), evidence: 'fixture', approvedAt: new Date().toISOString(),

@@ -1,7 +1,7 @@
 import { requestPlan, type Settings } from './evolve'
 import { Spending } from './spending'
 import { suiteFor } from './suite'
-import { digest } from './project-state'
+import { deployment, type State, digest } from './project-state'
 
 export const numberFlags = ['seed', 'budget', 'validation-repeats', 'retry-reserve', 'max-requests', 'max-tokens', 'max-cost', 'input-price', 'output-price'] as const
 export const modelFlags = ['model', 'optimizer', 'judge'] as const
@@ -20,7 +20,7 @@ export function roleConfig(role: 'worker' | 'optimizer' | 'judge', model: string
   return { model, endpoint: url.href.replace(/\/+$/, '') + '/chat/completions', credential: prefix + '_API_KEY' }
 }
 
-export function experimentPlan(input: Input, current?: Settings['current'], projectSpec?: Settings['projectSpec']) {
+export function experimentPlan(input: Input, current?: Settings['current'], projectSpec?: Settings['projectSpec'], state?: State | null) {
   const suite = input.suite ?? 'smoke'
   if (suite !== 'smoke' && suite !== 'standard' && suite !== 'repair') throw Error('평가 세트를 확인하세요.')
   const number = (key: typeof numberFlags[number]) => input[key] === undefined ? undefined : Number(input[key])
@@ -42,6 +42,6 @@ export function experimentPlan(input: Input, current?: Settings['current'], proj
   const limit = requestPlan(options).limit + Number(!!roles?.judge) + 16 * (projectSpec?.focus.length ?? 0)
   const spending = new Spending({ requests: number('max-requests') ?? limit, tokens: number('max-tokens'),
     cost: number('max-cost'), inputPrice: number('input-price'), outputPrice: number('output-price') })
-  const signature = digest(JSON.stringify({ options, roles, limits: spending.limits }))
+  const signature = digest(JSON.stringify({ schema: 3, project: state?.key, revision: state?.revision, deployment: state && deployment(state), options, roles, limits: spending.limits }))
   return { options, roles, spending, signature, limit: offline ? 0 : Math.min(limit, spending.limits.requests) }
 }

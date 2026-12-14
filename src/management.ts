@@ -1,13 +1,13 @@
-import { existsSync, readFileSync, mkdirSync, writeFileSync, renameSync, unlinkSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync, mkdirSync, writeFileSync, renameSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { active, type State } from './project-state'
+import { active, deployment, type State } from './project-state'
 
 export const modes = ['manual', 'observe', 'suggest', 'scheduled'] as const
 export type Mode = typeof modes[number]
 export type Status = 'success' | 'failure' | 'partial' | 'unknown' | 'cancelled'
 export type Outcome = {
-  revision: number; strategy: string; model: string; passed?: boolean; at: number
+  deployment?: string; revision: number; strategy: string; model: string; passed?: boolean; at: number
   id?: string; status?: Status; source?: 'manual' | 'session' | 'confirmed'
   reason?: 'completed' | 'aborted' | 'error' | 'max-tokens' | 'blocked' | 'unknown'
   hash?: string; durationMs?: number; tokens?: number | null; tools?: number; toolErrors?: number
@@ -18,6 +18,9 @@ export function preferences(root: string, key: string): Preferences {
   const file = join(root, 'manager', key + '.json')
   if (!existsSync(file)) return { mode: 'manual', retention: 90, outcomes: [] }
   const value = JSON.parse(readFileSync(file, 'utf8'))
+  const log = join(root,'manager',key + '.jsonl')
+  if (existsSync(log)) value.outcomes = readFileSync(log,'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line))
+  value.outcomes ??= []
   if (!modes.includes(value.mode) || ![7, 30, 90, 365].includes(value.retention) || !Array.isArray(value.outcomes)) throw Error('관리 설정 오류')
   return value
 }
@@ -27,7 +30,20 @@ export function savePreferences(root: string, key: string, value: Preferences) {
   const dir = join(root, 'manager')
   mkdirSync(dir, { recursive: true, mode: 0o700 })
   const temp = join(dir, randomUUID())
-  writeFileSync(temp, JSON.stringify(value), { mode: 0o600 })
+  const { outcomes, ...settings } = value
+  const log = join(dir,key + '.jsonl')
+  const lines = outcomes.map(row => JSON.stringify(row) + '\n').join('')
+  const prior = existsSync(log) ? readFileSync(log,'utf8') : ''
+  if (lines !== prior) {
+    if (lines.startsWith(prior)) appendFileSync(log, lines.slice(prior.length), { mode: 0o600 })
+    else {
+      writeFileSync(temp, lines, { mode: 0o600 })
+      renameSync(temp, log)
+    }
+  }
+  const file = join(dir, key + '.json')
+  if (existsSync(file) && readFileSync(file,'utf8') === JSON.stringify(settings)) return
+  writeFileSync(temp, JSON.stringify(settings), { mode: 0o600 })
   renameSync(temp, join(dir, key + '.json'))
 }
 
@@ -63,13 +79,14 @@ export function addOutcome(value: Preferences, state: State, model: string, pass
   if (value.mode === 'manual' || typeof model !== 'string' || !/^[a-zA-Z0-9._:/-]{1,160}$/.test(model) || typeof passed !== 'boolean') {
     throw Error('관찰 모드와 모델 ID를 확인하세요.')
   }
-  value.outcomes.push({ source: 'manual', status: passed ? 'success' : 'failure', revision: state.revision, strategy: active(state), model, passed, at: Date.now() })
+  value.outcomes.push({ source: 'manual', deployment: deployment(state), status: passed ? 'success' : 'failure', revision: state.revision, strategy: active(state), model, passed, at: Date.now() })
 }
 
 // A model change or a rollback starts a new comparison. Do not pool unrelated projects.
 export function trend(value: Preferences, state: State, model: string) {
   function sample(revision: number) {
-    const rows = value.outcomes.filter(row => row.model === model && row.revision === revision)
+    const expected = revision === state.revision ? deployment(state) : state.history?.at(-2)?.deployment ?? deployment({ key: state.key, revision: 0, stack: [] })
+    const rows = value.outcomes.filter(row => row.model === model && row.revision === revision && (!state.history || row.deployment === expected))
     const known = rows.filter(row => typeof row.passed === 'boolean')
     const passed = known.filter(row => row.passed).length
     const turns = rows.filter(row => row.source === 'session' || row.source === 'confirmed')

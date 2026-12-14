@@ -14,7 +14,7 @@ const legacy = {
   reproduceContract: '10100', boundaryContract: '01100', full: '11100', combined: '11000',
 }
 type Base = keyof typeof legacy | `s-${number}`
-type Id = Base | `rule:${string}`
+type Id = `doc:${string}` | Base | `rule:${string}`
 const codes = new Map<string, Id>(Object.entries(legacy).map(([id, code]) => [code, id as Id]))
 let combinations = ['']
 for (const field of fields) {
@@ -33,7 +33,7 @@ for (const [code, id] of codes) {
 export const conditions = { rounding: 'When rounding is involved', boundary: 'For range limits', input: 'When validating input', regression: 'When changing existing behavior' }
 export const actions = { adjacent: 'check examples immediately on both sides of the threshold.', invalid: 'verify rejection of invalid inputs.', preserve: 'compare previously passing examples against the original behavior.' }
 export const strategyIds = Object.keys(rendered) as Base[]
-export function baseOf(id: Id) { return (id.startsWith('rule:') ? id.split(':')[1] : id) as Base }
+export function baseOf(id: Id) { return (id.startsWith('doc:') || id.startsWith('rule:') ? id.split(':')[1] : id) as Base }
 for (const base of strategyIds) {
   for (const [when, condition] of Object.entries(conditions)) {
     for (const [action, instruction] of Object.entries(actions)) {
@@ -43,8 +43,85 @@ for (const base of strategyIds) {
     }
   }
 }
-export const strategySpecs = Object.freeze(specs)
-export const strategies = Object.freeze(rendered)
+type Step = { phase: string; action: string; when?: string }
+export type StrategyDocument = { schema: 3; steps: Step[] }
+const clauses = new Map<string, { phase: string; text: string; field: string }>()
+for (const field of fields) {
+  instructions[field].forEach((text, i) => {
+    if (i) clauses.set(field + i, { field, text, phase: ['planning','reproduce'].includes(field) ? 'before-edit' : 'after-edit' })
+  })
+}
+export function documentFor(id: Id): StrategyDocument {
+  const base = baseOf(id)
+  if (!strategyIds.includes(base)) throw Error('Invalid base strategy')
+  const steps: Step[] = []
+  for (const field of fields) {
+    const action = field + specs[base][field]
+    const clause = clauses.get(action)
+    if (clause) steps.push({ phase: clause.phase, action })
+  }
+  if (id.startsWith('rule:')) {
+    const [, , when, action] = id.split(':')
+    steps.push({ phase: 'after-edit', action, when })
+  } else if (id.startsWith('doc:')) {
+    const pairs = id.split(':').slice(2)
+    if (!pairs.length || pairs.length > 4) throw Error('Invalid steps')
+    for (const pair of pairs) {
+      const [when, action] = pair.split('.')
+      if (pair !== when + '.' + action) throw Error('Invalid step')
+      steps.push({ phase: 'after-edit', when, action })
+    }
+  }
+  return { schema: 3, steps }
+}
+export function compileDocument(doc: StrategyDocument) {
+  if (doc?.schema !== 3 || Object.keys(doc).sort().join() !== 'schema,steps' || !Array.isArray(doc.steps) || doc.steps.length > 10) throw Error('Invalid strategy document')
+  const used = new Set<string>()
+  const text = doc.steps.map(step => {
+    const { action, phase, when } = step
+    const clause = clauses.get(action)
+    const key = clause?.field ?? (when && 'when:' + when)
+    if (!key || used.has(key) || typeof action !== 'string') throw Error('Conflicting strategy step')
+    used.add(key)
+    const keys = Object.keys(step).sort().join()
+    if (clause && keys === 'action,phase' && phase === clause.phase) return clause.text
+    if (!clause && keys === 'action,phase,when' && phase === 'after-edit' && typeof when === 'string' &&
+        Object.hasOwn(conditions, when) && Object.hasOwn(actions, action)) {
+      return conditions[when as keyof typeof conditions] + ', ' + actions[action as keyof typeof actions]
+    }
+    throw Error('Unsupported strategy step')
+  }).join(' ')
+  if (text.length > 768) throw Error('Strategy too long')
+  return text
+}
+// Self-contained references work in isolated Harness processes without a shared registry.
+function registry<T>(items: Record<Id,T>, resolve: (id: Id) => T) {
+  function load(id: string | symbol) {
+    if (typeof id !== 'string' || !id.startsWith('doc:') || Object.hasOwn(items,id) || id.length > 160) return
+    try {
+      compileDocument(documentFor(id as Id))
+      Object.defineProperty(items, id, { value: resolve(id as Id) })
+    } catch { /* invalid references stay absent */ }
+  }
+  return new Proxy(items, {
+    get(target, key) { load(key); return Reflect.get(target,key) },
+    getOwnPropertyDescriptor(target,key) { load(key); return Reflect.getOwnPropertyDescriptor(target,key) },
+    set: () => false, deleteProperty: () => false, defineProperty: () => false,
+  })
+}
+export const strategySpecs = registry(specs, id => specs[baseOf(id)])
+export const strategies = registry(rendered, id => compileDocument(documentFor(id)))
+export function compose(base: Choice, steps: unknown): Choice | undefined {
+  if (!Array.isArray(steps) || !steps.length || steps.length > 4) return
+  try {
+    const doc = documentFor(base.id)
+    doc.steps.push(...steps)
+    const instruction = compileDocument(doc)
+    const changes = steps.map(step => step.when + '.' + step.action)
+    const id = ('doc:' + base.id + ':' + changes.join(':')) as Id
+    if (strategies[id] === instruction) return { ...base, id, instruction, changes: [...base.changes, ...changes] }
+  } catch { return }
+}
 export function ruleChoice(base: Choice, when: unknown, action: unknown): Choice | undefined {
   if (typeof when !== 'string' || typeof action !== 'string' || !Object.hasOwn(conditions, when) || !Object.hasOwn(actions, action)) return
   const id: Id = `rule:${base.id}:${when}:${action}`
@@ -53,7 +130,7 @@ export function ruleChoice(base: Choice, when: unknown, action: unknown): Choice
 }
 
 export function strategyDefinition(id: Id) {
-  return JSON.stringify([strategySpecs[id], strategies[id]])
+  return JSON.stringify([documentFor(id), strategies[id]])
 }
 
 export type Choice = { id: Id; parents: Id[]; instruction: string; changes: string[] }

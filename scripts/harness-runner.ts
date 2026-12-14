@@ -16,8 +16,8 @@ function child(script: string, payload: object, timeout: number): Promise<any> {
   })
 }
 const isolate = join(import.meta.dir, 'isolate.cjs')
-function grade(files: Record<string,string>, inputs: number[]) {
-  return child(isolate, { files, inputs }, 10000) as Promise<(number | null)[]>
+function grade(files: Record<string,string>, inputs: unknown[]) {
+  return child(isolate, { files, inputs }, 10000) as Promise<unknown[]>
 }
 export async function checkIsolation() {
   const probe = await grade({ 'solution.ts': 'function solve(x:number){return typeof process+typeof fetch === "undefinedundefined" ? x+1 : 0}' }, [1])
@@ -32,7 +32,7 @@ export async function runHarness(tasks: typeof codeTasks, ids: string[], model?:
       const start = Date.now()
       const job = { lab: true, strategy: id, files: task.files, example: task.example,
         task: JSON.stringify({ prompt: task.prompt, files: names, example: task.example,
-          instructions: 'Edit TypeScript function solve(x:number):number. Files share scope in list order, no imports. Up to 8 turns. Return one JSON object per turn: {"op":"read","file":"solution.ts"}, {"op":"test"}, {"op":"write","file":"solution.ts","source":"full file"} or {"op":"done"}.' }),
+          instructions: 'Edit TypeScript function solve(x) according to the specified input and output. Files share scope in list order, no imports. Up to 8 turns. Return one JSON object per turn: {"op":"read","file":"solution.ts"}, {"op":"test"}, {"op":"write","file":"solution.ts","source":"full file"} or {"op":"done"}.' }),
         ...(model ? { model, approved: true, key: process.env.DEEPSEEK_API_KEY } : { actions: [
           ...names.map(file => ({ op: 'read', file })), { op: 'test' },
           ...names.map(file => ({ op: 'write', file, source: task.answer[file] })), { op: 'test' }, { op: 'done' },

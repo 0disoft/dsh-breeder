@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { isAbsolute } from 'node:path'
-import { active, digest, projectKey, readState, workTypes } from './project-state'
+import { active, deployment, type State, digest, projectKey, readState, workTypes } from './project-state'
 import { enabled, preferences, updatePreferences, type Outcome } from './management'
 import { strategies, type Usage } from './index'
 
@@ -32,7 +32,7 @@ type Event = { type: string; data: {
 type Session = { id: string; header?: { cwd?: string } }
 type Turn = { row: Outcome; key: string; turn?: number; messages: number }
 
-export function observeTurns(root: string, routes = new Map<string, string>()) {
+export function observeTurns(root: string, routes = new Map<string, string>(), pinned = new Map<string, State>()) {
   const turns = new Map<string, Turn>()
   return (session: Session, event: Event) => {
     const { id } = session
@@ -40,16 +40,20 @@ export function observeTurns(root: string, routes = new Map<string, string>()) {
     try {
       if (type === 'turn/start') {
         turns.delete(id)
+        pinned.delete(id)
         const cwd = session.header?.cwd
         if (!cwd || !isAbsolute(cwd)) return
         const state = selection(root, cwd, routes.get(id))
+        active(state)
+        pinned.set(id, state)
         if (!enabled(preferences(root, state.key))) return
         const strategy = active(state)
-        const row: Outcome = { id: randomUUID(), at: Date.now(), revision: state.revision, strategy,
+        const row: Outcome = { id: randomUUID(), deployment: deployment(state), at: Date.now(), revision: state.revision, strategy,
           hash: digest(strategies[strategy]), source: 'session', model: '', status: 'unknown', tokens: 0, tools: 0, toolErrors: 0 }
         turns.set(id, { row, key: state.key, turn: data.turn, messages: 0 })
         return
       }
+      if (type === 'turn/end') pinned.delete(id)
       const entry = turns.get(id)
       if (!entry || (data.turn !== undefined && entry.turn !== data.turn)) return
       const { row, key } = entry

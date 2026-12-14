@@ -78,7 +78,7 @@ export const tasks: Task[] = [
   },
 ]
 
-export const versions = { schema: 2, policy: 3, tasks: 2, strategies: 2 } as const
+export const versions = { schema: 3, policy: 4, tasks: 3, strategies: 3, deployment: 1 } as const
 
 export function taskDefinition(task: EvaluationTask) {
   if ('original' in task) return JSON.stringify(['repair-v1', task.id, task.prompt, task.original, repairRules, task.checks])

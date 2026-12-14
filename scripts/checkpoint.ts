@@ -7,12 +7,12 @@ import { TrialFailure, type FailureKind, type TrialDriver, type RecordRow } from
 import type { Propose } from '../src/evolve'
 import type { Spending } from '../src/spending'
 
-// Reconstruct the search by replaying only the ordered, graded prefix. Never cache model text.
+import { compose } from '../src/strategy'
 type Entry = { retry?: FailureKind; key: string; row?: RecordRow; proposal?: Awaited<ReturnType<Propose>> }
 export function checkpoint(dir: string, config: object, spending: Spending, offline = false) {
   const file = join(dir, 'checkpoint.json')
   const events = join(dir, 'events.jsonl')
-  const signature = digest(JSON.stringify({ dir, config, offline }))
+  const signature = digest(JSON.stringify({ schema: 3, dir, config, offline }))
   const keys = join(homedir(), '.dsh-breeder')
   const path = join(keys, 'checkpoint.key')
   if (!offline && !existsSync(path)) {
@@ -41,9 +41,12 @@ export function checkpoint(dir: string, config: object, spending: Spending, offl
     spending.tokens = saved.tokens
     spending.cost = saved.cost
   }
-  const restored = entries.length
-  let cursor = 0
-  function save(pending: boolean, entry?: Entry) {
+  const remaining = new Map(entries.map(entry => [entry.key, entry]))
+  const pending = new Map<string, string>()
+  const seen = new Set<string>()
+  const occurrences = new Map<string, number>()
+  if (remaining.size !== entries.length) throw Error('Duplicate checkpoint entry')
+  function save(entry?: Entry) {
     if (entry) {
       const line = JSON.stringify(entry)
       appendFileSync(events, line + '\n', { mode: 0o600 })
@@ -51,61 +54,76 @@ export function checkpoint(dir: string, config: object, spending: Spending, offl
       entries.push(entry)
     }
     const { requests, tokens, cost } = spending
-    const payload = JSON.stringify({ signature, pending, chain, count: entries.length, requests, tokens, cost })
+    const payload = JSON.stringify({ signature, pending: pending.size > 0, uncertain: [...pending.keys()], chain, count: entries.length, requests, tokens, cost })
     writeFileSync(file + '.tmp', JSON.stringify({ payload, mac: sign(payload) }), { mode: 0o600 })
     renameSync(file + '.tmp', file)
   }
-  function next(input: object) {
-    const key = digest(JSON.stringify(input))
-    const entry = cursor < restored ? entries[cursor++] : undefined
-    if (entry && entry.key !== key) throw Error('Checkpoint diverged')
-    return { entry, key }
+  function next(input: object, id?: string) {
+    const fingerprint = digest(JSON.stringify(input))
+    const occurrence = occurrences.get(fingerprint) ?? 0
+    occurrences.set(fingerprint, occurrence + 1)
+    const attempt = id ?? fingerprint + ':' + occurrence
+    if (seen.has(attempt)) throw Error('Duplicate execution')
+    seen.add(attempt)
+    const key = digest(JSON.stringify([attempt, fingerprint]))
+    const entry = remaining.get(key)
+    if (entry) remaining.delete(key)
+    else {
+      if (remaining.size) throw Error('Checkpoint diverged')
+      pending.set(attempt, key)
+      if (!offline) save()
+    }
+    return { entry, key, attempt }
   }
-  let trialKey = ''
+  function finish(attempt: string, entry: Entry) {
+    if (pending.get(attempt) !== entry.key) throw Error('Duplicate or unmatched completion')
+    pending.delete(attempt)
+    save(entry)
+  }
   return {
     verify() {
-      if (cursor !== restored) throw Error('Incomplete checkpoint replay')
+      if (remaining.size || pending.size) throw Error('Incomplete checkpoint replay')
     },
-    markPending() { save(true) },
+    markPending() { pending.set('harness', 'reserved'); save() },
     async advisory(call: () => Promise<string>) {
-      save(true)
+      pending.set('judge', 'reserved')
+      save()
       try { return await call() } catch { return 'unavailable' }
     },
     driver(execute: TrialDriver): TrialDriver {
       return async request => {
-        const { entry, key } = next(request)
+        if (!request.attemptId) throw Error('Missing attempt ID')
+        const { entry } = next(request, request.attemptId)
         if (entry) {
           if (!entry.row) throw Error('Missing trial')
           return { restored: entry.row }
         }
-        trialKey = key
-        if (!offline) save(true)
         return execute(request)
       }
     },
     progress(row: RecordRow) {
-      if (!trialKey) return
-      save(false, { key: trialKey, row })
-      trialKey = ''
+      const key = row.attemptId && pending.get(row.attemptId)
+      if (!key || !row.attemptId) throw Error('Unmatched trial')
+      finish(row.attemptId, { key, row })
     },
     proposer(propose: Propose): Propose {
       return async feedback => {
-        const { entry, key } = next(feedback)
+        const { entry, key, attempt } = next(feedback)
         if (entry) {
           if (entry.retry) throw new TrialFailure(entry.retry)
           if (!entry.proposal) throw Error('Missing proposal')
           return entry.proposal
         }
-        if (!offline) save(true)
         let proposal
         try { proposal = await propose(feedback) }
         catch (error) {
-          if (error instanceof TrialFailure && error.retryable) save(false, { key, retry: error.kind })
+          if (error instanceof TrialFailure && error.retryable) finish(attempt, { key, retry: error.kind })
           throw error
         }
-        if (feedback.choices.some(choice => choice.id === proposal.id)) {
-          save(false, { key, proposal })
-        }
+        const base = feedback.choices.find(choice => choice.id === proposal.id)
+        if (base && (proposal.steps === undefined || compose(base, proposal.steps))) {
+          finish(attempt, { key, proposal })
+        } else finish(attempt, { key, proposal: { id: null, usage: proposal.usage } })
         return proposal
       }
     },

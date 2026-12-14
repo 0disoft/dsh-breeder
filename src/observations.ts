@@ -1,24 +1,41 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
-import { codeTasks } from './code-tasks'
+import { codeTasks, transforms } from './code-tasks'
 import { digest } from './project-state'
 
-type Case = { task: string; input: number; expected: number }
+type Legacy = { task: string; input: number; expected: number }
+type Case = { schema: 3; kind: string; split: 'holdout'; grader: 'equals@1'; task: string; input: unknown; expected: unknown }
+function normalize(row: Legacy | Case): Case {
+  const keys = Object.keys(row).sort().join()
+  if (keys === 'expected,input,task') return { ...row, schema: 3, kind: 'numeric', split: 'holdout', grader: 'equals@1' }
+  if (keys !== 'expected,grader,input,kind,schema,split,task' || !('schema' in row) || row.schema !== 3 ||
+      row.split !== 'holdout' || row.grader !== 'equals@1' || JSON.stringify(row).length > 2048) throw Error('Invalid scenario')
+  return row
+}
+function valid({ kind, task, input, expected }: Case) {
+  switch (kind) {
+    case 'numeric': return codeTasks.some(t => t.id === task) && [input, expected].every(Number.isSafeInteger)
+    case 'repair': return codeTasks.some(t => t.id === task) && Number.isFinite(input) && Number.isFinite(expected)
+    case 'text': return task === 'trim' && typeof input === 'string' && typeof expected === 'string'
+    case 'json': return ['string','number','boolean'].includes(typeof expected) && task === 'unwrap' && input !== null && typeof input === 'object' && Object.hasOwn(input, 'value')
+    case 'contract': return task === 'nonblank' && typeof expected === 'boolean'
+    default: return false
+  }
+}
 export function caseList(root: string, key: string): Case[] {
   const file = join(root, 'cases', key + '.jsonl')
   if (!existsSync(file)) return []
-  return readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line))
+  return readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map(line => normalize(JSON.parse(line)))
 }
 function compile(rows: Case[]) {
   const tasks = new Map<string, typeof codeTasks[number]>()
   for (const row of rows) {
-    if (!row || Object.keys(row).sort().join() !== 'expected,input,task') throw Error('task, input, expected만 허용합니다.')
+    if (!valid(row)) throw Error('Invalid project case')
     const { task, input, expected } = row
-    const base = codeTasks.find(t => t.id === task)
-    if (!base || ![input, expected].every(Number.isSafeInteger)) throw Error('Invalid project case')
+    const base = [...codeTasks, ...transforms].find(t => t.id === task)!
     const item = tasks.get(task) ?? structuredClone(base)
-    const prior = [item.example, ...item.checks].find(([x]) => x === input)
-    if (prior && prior[1] !== expected) throw Error('Conflicting expectation for ' + task)
+    const prior = [item.example, ...item.checks].find(([x]) => JSON.stringify(x) === JSON.stringify(input))
+    if (prior && JSON.stringify(prior[1]) !== JSON.stringify(expected)) throw Error('Conflicting expectation for ' + task)
     if (!prior) item.checks.push([input, expected])
     tasks.set(task, item)
   }
@@ -27,14 +44,15 @@ function compile(rows: Case[]) {
 export function projectCases(root: string, key: string) {
   return compile(caseList(root, key))
 }
-export function importCases(root: string, key: string, rows: Case[], approve?: string) {
-  if (!Array.isArray(rows) || !rows.length || rows.length > 256) throw Error('1~256개 사례를 입력하세요.')
+export function importCases(root: string, key: string, source: (Legacy | Case)[], approve?: string) {
+  if (!Array.isArray(source) || !source.length || source.length > 256) throw Error('1~256개 사례를 입력하세요.')
+  const rows = source.map(normalize)
   const dir = join(root, 'cases')
   const file = join(dir, key + '.jsonl')
   const before = caseList(root, key)
   const merged = [...before]
   compile([...before, ...rows])
-  for (const row of rows) if (!merged.some(r => r.task === row.task && r.input === row.input)) merged.push(row)
+  for (const row of rows) if (!merged.some(r => r.task === row.task && JSON.stringify(r.input) === JSON.stringify(row.input))) merged.push(row)
   const approval = digest(JSON.stringify([root, key, before, rows]))
   if (approve !== undefined) {
     if (approve !== approval) throw Error('Case approval mismatch')

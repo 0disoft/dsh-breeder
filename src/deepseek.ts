@@ -56,11 +56,14 @@ export function deepSeek(model: string, key: string | undefined, timeoutMs: numb
   }
   const propose: Propose = async feedback => {
     const result = await complete(
-      feedback.rules ? 'Choose an allowed choice id and compose one rule using keys from rules.conditions and rules.actions. Return only JSON {"id":"choice id","when":"condition key","action":"action key"}.' :
+      feedback.rules ? 'Choose an allowed choice id and compose 1-4 rules with distinct conditions using keys from rules.conditions and rules.actions. Return only JSON {"id":"choice id","steps":[{"phase":"after-edit","when":"condition key","action":"action key"}]}.' :
       'Choose one allowed strategy based on aggregate failed checks. Return only JSON {"id":"choice id"}.',
       JSON.stringify(feedback),
     )
     const value = result.value
+    if (feedback.rules && value && typeof value === 'object' && Object.keys(value).sort().join() === 'id,steps' && 'steps' in value && 'id' in value) {
+      return { id: value.id, steps: value.steps, usage: result.usage }
+    }
     if (feedback.rules && value && typeof value === 'object' && Object.keys(value).sort().join() === 'action,id,when' &&
         'id' in value && 'when' in value && 'action' in value && typeof value.when === 'string' && typeof value.action === 'string' &&
         Object.hasOwn(feedback.rules.conditions, value.when) && Object.hasOwn(feedback.rules.actions, value.action)) {

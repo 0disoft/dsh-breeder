@@ -1,4 +1,8 @@
-type Case = [number, number]
+type Case = [unknown, unknown]
+function transform(id: string, prompt: string, expression: string, example: Case, checks: Case[]) {
+  const files = (expr: string): Record<string,string> => ({ 'solution.ts': 'function solve(x:any):any { return ' + expr + ' }' })
+  return { id, prompt, example, checks, files: files('x'), answer: files(expression) }
+}
 function task(id: string, prompt: string, broken: string, fixed: string, example: Case, checks: Case[], multi = false) {
   const solve = (expr: string) => 'function solve(x: number): number { return ' + expr + ' }'
   function files(expr: string): Record<string, string> {
@@ -28,4 +32,10 @@ export const codeTasks = [
   task('temperature', 'Convert Celsius to Fahrenheit', '0', 'x*9/5+32', [0,32], [[100,212],[-40,-40],[10,50]]),
   task('triangle', 'Sum integers 1 through x', '0', 'x*(x+1)/2', [3,6], [[0,0],[1,1],[10,55]]),
   task('shipping', 'Shipping is 5 below 50, otherwise free', '0', 'x<50?5:0', [40,5], [[0,5],[49,5],[50,0]]),
+]
+
+export const transforms = [
+  transform('trim', 'Remove surrounding whitespace.', 'x.trim()', [' a ', 'a'], [[' a b ', 'a b']]),
+  transform('unwrap', 'Return the value property of the JSON object.', 'x.value', [{value: 2}, 2], [[{value: false}, false]]),
+  transform('nonblank', 'Return true only for nonblank strings.', 'typeof x === "string" && !!x.trim()', [' ', false], [['ok', true], [0, false]]),
 ]

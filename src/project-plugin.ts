@@ -3,7 +3,7 @@ import { apply as applyTrial, strategies } from './index'
 export { strategies, parentIds } from './index'
 import { preferences } from './management'
 import { classify, observeTurns, selection } from './turns'
-import { active, storage, projectKey } from './project-state'
+import { active, storage, projectKey, type State } from './project-state'
 
 export const name = 'dsh-breeder-project'
 export const inject = ['systemPrompt']
@@ -25,7 +25,8 @@ export function apply(ctx: Context & Parameters<typeof applyTrial>[0], trial?: P
   const routes = new Map<string, string>()
   const starts = new Map<string, Parameters<typeof observe>[1]>()
   const queues = new Map<string, (string | undefined)[]>()
-  const observe = observeTurns(root, routes)
+  const pinned = new Map<string, State>()
+  const observe = observeTurns(root, routes, pinned)
   ctx.on('session/event', (session, event) => {
     const { id } = session
     if (event.type === 'turn/start') starts.set(id, event)
@@ -60,7 +61,7 @@ export function apply(ctx: Context & Parameters<typeof applyTrial>[0], trial?: P
       const cwd = session?.header?.cwd
       if (!cwd || !isAbsolute(cwd)) return ''
       try {
-        const state = selection(root, cwd, routes.get(session.id))
+        const state = pinned.get(session.id) ?? selection(root, cwd, routes.get(session.id))
         return strategies[active(state)]
       } catch {
         // A missing directory or stale approval must never inject an unverified instruction.

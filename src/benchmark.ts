@@ -18,13 +18,14 @@ export class TrialFailure extends Error {
 }
 
 export type Config = {
+  phase?: string
   strategies: Strategy[]
   seed: number
   repeats: number
   maxRuns: number
   timeoutMs: number
 }
-export type Request = { instruction?: string; id: string; task: string; strategy: Strategy; timeoutMs: number }
+export type Request = { attemptId?: string; instruction?: string; id: string; task: string; strategy: Strategy; timeoutMs: number }
 export type Response = {
   patch: unknown
   usage: Usage | null
@@ -36,6 +37,7 @@ export type Response = {
 export type Driver = (request: Request) => Response | 'timeout'
 type Status = ReturnType<typeof evaluate>['status'] | 'timeout' | 'error'
 export type RecordRow = {
+  attemptId?: string
   id: string
   taskHash: string
   strategy: Strategy
@@ -100,7 +102,9 @@ export async function runTrials(tasks: EvaluationTask[], config: Config, run: Tr
       for (const strategy of order) {
         for (let attempt = 1; attempt <= 2; attempt++) {
           if (records.length >= maxRuns) return { ...batch, stopped: true }
+          const attemptId = await hash(JSON.stringify([config.phase, taskHash, presentationHash, strategy, repeat, attempt]))
           const row: RecordRow = {
+            attemptId,
             id: task.id, taskHash, presentationHash, strategy, strategyHash: strategyHashes.get(strategy)!, repeat, attempt,
             status: 'error', checks: [], host: null, usage: null, toolCalls: null, elapsedMs: 0,
           }
@@ -108,14 +112,14 @@ export async function runTrials(tasks: EvaluationTask[], config: Config, run: Tr
           let failure: TrialFailure | undefined
           let result: TrialResult | undefined
           try {
-            result = await run({ instruction, id: task.id, task: input, strategy, timeoutMs })
+            result = await run({ attemptId, instruction, id: task.id, task: input, strategy, timeoutMs })
           } catch (error) {
             failure = error instanceof TrialFailure ? error : new TrialFailure('unknown')
             row.failure = failure.kind
           }
           if (result && typeof result === 'object' && 'restored' in result) {
             const old = result.restored
-            if (old.id !== row.id || old.strategy !== strategy || old.repeat !== repeat || old.attempt !== attempt ||
+            if (old.attemptId !== attemptId || old.id !== row.id || old.strategy !== strategy || old.repeat !== repeat || old.attempt !== attempt ||
                 old.strategyHash !== row.strategyHash || old.taskHash !== taskHash || old.presentationHash !== presentationHash ||
                 (old.status === 'error' && old.failure !== 'rate-limit' && old.failure !== 'transient')) throw Error('Incompatible saved evaluation')
             records.push(old)

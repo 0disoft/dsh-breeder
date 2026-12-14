@@ -44,6 +44,7 @@ function source(id: string, key: string, demo: boolean) {
 }
 
 function api(data: Record<string, any>) {
+  if (data.api !== 1) throw Error('관리 화면을 새로고침하세요.')
   const { action, demo, model, type, suite, id, approval } = data
   if (action === 'recent') return { paths: index.recent() }
   if (!isAbsolute(data.path) || typeof demo !== 'boolean') throw Error('프로젝트의 절대 경로를 입력하세요.')
@@ -65,7 +66,7 @@ function api(data: Record<string, any>) {
     try { strategy = active(state) } catch { /* keep rollback accessible */ }
     return { version, routing: pref.routing === true, desktop: !!executable, ...index.page(key, demo, data.offset), revision: state.revision, strategy,
       prompt: strategy ? strategies[strategy] : '승인 지시문이 바뀌었습니다. 이전 전략을 복구하세요.',
-      history: state.stack, mode: pref.mode, retention: pref.retention, auto: enabled(pref), models, selected,
+      canRollback: !!state.stack.length, history: state.history ?? [], mode: pref.mode, retention: pref.retention, auto: enabled(pref), models, selected,
       pending: pending.slice(0, 50), trend: trend(pref, state, selected),
       hours: schedules.get(scope)?.hours, running: job.running, status: job.scope === scope ? job.status : job.running ? '다른 프로젝트 실험 중' : '대기 중' }
   }
@@ -83,7 +84,7 @@ function api(data: Record<string, any>) {
     if (demo !== (input.model === undefined)) throw Error('실행 환경과 모델 ID를 확인하세요.')
     const spec = validationPlan(root, key)?.spec
     if (spec && !executable) throw Error('프로젝트 검증에는 데스크톱 하네스가 필요합니다.')
-    const { roles, limit, signature, spending } = experimentPlan(input, active(state), spec)
+    const { roles, limit, signature, spending } = experimentPlan(input, active(state), spec, state)
     if (action === 'plan') return { limit, signature, focus: spec?.focus, paid: !demo, roles, limits: spending.limits }
     if (!demo) {
       for (const role of Object.values(roles!)) {

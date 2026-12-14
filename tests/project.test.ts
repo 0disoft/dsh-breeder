@@ -6,7 +6,7 @@ import { importCases } from '../src/observations'
 import { validationPlan } from '../src/project-validation'
 import { browserCommand, desktopPaths } from '../scripts/desktop'
 import { evolve } from '../src/evolve'
-import { active, commitState, digest, projectKey, readState } from '../src/project-state'
+import { active, commitState, deployment, digest, projectKey, readState } from '../src/project-state'
 import { approve, review, rollback, rollbackPlan } from '../src/project'
 import { strategies } from '../src/index'
 import replay from '../scripts/breed.json'
@@ -25,7 +25,8 @@ async function experiment(current: 'baseline' | 'contract' = 'baseline', validat
     return { host: 'test', patch: request.strategy === 'full' ? { 'solution.ts': variant } : {},
       usage: null, toolCalls: 0 }
   }, async () => ({ id: 'full', usage: null }))
-  return { kind: 'evolution', model: 'offline-replay', project: key, ...run }
+  const state = readState(root, key)
+  return { runId: 'fixture.1', revision: state.revision, deployment: deployment(state), kind: 'evolution', model: 'offline-replay', project: key, ...run }
 }
 
 test('platform launchers do not interpolate addresses into shell commands', () => {
@@ -75,6 +76,8 @@ test('review is read-only and binds approval to project, evidence, strategy and 
   expect(() => rollback(root, key, true, plan.approval)).toThrow()
   const restored = rollback(root, key, true, rollbackPlan(applied, true).approval)
   expect(active(restored)).toBe('baseline')
+  expect(restored.history.map(item => item.kind)).toEqual(['apply','rollback'])
+  expect(() => review(root,key,true,source)).toThrow()
   expect(() => approve(root, key, true, source, plan.approval)).toThrow()
   expect(() => rollbackPlan(restored, true)).toThrow()
 })

@@ -24,7 +24,12 @@ async function check(files, inputs) {
         result.error.dispose()
         return null
       }
-      return result.value.consume(value => vm.typeof(value) === 'number' ? vm.getNumber(value) : null)
+      return result.value.consume(value => {
+        if (vm.typeof(value) === 'number') return vm.getNumber(value)
+        if (vm.typeof(value) === 'string') return vm.getString(value)
+        if (vm.typeof(value) === 'boolean') return vm.dump(value)
+        return null
+      })
     } finally {
       vm.dispose()
     }
