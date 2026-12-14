@@ -1,3 +1,4 @@
+import { alternative, categories, configure, summarize } from '../src/live'
 import { validationPlan } from '../src/project-validation'
 import { importCases, caseList } from '../src/observations'
 import { browserCommand, executable } from './desktop'
@@ -5,7 +6,7 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync, realpathSync } from 'node:fs'
 import { join, isAbsolute } from 'node:path'
 import { version } from '../package.json'
-import { digest, active, projectKey, readState, storage } from '../src/project-state'
+import { digest, active, deployment, projectKey, readState, storage } from '../src/project-state'
 import { approve, review, rollback, rollbackPlan } from '../src/project'
 import { preferences, updatePreferences, trend, addOutcome, confirmOutcome, enabled } from '../src/management'
 import { strategies } from '../src/index'
@@ -64,11 +65,21 @@ function api(data: Record<string, any>) {
     const pending = pref.outcomes.filter(row => row.source === 'session' && row.status === 'unknown' && row.model === selected).reverse()
     let strategy
     try { strategy = active(state) } catch { /* keep rollback accessible */ }
-    return { version, routing: pref.routing === true, desktop: !!executable, ...index.page(key, demo, data.offset), revision: state.revision, strategy,
+    const live = pref.comparisons?.slice().reverse().find(test => test.model === selected && test.deployment === deployment(state))
+    const failures = pref.outcomes.filter(row => row.model === selected && row.status === 'failure' && row.category)
+    const reasons = categories.map(category => ({ category, count: failures.filter(row => row.category === category).length }))
+    let candidate
+    try { candidate = alternative(state) } catch { /* incompatible previous approval */ }
+    return { candidate, categories, reasons, live: live && { ...live, ...summarize(pref,live) }, version, routing: pref.routing === true, desktop: !!executable, ...index.page(key, demo, data.offset), revision: state.revision, strategy,
       prompt: strategy ? strategies[strategy] : '승인 지시문이 바뀌었습니다. 이전 전략을 복구하세요.',
       canRollback: !!state.stack.length, history: state.history ?? [], mode: pref.mode, retention: pref.retention, auto: enabled(pref), models, selected,
       pending: pending.slice(0, 50), trend: trend(pref, state, selected),
       hours: schedules.get(scope)?.hours, running: job.running, status: job.scope === scope ? job.status : job.running ? '다른 프로젝트 실험 중' : '대기 중' }
+  }
+  if (action === 'live') {
+    if (demo || data.consent !== true || state.revision !== data.revision) throw Error('실제 범위와 승인 상태를 확인하세요.')
+    updatePreferences(root,key,value => configure(value,state,model,data.operation,id,data.percent))
+    return { ok: true }
   }
   if (action === 'cases') return { cases: caseList(root, key) }
   if (action === 'import') return importCases(root, key, data.cases, approval)
@@ -101,6 +112,7 @@ function api(data: Record<string, any>) {
       value.mode = data.mode
       value.retention = data.retention
       value.auto = !demo && data.auto === true && ['observe', 'suggest'].includes(data.mode)
+      if (!value.auto) for (const test of value.comparisons ?? []) test.mode = 'stopped'
     })
     const old = schedules.get(scope)
     if (old) clearInterval(old.timer)
@@ -128,12 +140,13 @@ function api(data: Record<string, any>) {
     if (data.revision !== state.revision) throw Error('전략이 변경됐습니다. 새로고침하세요.')
     updatePreferences(root, key, value => addOutcome(value, state, model, data.passed))
   } else if (action === 'confirm') {
-    updatePreferences(root, key, value => confirmOutcome(value, id, data.status))
+    updatePreferences(root, key, value => confirmOutcome(value, id, data.status, data.category))
   } else if (action === 'export') {
     return { version, state, pref: preferences(root, key) }
   } else if (action === 'clear') {
     if (data.confirm !== true) throw Error('삭제 확인 필요')
     updatePreferences(root, key, value => {
+      for (const test of value.comparisons ?? []) test.mode = 'stopped'
       const cutoff = Date.now() - value.retention * 86400000
       value.outcomes = data.all === true ? [] : value.outcomes.filter(row => row.at >= cutoff)
     })

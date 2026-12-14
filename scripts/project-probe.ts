@@ -1,3 +1,4 @@
+import { configure } from '../src/live'
 import { preferences, savePreferences } from '../src/management'
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
@@ -52,6 +53,25 @@ try {
   check(project, 'full', '로그인 버그 고쳐줘')
   check(project, active(generated), '버그 원인만 분석해 줘')
   if (preferences(root, scoped).outcomes[0]?.strategy !== 'full') throw Error('Missing scoped observation')
+  const latest = commitState(root, generated, [...generated.stack, ...state.stack])
+  const pref = preferences(root,key)
+  configure(pref,latest,'fixture','start',undefined,10)
+  const test = pref.comparisons![0]
+  for (const strategy of [test.control,test.candidate]) {
+    for (let i = 0; i < 10; i++) {
+      const passed = strategy === test.candidate || i < 7
+      pref.outcomes.push({ comparison:test.id, deployment:test.deployment, model:'fixture', strategy,
+        source:'confirmed', status: passed ? 'success' : 'failure', passed, at:Date.now(),revision:latest.revision })
+    }
+  }
+  configure(pref,latest,'fixture','route',test.id)
+  savePreferences(root,key,pref)
+  check(project,active(generated))
+  const after = preferences(root,key)
+  if (after.outcomes.at(-1)?.routed !== test.id) throw Error('Model route not recorded')
+  configure(after,latest,'fixture','stop',test.id)
+  savePreferences(root,key,after)
+  check(project,active(latest))
 } finally {
   rmSync(home, { recursive: true, force: true })
 }

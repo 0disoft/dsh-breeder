@@ -1,5 +1,6 @@
 import { appendFileSync, existsSync, readFileSync, mkdirSync, writeFileSync, renameSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
+import { categories, type Comparison } from './live'
 import { randomUUID } from 'node:crypto'
 import { active, deployment, type State } from './project-state'
 
@@ -7,12 +8,13 @@ export const modes = ['manual', 'observe', 'suggest', 'scheduled'] as const
 export type Mode = typeof modes[number]
 export type Status = 'success' | 'failure' | 'partial' | 'unknown' | 'cancelled'
 export type Outcome = {
+  comparison?: string; routed?: string; category?: string
   deployment?: string; revision: number; strategy: string; model: string; passed?: boolean; at: number
   id?: string; status?: Status; source?: 'manual' | 'session' | 'confirmed'
   reason?: 'completed' | 'aborted' | 'error' | 'max-tokens' | 'blocked' | 'unknown'
   hash?: string; durationMs?: number; tokens?: number | null; tools?: number; toolErrors?: number
 }
-export type Preferences = { routing?: boolean; scheduledHash?: string; auto?: boolean; mode: Mode; retention: number; outcomes: Outcome[] }
+export type Preferences = { comparisons?: Comparison[]; routing?: boolean; scheduledHash?: string; auto?: boolean; mode: Mode; retention: number; outcomes: Outcome[] }
 
 export function preferences(root: string, key: string): Preferences {
   const file = join(root, 'manager', key + '.json')
@@ -65,10 +67,14 @@ export function enabled(value: Preferences) {
   return value.auto === true && (value.mode === 'observe' || value.mode === 'suggest')
 }
 
-export function confirmOutcome(value: Preferences, id: string, status: Status) {
+export function confirmOutcome(value: Preferences, id: string, status: Status, category?: string) {
   const row = value.outcomes.find(item => item.id === id && item.source === 'session')
   if (!id || !row || row.status === 'cancelled' || !['success', 'failure', 'partial'].includes(status)) {
     throw Error('이미 처리했거나 확인할 수 없는 결과입니다.')
+  }
+  if (status === 'failure' && category !== undefined) {
+    if (!categories.includes(category)) throw Error('실패 유형을 확인하세요.')
+    row.category = category
   }
   row.status = status
   row.source = 'confirmed'
@@ -86,7 +92,7 @@ export function addOutcome(value: Preferences, state: State, model: string, pass
 export function trend(value: Preferences, state: State, model: string) {
   function sample(revision: number) {
     const expected = revision === state.revision ? deployment(state) : state.history?.at(-2)?.deployment ?? deployment({ key: state.key, revision: 0, stack: [] })
-    const rows = value.outcomes.filter(row => row.model === model && row.revision === revision && (!state.history || row.deployment === expected))
+    const rows = value.outcomes.filter(row => !row.comparison && !row.routed && row.model === model && row.revision === revision && (!state.history || row.deployment === expected))
     const known = rows.filter(row => typeof row.passed === 'boolean')
     const passed = known.filter(row => row.passed).length
     const turns = rows.filter(row => row.source === 'session' || row.source === 'confirmed')
@@ -113,7 +119,7 @@ export function trend(value: Preferences, state: State, model: string) {
   const tokenSpike = current.tokenSamples >= 5 && prior.tokenSamples >= 5 && prior.tokens! > 0 && current.tokens! >= prior.tokens! * 1.3
   const target = state.stack.at(-2)?.id ?? 'baseline'
   const comparable = model && !model.startsWith('(') && state.stack.length > 0 &&
-    value.outcomes.filter(row => row.model === model && row.revision === state.revision - 1 && typeof row.passed === 'boolean').every(row => row.strategy === target)
+    value.outcomes.filter(row => !row.comparison && !row.routed && row.model === model && row.revision === state.revision - 1 && typeof row.passed === 'boolean').every(row => row.strategy === target)
   const restore = decline && comparable ? target : null
   return { current, prior, decline, tokenSpike, restore, suggest: value.mode === 'suggest' && (decline || tokenSpike || current.total - current.passed >= 3 || Object.values(current.signals).some(count => count >= 3)) }
 }

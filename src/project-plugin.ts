@@ -1,6 +1,7 @@
 import { isAbsolute } from 'node:path'
 import { apply as applyTrial, strategies } from './index'
 export { strategies, parentIds } from './index'
+import { assignment } from './live'
 import { preferences } from './management'
 import { classify, observeTurns, selection } from './turns'
 import { active, storage, projectKey, type State } from './project-state'
@@ -14,7 +15,7 @@ type Context = {
       name: string
       order: number
       interpolate: boolean
-      text(input: { session: { id: string; header: { cwd?: string } } }): string
+      text(input: { modelSelection?: { model?: string }; session: { id: string; header: { cwd?: string } } }): string
     }): void
   }
 }
@@ -26,7 +27,8 @@ export function apply(ctx: Context & Parameters<typeof applyTrial>[0], trial?: P
   const starts = new Map<string, Parameters<typeof observe>[1]>()
   const queues = new Map<string, (string | undefined)[]>()
   const pinned = new Map<string, State>()
-  const observe = observeTurns(root, routes, pinned)
+  const applied = new Map<string, ReturnType<typeof assignment>>()
+  const observe = observeTurns(root, routes, pinned, applied)
   ctx.on('session/event', (session, event) => {
     const { id } = session
     if (event.type === 'turn/start') starts.set(id, event)
@@ -53,16 +55,20 @@ export function apply(ctx: Context & Parameters<typeof applyTrial>[0], trial?: P
       return
     }
     observe(session, event)
-    if (event.type === 'turn/end') { routes.delete(id); starts.delete(id) }
+    if (event.type === 'turn/end') { routes.delete(id); starts.delete(id); applied.delete(id) }
   })
   ctx.systemPrompt.section({
     name, order: 100, interpolate: false,
-    text({ session }) {
+    text({ session, modelSelection }) {
       const cwd = session?.header?.cwd
       if (!cwd || !isAbsolute(cwd)) return ''
       try {
         const state = pinned.get(session.id) ?? selection(root, cwd, routes.get(session.id))
-        return strategies[active(state)]
+        if (pinned.has(session.id) && !applied.has(session.id)) {
+          const pref = preferences(root,state.key)
+          applied.set(session.id, assignment(pref,state,session.id,modelSelection?.model))
+        }
+        return strategies[applied.get(session.id)?.strategy ?? active(state)]
       } catch {
         // A missing directory or stale approval must never inject an unverified instruction.
         return ''

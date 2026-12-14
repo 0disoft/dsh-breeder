@@ -1,3 +1,4 @@
+import { assignment } from './live'
 import { randomUUID } from 'node:crypto'
 import { isAbsolute } from 'node:path'
 import { active, deployment, type State, digest, projectKey, readState, workTypes } from './project-state'
@@ -32,7 +33,7 @@ type Event = { type: string; data: {
 type Session = { id: string; header?: { cwd?: string } }
 type Turn = { row: Outcome; key: string; turn?: number; messages: number }
 
-export function observeTurns(root: string, routes = new Map<string, string>(), pinned = new Map<string, State>()) {
+export function observeTurns(root: string, routes = new Map<string, string>(), pinned = new Map<string, State>(), applied = new Map<string, ReturnType<typeof assignment>>()) {
   const turns = new Map<string, Turn>()
   return (session: Session, event: Event) => {
     const { id } = session
@@ -41,6 +42,7 @@ export function observeTurns(root: string, routes = new Map<string, string>(), p
       if (type === 'turn/start') {
         turns.delete(id)
         pinned.delete(id)
+        applied.delete(id)
         const cwd = session.header?.cwd
         if (!cwd || !isAbsolute(cwd)) return
         const state = selection(root, cwd, routes.get(id))
@@ -71,6 +73,7 @@ export function observeTurns(root: string, routes = new Map<string, string>(), p
         if (data.isError === true || data.result?.isError === true || data.message?.isError === true) row.toolErrors!++
       } else if (type === 'turn/end') {
         turns.delete(id)
+        const choice = applied.get(id)
         const current = selection(root, session.header?.cwd ?? '', routes.get(id))
         if (current.key !== key || current.revision !== row.revision || active(current) !== row.strategy) return
         const reason = data.reason && typeof data.reason === 'object' && 'kind' in data.reason ? data.reason.kind : null
@@ -81,6 +84,14 @@ export function observeTurns(root: string, routes = new Map<string, string>(), p
         row.durationMs = Math.max(0, Date.now() - row.at)
         updatePreferences(root, key, value => {
           if (!enabled(value)) throw Error('Observation disabled')
+          if (choice) {
+            const live = assignment(value,current,id,choice.model)
+            if (live?.id !== choice.id || live.mode !== choice.mode || row.model !== choice.model) return
+            row.strategy = choice.strategy
+            row.hash = digest(strategies[choice.strategy])
+            if (choice.mode === 'compare') row.comparison = choice.id
+            else row.routed = choice.id
+          }
           value.outcomes.push(row)
         })
       }

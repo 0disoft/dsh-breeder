@@ -76,7 +76,62 @@ async function report() {
 function sample(row) {
   return row.total ? row.passed + '/' + row.total + ' (' + Math.round(row.rate * 100) + '%)' : '기록 없음'
 }
+const templates = {
+  nonblank: ['contract', ' ', false], trim: ['text', ' hi ', 'hi'],
+  unwrap: ['json', { value: 42 }, 42], pages: ['numeric', 37, 4],
+}
+function fillDraft() {
+  const [, input, expected] = templates[$('draftTask').value]
+  $('draftInput').value = JSON.stringify(input)
+  $('draftExpected').value = JSON.stringify(expected)
+}
+$('draftTask').onchange = fillDraft
+$('draftReason').onchange = () => {
+  const category = $('draftReason').value
+  $('draftTask').value = category === '출력 형식 오류' ? 'unwrap' : category === '기존 동작 변경' ? 'pages' : 'nonblank'
+  fillDraft()
+}
+bind('addDraft', async () => {
+  const task = $('draftTask').value
+  const cases = [{ task, schema: 3, kind: templates[task][0], split: 'holdout', grader: 'equals@1',
+    input: JSON.parse($('draftInput').value), expected: JSON.parse($('draftExpected').value) }]
+  const { approval, added } = await api('import', { cases })
+  if (!added) return toast('이미 등록한 사례입니다.')
+  if (!confirm('다음 실험의 독립 검증에 사용할까요? 데스크톱 하네스가 필요합니다.\n' + JSON.stringify(cases[0]))) return
+  await api('import', { cases, approval })
+  await refresh()
+  toast('검증 사례를 등록했습니다.')
+})
+let liveView
+for (const operation of ['start','stop','route']) bind(operation + 'Live', async () => {
+  const { selected, revision, candidate, live } = liveView
+  const percent = Number($('percent').value)
+  const prompt = operation === 'start' ? '실제 세션의 약 ' + percent + '%에 ' + candidate + ' 전략을 사용할까요?' :
+    operation === 'route' ? candidate + ' 전략을 이 모델에 사용할까요?' : '중단하고 기본 전략으로 돌아갈까요?'
+  if (!confirm(selected + ' · ' + prompt)) return
+  await api('live', { operation, model: selected, revision, percent, id: live?.id, consent: true })
+  await refresh()
+  toast('전략 선택 설정을 반영했습니다.')
+})
 function renderTrend(result) {
+  liveView = result
+  const { live, candidate } = result
+  const running = live && live.mode !== 'stopped'
+  $('livePanel').hidden = scope.demo
+  $('startLive').hidden = $('share').hidden = !!running
+  $('startLive').disabled = !candidate || !result.auto || !result.selected || result.selected.startsWith('(')
+  $('stopLive').hidden = !running
+  $('routeLive').hidden = live?.mode !== 'compare' || !live.eligible
+  $('liveStats').textContent = live ? [live.mode === 'route' ? '이전 전략 사용 중' : running ? '비교 중' : '중단됨',
+    live.control + ' ' + sample(live.a), live.candidate + ' ' + sample(live.b), '후보 ' + live.percent + '%',
+    !live.ready ? '판단 보류 · 전략별 확인 10건 필요' : live.eligible ? '후보 성공률 10%p 이상 높음' : '전환 기준 미달'].join(' · ') :
+    candidate && result.auto ? result.strategy + ' ↔ ' + candidate + ' · 실제 관찰 모델을 선택하세요.' : '자동 관찰 동의와 서로 다른 승인 전략 두 개가 필요합니다.'
+  $('category').replaceChildren(new Option('실패 유형 선택',''), ...result.categories.map(label => new Option(label,label)))
+  const reasons = result.reasons.filter(item => item.count)
+  $('draftPanel').hidden = !reasons.length
+  $('draftReason').replaceChildren(...reasons.map(item => new Option(item.category + ' · ' + item.count + '건',item.category)))
+  $('draftReason').onchange()
+  $('addDraft').disabled = !result.desktop
   const { current, prior, decline, suggest, tokenSpike, restore } = result.trend
   $('recover').hidden = !restore
   $('models').replaceChildren(...result.models.map(model => new Option(model, model)))
@@ -201,7 +256,7 @@ function modeFields() {
 $('mode').onchange = modeFields
 bind('reload', () => refresh(true))
 for (const status of ['success', 'failure', 'partial']) bind(status, async () => {
-  await api('confirm', { id: $('turn').value, status })
+  await api('confirm', { id: $('turn').value, status, category: status === 'failure' ? $('category').value || undefined : undefined })
   await refresh()
   toast('기존 기록에 결과를 반영했습니다.')
 })
@@ -211,6 +266,7 @@ bind('save', async () => {
   toast('설정을 저장했습니다.')
 })
 $('trackedModel').oninput = () => {
+  $('livePanel').hidden = $('draftPanel').hidden = true
   $('recover').hidden = true
   $('pending').hidden = true
   $('currentStats').textContent = $('priorStats').textContent = ''
