@@ -40,11 +40,17 @@ class OfflineModel extends LlmAdapter {
         })
         return
       }
-      const text = this.replay?.answer ?? 'OK'
+      let text = this.replay?.answer ?? 'OK'
+      let usage = { inputTokens: 11, outputTokens: 2 }
+      if (this.replay?.lab) {
+        const response = await require('./lab.cjs').respond(this.replay, options, this.requests.length)
+        text = response.text
+        usage = response.usage
+      }
       yield { type: 'block-start', index: 0, blockType: 'text' }
       yield { type: 'text-delta', index: 0, text }
       yield { type: 'block-end', index: 0, block: { type: 'text', text } }
-      yield { type: 'usage', usage: { inputTokens: 11, outputTokens: 2 } }
+      if (usage) yield { type: 'usage', usage }
       yield { type: 'finish', reason: { kind: 'stop' } }
     } finally {
       this.active--
@@ -94,6 +100,11 @@ async function probe(replay) {
       const agent = await start(projectProbe ? 'baseline' : replay.strategy, replay.task)
       await agent.whenIdle()
       const instruction = breeder.strategies[replay.strategy]
+      if (replay.lab) {
+        assert.deepEqual(model.requests[0].strategies, instruction ? [instruction] : [])
+        const result = await require('./lab.cjs').run(agent, replay, reports, createUserMessage)
+        return { host: version, ...result }
+      }
       assert.deepEqual(model.requests, [{ strategies: instruction ? [instruction] : [], tasks: [replay.task] }])
       assert.equal(reports.length, 1)
       assert.equal(reports[0].reason.kind, 'completed')

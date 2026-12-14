@@ -1,12 +1,14 @@
 {
   "name": "dsh-breeder",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": true,
   "type": "module",
   "main": "./dist/project-plugin.js",
   "scripts": {
     "build": "bun build src/index.ts src/project-plugin.ts --target=node --outdir=dist",
     "benchmark": "bun run build && bun scripts/benchmark.ts",
+    "doctor": "bun run build && bun scripts/harness.ts --doctor",
+    "harness": "bun run build && bun scripts/harness.ts",
     "probe": "bun run build && bun scripts/probe.ts",
     "breed": "bun run benchmark --breed",
     "report": "bun scripts/report.ts",
@@ -24,5 +26,9 @@
     "dist/index.js",
     "dist/project-plugin.js",
     "cordis.patch.yml"
-  ]
+  ],
+  "devDependencies": {
+    "@jitl/quickjs-wasmfile-release-sync": "^0.32.0",
+    "quickjs-emscripten-core": "^0.32.0"
+  }
 }
