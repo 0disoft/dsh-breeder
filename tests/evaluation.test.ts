@@ -50,7 +50,7 @@ test('always choosing any fixed position scores one third across seeds and repet
 test('same input for competitors, different on repeat, no internal ID accepted over API', async () => {
   const run = await runTrials([discovery[0]], {
     ...runConfig, strategies: ['baseline', 'full'], repeats: 2, maxRuns: 4,
-  }, () => ({ ...answer, patch: { 'solution.ts': 'strict' }, encoded: true }))
+  }, () => ({ ...answer, patch: { 'solution.ts': 'strict' }, format: 'public' }))
   const [one, two, three] = run.records
   expect(one.presentationHash).toBe(two.presentationHash)
   expect(three.presentationHash).not.toBe(one.presentationHash)
@@ -65,7 +65,7 @@ test('initial and holdout transient failures use independent reserve without los
   const run = await evolve(options, request => {
     if (['parse-zero', 'hex-byte'].includes(request.id) && !failed.has(request.id)) {
       failed.add(request.id)
-      throw Error('do not persist')
+      throw new TrialFailure('transient')
     }
     return answer
   }, first)

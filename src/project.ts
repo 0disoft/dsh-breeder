@@ -12,13 +12,13 @@ type Evidence = Evolution & { kind: string; model: string; project?: string }
 function verifyRun(run: Run, tasks: EvaluationTask[], expected: Strategy[]) {
   if (JSON.stringify(run.versions) !== JSON.stringify(versions)) throw Error('이전 평가 기록은 보고서로만 열 수 있습니다.')
   const hashes = new Map(tasks.map(task => [task.id, digest(taskDefinition(task))]))
-  const presentations = present(tasks, run.config.seed, 1)
-  if (run.stopped || run.config.repeats !== 1 || run.planned !== tasks.length * expected.length ||
+  const presentations = Array.from({ length: run.config.repeats }, (_, i) => present(tasks, run.config.seed, i + 1))
+  if (run.stopped || run.planned !== tasks.length * expected.length * run.config.repeats ||
       run.config.strategies.join(',') !== expected.join(',')) throw new Error('실험 구성이 다릅니다.')
   for (const row of run.records) {
     if (!expected.includes(row.strategy) || !Object.hasOwn(strategies, row.strategy) ||
         row.strategyHash !== digest(strategies[row.strategy]) || !hashes.has(row.id) ||
-        row.taskHash !== hashes.get(row.id) || row.presentationHash !== digest(presentations.get(row.id)!.input) || row.repeat !== 1) {
+        row.taskHash !== hashes.get(row.id) || row.presentationHash !== digest(presentations[row.repeat - 1].get(row.id)!.input)) {
       throw new Error('시험한 과제 또는 전략의 해시가 일치하지 않습니다.')
     }
     if (row.status === 'pass') {
@@ -57,7 +57,7 @@ export function review(root: string, key: string, demo: boolean, source: string)
     validation.records.filter(row => row.strategy === id && row.status === 'pass').length)
   const hash = digest(strategies[recommended])
   const approval = digest(JSON.stringify(['apply', demo, before, evidence, recommended, hash]))
-  return { before, current, recommended, counts, total: holdout.length, hash, evidence, approval }
+  return { before, current, recommended, counts, total: holdout.length * validation.config.repeats, hash, evidence, approval }
 }
 
 export function approve(root: string, key: string, demo: boolean, source: string, approval: string) {

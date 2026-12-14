@@ -16,8 +16,8 @@ beforeEach(() => {
 })
 afterEach(() => rmSync(root, { recursive: true, force: true }))
 
-async function experiment(current: 'baseline' | 'contract' = 'baseline') {
-  const run = await evolve({ seed: 42, budget: 7, timeoutMs: 1000, current }, request => {
+async function experiment(current: 'baseline' | 'contract' = 'baseline', validationRepeats = 1) {
+  const run = await evolve({ seed: 42, budget: 7, timeoutMs: 1000, current, validationRepeats }, request => {
     const variant = replay[request.id as keyof typeof replay].combined
     return { host: 'test', patch: request.strategy === 'full' ? { 'solution.ts': variant } : {},
       usage: null, toolCalls: 0 }
@@ -88,4 +88,14 @@ test('reject stale writes, incompatible plugin text and a concurrent writer', ()
   writeFileSync(join(root, key + '.json.lock'), '')
   expect(() => commitState(root, next, [])).toThrow()
   expect(readState(root, key)).toEqual(next)
+})
+
+test('every validation repeat is required and bound to the presented task', async () => {
+  const run = await experiment('baseline', 3)
+  expect(review(root, key, true, JSON.stringify(run))).toMatchObject({ counts: [0, 12], total: 12 })
+  const rows = run.validation!.records
+  for (const row of rows.filter(row => row.repeat === 3)) row.presentationHash = 'different'
+  expect(() => review(root, key, true, JSON.stringify(run))).toThrow()
+  rows.pop()
+  expect(() => review(root, key, true, JSON.stringify(run))).toThrow()
 })

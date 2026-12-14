@@ -1,3 +1,4 @@
+import { TrialFailure } from '../src/benchmark'
 import { expect, test } from 'bun:test'
 import { benchmark, report, type Config, type Response } from '../src/benchmark'
 import { evaluate, tasks } from '../src/tasks'
@@ -60,14 +61,14 @@ test('timeout counts as failure without retry; budget includes retries', async (
 test('transient failure retries once; repeated failure or missing pair blocks decision', async () => {
   let attempts = 0
   const run = await benchmark([parser], config, () => {
-    if (++attempts === 1) throw Error('offline')
+    if (++attempts === 1) throw new TrialFailure('transient')
     return answer()
   })
   expect(attempts).toBe(3)
   expect(report(run).incomplete).toBe(false)
   run.records.pop()
   expect(report(run).incomplete).toBe(true)
-  const invalid = await benchmark([parser], config, () => { throw Error('offline') })
+  const invalid = await benchmark([parser], config, () => { throw new TrialFailure('transient') })
   expect(invalid.records).toHaveLength(4)
   expect(report(invalid).incomplete).toBe(true)
 })

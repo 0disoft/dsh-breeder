@@ -1,3 +1,4 @@
+import { TrialFailure } from '../src/benchmark'
 import { expect, test } from 'bun:test'
 import { breed, experimentReport } from '../src/breed'
 import { strategies } from '../src/index'
@@ -66,7 +67,7 @@ test('validation regression vetoes a search win without selecting another candid
 test('a retry consumes the shared budget, including at the phase boundary', async () => {
   let calls = 0
   const run = await breed(config, request => {
-    if (++calls === 1) throw Error('transient')
+    if (++calls === 1) throw new TrialFailure('transient')
     return fixture(request)
   })
   expect(calls).toBe(64)

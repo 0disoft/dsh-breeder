@@ -1,4 +1,4 @@
-import { compare, consistentHashes, groupTrials, matchesSuite } from './evaluation'
+import { pairedRates, compare, consistentHashes, groupTrials, matchesSuite } from './evaluation'
 import { TrialFailure, type Progress, hash, runTrials, type Run, type Strategy, type TrialDriver } from './benchmark'
 import { strategies, type Usage } from './index'
 import { suiteFor, type Suite } from './suite'
@@ -9,7 +9,7 @@ const fixed = 'combined'
 export type Choice = { id: Strategy; parents: Strategy[]; instruction: string }
 export type Feedback = { current: Strategy; failures: Record<string, number>; choices: Choice[] }
 export type Propose = (input: Feedback) => Promise<{ id: unknown; usage: Usage | null }>
-export type Settings = { seed: number; budget: number; timeoutMs: number; current?: Strategy; suite?: Suite; retryReserve?: number }
+export type Settings = { seed: number; budget: number; timeoutMs: number; current?: Strategy; suite?: Suite; retryReserve?: number; validationRepeats?: number }
 
 type Generation = {
   candidate: Choice
@@ -74,17 +74,29 @@ function failures(run: Run, id: Strategy) {
   return counts
 }
 
-export async function evolve(options: Settings, execute: TrialDriver, propose: Propose, progress?: Progress) {
-  const { budget, seed, timeoutMs, retryReserve = 1 } = options
+export function requestPlan(options: Settings) {
+  const { budget, retryReserve = 1, validationRepeats = 1 } = options
+  if (!Number.isInteger(validationRepeats) || validationRepeats < 1 || validationRepeats > 10) {
+    throw Error('Validation repeats must be 1..10')
+  }
   const { discovery, holdout } = suiteFor(options.suite)
   if (!Number.isInteger(retryReserve) || retryReserve < 0 || retryReserve > 8) throw Error('Retry reserve must be 0..8')
   if (!Number.isInteger(budget) || budget < discovery.length + 1 || budget > 64) {
     throw new Error('Per-arm request budget must be ' + (discovery.length + 1) + '..64')
   }
+  const initialLimit = 2 * discovery.length + retryReserve
+  const validationLimit = (count: number) => count * holdout.length * validationRepeats + retryReserve
+  const limit = initialLimit + 2 * budget + validationLimit(options.current ? 5 : 4)
+  return { discovery, holdout, initialLimit, validationLimit, validationRepeats, limit }
+}
+
+export async function evolve(options: Settings, execute: TrialDriver, propose: Propose, progress?: Progress) {
+  const { budget, seed, timeoutMs } = options
+  const { discovery, holdout, initialLimit, validationLimit, validationRepeats } = requestPlan(options)
   const hashes = new Map<Strategy, string>()
   for (const id of ids) hashes.set(id, await hash(strategies[id]))
   const initial = await runTrials(discovery, {
-    seed, timeoutMs, repeats: 1, strategies: ['baseline', fixed], maxRuns: 2 * discovery.length + retryReserve,
+    seed, timeoutMs, repeats: 1, strategies: ['baseline', fixed], maxRuns: initialLimit,
   }, execute, progress)
   const initialGroups = groupTrials(initial)
   const host = [...initialGroups.versions][0]
@@ -169,7 +181,7 @@ export async function evolve(options: Settings, execute: TrialDriver, propose: P
   const finalists = new Set<Strategy>(['baseline', fixed, result.guided.best, result.random.best])
   if (options.current) finalists.add(options.current)
   result.validation = await runTrials(holdout, {
-    seed, timeoutMs, repeats: 1, strategies: [...finalists], maxRuns: finalists.size * holdout.length + retryReserve,
+    seed, timeoutMs, repeats: validationRepeats, strategies: [...finalists], maxRuns: validationLimit(finalists.size),
   }, execute, progress)
   return result
 }
@@ -184,14 +196,17 @@ const stopLabels = {
 export function assessEvolution(result: Evolution) {
   const { options, guided, random, validation, initial } = result
   const { discovery, holdout } = suiteFor(options.suite)
-  const pending = { outcome: 'pending', recommended: null } as const
+  const pending = { outcome: 'pending', recommended: null, search: 'inconclusive' } as const
   if (!validation || !guided || !random) return pending
   const runs = [initial, ...guided.generations.map(g => g.run), ...random.generations.map(g => g.run), validation]
   const hosts = new Set(runs.flatMap(run => run.records.map(row => row.host)).filter(Boolean))
   const required = new Set<Strategy>(['baseline', fixed, guided.best, random.best])
   if (options.current) required.add(options.current)
   const ids = discovery.map(t => t.id)
-  if (hosts.size !== 1 || !consistentHashes(runs) || runs.some(run => groupTrials(run).incomplete || run.config.repeats !== 1) ||
+  const repeats = options.validationRepeats ?? 1
+  if (!Number.isInteger(repeats) || repeats < 1 || repeats > 10) return pending
+  if (hosts.size !== 1 || !consistentHashes(runs) || runs.some(run => groupTrials(run).incomplete || run.config.seed !== options.seed || run.config.timeoutMs !== options.timeoutMs ||
+        run.config.repeats !== (run === validation ? (options.validationRepeats ?? 1) : 1)) ||
       !matchesSuite(initial, ids, ['baseline', fixed]) ||
       !matchesSuite(validation, holdout.map(t => t.id), [...required])) return pending
   for (const arm of [guided, random]) {
@@ -204,21 +219,29 @@ export function assessEvolution(result: Evolution) {
   }
   const { pairs } = groupTrials(validation)
   const current = options.current ?? 'baseline'
-  const better = [current, 'baseline' as const, fixed].every(id => {
-    const delta = compare(pairs, guided.best, id as Strategy)
-    return delta.losses === 0 && delta.wins > 0
-  })
   const control = compare(pairs, guided.best, random.best)
-  if (better && control.wins > control.losses) return { outcome: 'recommend' as const, recommended: guided.best }
-  if (options.current) return { outcome: 'current' as const, recommended: null }
+  const search = guided.best === random.best ? 'tie' : control.wins > control.losses ? 'guided' :
+    control.wins < control.losses ? 'random' : guided.spent === random.spent ? 'tie' :
+    guided.spent < random.spent ? 'guided' : 'random'
+  // Neither arm owns the recommendation. Require no lost pass against any reference.
+  const references = new Set<Strategy>([current, 'baseline', fixed])
+  const candidates = [...new Set([guided.best, random.best])].filter(candidate =>
+    [...references].every(id => {
+      const delta = compare(pairs, candidate, id)
+      return delta.losses === 0 && delta.wins > 0
+    }))
+  const recommended = candidates.length === 1 ? candidates[0] : candidates.length === 2 && control.wins !== control.losses
+    ? (control.wins > control.losses ? guided.best : random.best) : null
+  if (recommended) return { outcome: 'recommend' as const, recommended, search }
+  if (options.current) return { outcome: 'current' as const, recommended: null, search }
   const fallback = compare(pairs, fixed, 'baseline')
-  return { outcome: fallback.losses ? 'baseline' as const : 'fixed' as const, recommended: null }
+  return { outcome: fallback.losses ? 'baseline' as const : 'fixed' as const, recommended: null, search }
 }
 
 export function evolutionReport(result: Evolution, offline: boolean) {
   const { options, guided, random, validation, initial } = result
   const { discovery, holdout } = suiteFor(options.suite)
-  const { outcome, recommended } = assessEvolution(result)
+  const { outcome, recommended, search } = assessEvolution(result)
   const calls = initial.records.length + (guided?.spent ?? 0) + (random?.spent ?? 0) + (validation?.records.length ?? 0)
   const lines = ['# Breeder 세대별 탐색', '', offline ? '고정 응답과 규칙 기반 제안입니다. 모델 성능 측정이 아닙니다.' :
     'DeepSeek API 직접 비교입니다. 데스크톱 도구 실행 실험이 아닙니다.', '',
@@ -250,13 +273,29 @@ export function evolutionReport(result: Evolution, offline: boolean) {
   const runs = [initial, ...[guided, random].flatMap(arm => arm?.generations.map(g => g.run) ?? [])]
   if (validation) runs.push(validation)
   const failures = runs.flatMap(run => run.records.filter(row => row.failure).map(row => row.failure))
+  const retries = runs.reduce((sum, run) => sum + run.records.filter(row => row.attempt > 1).length, 0)
+  lines.push('실패한 평가 요청: ' + failures.length + '회 · 평가 재시도: ' + retries + '회 · 제안 재시도: ' + (guided?.proposalRetries ?? 0) + '회', '')
   if (guided?.failure) lines.push('제안 오류: ' + guided.failure)
   if (failures.length) lines.push('평가 오류: ' + failures.join(', '))
   if (outcome !== 'pending' && validation) {
-    lines.push('## 독립 검증', '')
+    const repeats = validation.config.repeats
+    const names: Record<string, string> = { guided: '제안 기반', random: '무작위', tie: '동률' }
+    lines.push('탐색 비교: ' + names[search], '', '## 독립 검증 · ' + holdout.length + '문제 × ' + repeats + '회', '')
+    const total = holdout.length * repeats
     for (const id of validation.config.strategies) {
-      lines.push('- ' + id + ': ' + successes(validation, id).size + '/' + holdout.length)
+      const count = validation.records.filter(row => row.strategy === id && row.status === 'pass').length
+      lines.push('- ' + id + ': ' + count + '/' + total + ' (' + (count / total * 100).toFixed(1) + '%)')
     }
+    const candidate = recommended ?? guided!.best
+    const reference = options.current ?? 'baseline'
+    const stats = pairedRates(groupTrials(validation).pairs, candidate, reference)
+    const pp = (rate: number) => (100 * rate).toFixed(1) + '%p'
+    lines.push('', candidate + ' − ' + reference + ': ' + pp(stats.delta) + ' · 개선 ' + stats.wins + '개 · 퇴보 ' + stats.losses + '개',
+      '과제 단위 95% 부트스트랩 구간: ' + pp(stats.lower) + ' ~ ' + pp(stats.upper))
+    if (offline) lines.push('고정 응답으로 실제 모델의 신뢰도를 추정할 수 없습니다.')
+    if (repeats < 2 || stats.tasks.size < 8 || stats.lower <= 0) lines.push('추가 검증 필요: 표본 부족 또는 개선 불확실')
+    lines.push('', '| 과제 | ' + reference + ' | ' + candidate + ' |', '|---|---:|---:|')
+    for (const [id, t] of stats.tasks) lines.push('| ' + id + ' | ' + t.reference + '/' + repeats + ' | ' + t.candidate + '/' + repeats + ' |')
   }
   lines.splice(2, 0, '**' + decision + '**', '')
   return { decision, recommended, incomplete: outcome === 'pending', markdown: lines.join(String.fromCharCode(10)) }

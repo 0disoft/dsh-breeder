@@ -1,6 +1,7 @@
+import { TrialFailure } from '../src/benchmark'
 import { expect, test } from 'bun:test'
 import { deepSeek } from '../src/deepseek'
-import { evolve, evolutionReport, type Feedback, type Propose } from '../src/evolve'
+import { assessEvolution, requestPlan, evolve, evolutionReport, type Feedback, type Propose } from '../src/evolve'
 import type { TrialDriver } from '../src/benchmark'
 import { discovery, holdout } from '../src/suite'
 import replay from '../scripts/breed.json'
@@ -72,7 +73,7 @@ test('unknown, duplicate and failed proposals cannot run or leak data', async ()
 test('retry cannot overrun the generation budget and invalid limits start no work', async () => {
   let calls = 0
   const run = await evolve({ ...config, budget: 7 }, request => {
-    if (++calls === 13) throw Error('transient')
+    if (++calls === 13) throw new TrialFailure('transient')
     return flat(request)
   }, first)
   expect(calls).toBe(18)
@@ -100,4 +101,26 @@ test('API adapter accepts strict JSON, records measured usage, rejects extra fie
   expect(sent.join('')).not.toContain('private-key')
   expect(sent[2]).toContain('Check input types')
   expect(() => deepSeek('fixture', undefined, 1000)).toThrow()
+})
+
+test('same winner is a search tie without suppressing a recommendation', async () => {
+  const settings = { ...config, budget: 7, validationRepeats: 3, seed: 1500 }
+  const run = await evolve(settings, r => r.strategy === 'full' ? perfect(r) : flat(r), async () => ({ id: 'full', usage: null }))
+  expect(run.random?.best).toBe('full')
+  expect(assessEvolution(run)).toMatchObject({ recommended: 'full', search: 'tie' })
+  const report = evolutionReport(run, true)
+  expect(report.markdown).toContain('개선 4개')
+  expect(report.markdown).toContain('12/12')
+  expect(report.markdown).toContain('추가 검증 필요')
+  run.options.validationRepeats = 2
+  expect(assessEvolution(run).outcome).toBe('pending')
+})
+
+test('plan caps validation repeats and rejects unknown failures without retry', async () => {
+  expect(requestPlan({ ...config, validationRepeats: 3 }).limit).toBe(104)
+  for (const validationRepeats of [0, 1.5, 11]) expect(() => requestPlan({ ...config, validationRepeats })).toThrow()
+  const run = await evolve(config, () => { throw Error('private') }, first)
+  expect(run.initial.records).toHaveLength(1)
+  expect(run.initial.records[0].failure).toBe('unknown')
+  expect(JSON.stringify(run)).not.toContain('private')
 })

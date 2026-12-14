@@ -78,11 +78,18 @@ export const tasks: Task[] = [
   },
 ]
 
-export const versions = { schema: 2, policy: 2, tasks: 2, strategies: 1 } as const
+export const versions = { schema: 2, policy: 3, tasks: 2, strategies: 1 } as const
 
 export function taskDefinition(task: EvaluationTask) {
   if ('original' in task) return JSON.stringify(['repair-v1', task.id, task.prompt, task.original, repairRules, task.checks])
   return JSON.stringify([versions.tasks, task.id, task.prompt, task.descriptions, task.checks, task.answer])
+}
+
+type Presentation = {
+  input: string
+  instruction: string
+  decode: Map<string, string>
+  grade: (patch: unknown, format?: 'public') => ReturnType<typeof evaluate>
 }
 
 // Shuffle a balanced set of correct positions. Every strategy gets exactly the same
@@ -91,12 +98,14 @@ export function present(tasks: EvaluationTask[], seed: number, repeat: number) {
   const key = (value: string) => createHash('sha256').update(JSON.stringify([seed, repeat, value])).digest('hex')
   const order = tasks.map(task => task.id).sort((a, b) => key(a).localeCompare(key(b)))
   const rotation = parseInt(key('offset').slice(0, 8), 16) % 3
-  const result = new Map<string, { input: string; decode: Map<string, string> }>()
+  const result = new Map<string, Presentation>()
   for (const task of tasks) {
     if ('original' in task) {
       const input = JSON.stringify({ prompt: task.prompt, source: 'function solve(x: number) { return ' + task.original + '; }',
         rules: repairRules, output: { 'solution.ts': '<expression>' } })
-      result.set(task.id, { input, decode: new Map() })
+      result.set(task.id, { input, decode: new Map(),
+        instruction: 'Fix the function following the supplied rules. Return only JSON {"solution.ts":"replacement expression"}. ',
+        grade: patch => evaluate(task, patch) })
       continue
     }
     const ids = Object.keys(task.variants).filter(id => id !== task.answer)
@@ -110,7 +119,9 @@ export function present(tasks: EvaluationTask[], seed: number, repeat: number) {
       return [token, task.descriptions[id]]
     })
     const input = JSON.stringify({ prompt: task.prompt, variants, output: { 'solution.ts': '<variant id>' } })
-    result.set(task.id, { input, decode })
+    result.set(task.id, { input, decode,
+      instruction: 'Select the correct implementation. Return only JSON {"solution.ts":"variant id"}. ',
+      grade: (patch, format) => evaluate(task, format === 'public' ? decodePatch(patch, decode) : patch) })
   }
   return result
 }

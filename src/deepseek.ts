@@ -16,6 +16,9 @@ export function deepSeek(model: string, key: string | undefined, timeoutMs: numb
         model, max_tokens: 256, thinking: { type: 'disabled' }, response_format: { type: 'json_object' },
         messages: [{ role: 'system', content: system }, { role: 'user', content }],
       }),
+    }).catch(error => {
+      if (error instanceof TypeError) throw new TrialFailure('transient', 500)
+      throw error
     })
     if (!response.ok) {
       const status = response.status
@@ -56,13 +59,11 @@ export function deepSeek(model: string, key: string | undefined, timeoutMs: numb
     const id = value && typeof value === 'object' && Object.keys(value).length === 1 && 'id' in value ? value.id : null
     return { id, usage: result.usage }
   }
-  const execute: TrialDriver = async ({ task, strategy, repair }) => {
-    const prompt = repair
-      ? 'Fix the function following the supplied rules. Return only JSON {"solution.ts":"replacement expression"}. ' + strategies[strategy]
-      : 'Select the correct implementation. Return only JSON {"solution.ts":"variant id"}. ' + strategies[strategy]
+  const execute: TrialDriver = async ({ task, strategy, instruction = 'Return only JSON. ' }) => {
+    const prompt = instruction + strategies[strategy]
     try {
       const { value, usage, host } = await complete(prompt, task)
-      return { patch: value, encoded: !repair, host, usage, toolCalls: 0 }
+      return { patch: value, format: 'public' as const, host, usage, toolCalls: 0 }
     } catch (error) {
       if (error instanceof Error && error.name === 'TimeoutError') return 'timeout'
       throw error

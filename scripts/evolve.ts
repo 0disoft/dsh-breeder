@@ -5,7 +5,7 @@ import { version } from '../package.json'
 import { suiteFor } from '../src/suite'
 import { journal } from './journal'
 import { versions } from '../src/tasks'
-import { evolve, evolutionReport, type Propose } from '../src/evolve'
+import { requestPlan, evolve, evolutionReport, type Propose } from '../src/evolve'
 import type { TrialDriver } from '../src/benchmark'
 import { active, digest, projectKey, readState, storage } from '../src/project-state'
 import { deepSeek } from '../src/deepseek'
@@ -18,6 +18,7 @@ const { values } = parseArgs({
     'approve-paid': { type: 'boolean' },
     budget: { type: 'string' },
     suite: { type: 'string', default: 'smoke' },
+    'validation-repeats': { type: 'string', default: '1' },
     'retry-reserve': { type: 'string', default: '1' },
     seed: { type: 'string', default: '42' },
   },
@@ -25,14 +26,16 @@ const { values } = parseArgs({
 const offline = values.model === undefined
 const suite = values.suite
 if (suite !== 'smoke' && suite !== 'standard' && suite !== 'repair') throw Error('Use --suite smoke, standard or repair')
-const { discovery, holdout } = suiteFor(suite)
+const { discovery } = suiteFor(suite)
 const budget = Number(values.budget ?? (discovery.length + 1) * 3)
 const retryReserve = Number(values['retry-reserve'])
 const seed = Number(values.seed)
 const project = values.project ? readState(storage(offline), projectKey(values.project)) : null
 const current = project ? active(project) : undefined
-const limit = discovery.length * 2 + 2 * retryReserve + budget * 2 + holdout.length * (project ? 5 : 4)
+const validationRepeats = Number(values['validation-repeats'])
 const timeoutMs = offline ? 10000 : 30000
+const options = { seed, budget, timeoutMs, current, suite, retryReserve, validationRepeats } as const
+const { limit } = requestPlan(options)
 let execute: TrialDriver
 let propose: Propose
 if (offline) {
@@ -51,8 +54,8 @@ if (offline) {
   execute = client.execute
   propose = client.propose
 }
-const { dir, progress, finish } = journal({ suite, seed, budget, retryReserve, versions })
-const run = await evolve({ seed, budget, timeoutMs, current, suite, retryReserve }, execute, propose, progress)
+const { dir, progress, finish } = journal({ ...options, limit, versions })
+const run = await evolve(options, execute, propose, progress)
 const output = evolutionReport(run, offline)
 
 const records = { versions, kind: 'evolution', project: project?.key, model: values.model ?? 'offline-replay', version, ...run }

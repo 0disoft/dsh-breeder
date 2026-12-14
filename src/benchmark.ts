@@ -1,11 +1,11 @@
 import { compare, groupTrials } from './evaluation'
 export { groupTrials, median } from './evaluation'
 import { strategies, type Usage } from './index'
-import { decodePatch, evaluate, present, taskDefinition, versions, type EvaluationTask } from './tasks'
+import { evaluate, present, taskDefinition, versions, type EvaluationTask } from './tasks'
 
 export type Strategy = keyof typeof strategies
 export type Progress = (row: RecordRow) => void
-export type FailureKind = 'auth' | 'balance' | 'rate-limit' | 'transient' | 'request' | 'model' | 'grader' | 'host'
+export type FailureKind = 'auth' | 'balance' | 'rate-limit' | 'transient' | 'request' | 'model' | 'grader' | 'host' | 'unknown'
 export class TrialFailure extends Error {
   constructor(readonly kind: FailureKind, readonly waitMs = 0) { super(kind) }
   get retryable() {
@@ -23,13 +23,13 @@ export type Config = {
   maxRuns: number
   timeoutMs: number
 }
-export type Request = { repair?: boolean; id: string; task: string; strategy: Strategy; timeoutMs: number }
+export type Request = { instruction?: string; id: string; task: string; strategy: Strategy; timeoutMs: number }
 export type Response = {
   patch: unknown
   usage: Usage | null
   host: string
   toolCalls: number
-  encoded?: boolean
+  format?: 'public'
 }
 // The driver owns process cancellation. Never leave work running after returning a timeout.
 export type Driver = (request: Request) => Response | 'timeout'
@@ -85,7 +85,7 @@ export async function runTrials(tasks: EvaluationTask[], config: Config, run: Tr
     for (let repeat = 1; repeat <= repeats; repeat++) {
       if (records.length >= maxRuns) return { ...batch, stopped: true }
       if (!presentations.has(repeat)) presentations.set(repeat, present(tasks, seed, repeat))
-      const { input, decode } = presentations.get(repeat)!.get(task.id)!
+      const { input, instruction, grade } = presentations.get(repeat)!.get(task.id)!
       const presentationHash = await hash(input)
       const order = [...config.strategies]
       for (let i = order.length - 1; i > 0; i--) {
@@ -106,9 +106,9 @@ export async function runTrials(tasks: EvaluationTask[], config: Config, run: Tr
           let failure: TrialFailure | undefined
           let result: ReturnType<Driver> | undefined
           try {
-            result = await run({ repair: 'original' in task, id: task.id, task: input, strategy, timeoutMs })
+            result = await run({ instruction, id: task.id, task: input, strategy, timeoutMs })
           } catch (error) {
-            failure = error instanceof TrialFailure ? error : new TrialFailure('transient')
+            failure = error instanceof TrialFailure ? error : new TrialFailure('unknown')
             row.failure = failure.kind
           }
           if (result === 'timeout') {
@@ -118,8 +118,7 @@ export async function runTrials(tasks: EvaluationTask[], config: Config, run: Tr
             row.usage = result.usage
             row.toolCalls = result.toolCalls
             try {
-              const patch = result.encoded && !('original' in task) ? decodePatch(result.patch, decode) : result.patch
-              const verdict = evaluate(task, patch)
+              const verdict = grade(result.patch, result.format)
               row.status = verdict.status
               row.checks = verdict.checks
             } catch {

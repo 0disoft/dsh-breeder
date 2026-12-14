@@ -88,3 +88,28 @@ export function matchesSuite(run: Run, ids: string[], expected: Strategy[]) {
     run.records.length <= run.config.maxRuns && run.records.every(row =>
       ids.includes(row.id) && Number.isInteger(row.repeat) && row.repeat >= 1 && row.repeat <= repeats)
 }
+// Resample complete tasks, never individual repetitions of the same task.
+export function pairedRates(groups: Groups, candidate: Strategy, reference: Strategy) {
+  const tasks = new Map<string, { attempts: number; candidate: number; reference: number }>()
+  for (const pair of groups.values()) {
+    const row = pair.get(candidate)!
+    const counts = tasks.get(row.id) ?? { attempts: 0, candidate: 0, reference: 0 }
+    counts.attempts++
+    counts.candidate += Number(row.status === 'pass')
+    counts.reference += Number(pair.get(reference)!.status === 'pass')
+    tasks.set(row.id, counts)
+  }
+  const deltas = [...tasks.values()].map(t => (t.candidate - t.reference) / t.attempts)
+  let state = 42
+  const samples = Array.from({ length: 2000 }, () => {
+    let sum = 0
+    for (let i = 0; i < deltas.length; i++) {
+      state = (Math.imul(1664525, state) + 1013904223) >>> 0
+      sum += deltas[Math.floor(state / 4294967296 * deltas.length)]
+    }
+    return sum / deltas.length
+  }).sort((a, b) => a - b)
+  return { tasks, lower: samples[49], upper: samples[1949],
+    delta: deltas.reduce((sum, n) => sum + n, 0) / deltas.length,
+    wins: deltas.filter(n => n > 0).length, losses: deltas.filter(n => n < 0).length }
+}
