@@ -1,7 +1,7 @@
 import { isAbsolute } from 'node:path'
 import { apply as applyTrial, strategies } from './index'
 export { strategies, parentIds } from './index'
-import { active, projectKey, readState, storage } from './project-state'
+import { workTypes, active, projectKey, readState, storage } from './project-state'
 
 export const name = 'dsh-breeder-project'
 export const inject = ['systemPrompt']
@@ -26,6 +26,11 @@ export function apply(ctx: Context & Parameters<typeof applyTrial>[0], trial?: P
       const cwd = session?.header?.cwd
       if (!cwd || !isAbsolute(cwd)) return ''
       try {
+        const type = process.env.BREEDER_TASK_TYPE
+        if (type && workTypes.includes(type)) {
+          const scoped = readState(root, projectKey(cwd, type))
+          if (scoped.stack.length) return strategies[active(scoped)]
+        }
         const state = readState(root, projectKey(cwd))
         return strategies[active(state)]
       } catch {

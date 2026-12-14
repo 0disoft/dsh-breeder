@@ -1,14 +1,16 @@
+import type { Spending } from './spending'
 import { strategies } from './index'
 import { TrialFailure, type TrialDriver } from './benchmark'
 import type { Propose } from './evolve'
 
-export function deepSeek(model: string, key: string | undefined, timeoutMs: number, send = fetch) {
+export function deepSeek(model: string, key: string | undefined, timeoutMs: number, send = fetch, spending?: Spending) {
   if (!key || !/^[a-zA-Z0-9._-]{1,80}$/.test(model) || model === 'offline-replay') {
     throw new Error('Set DEEPSEEK_API_KEY and a valid model ID')
   }
   let resolved: string | undefined
 
   async function complete(system: string, content: string) {
+    const settle = spending?.reserve(Buffer.byteLength(system) + Buffer.byteLength(content) + 256, 256)
     const response = await send('https://api.deepseek.com/chat/completions', {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(timeoutMs),
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
@@ -42,6 +44,7 @@ export function deepSeek(model: string, key: string | undefined, timeoutMs: numb
     const outputTokens = body.usage?.completion_tokens
     const usage = [inputTokens, outputTokens].every(n => Number.isSafeInteger(n) && n >= 0)
       ? { inputTokens, outputTokens } : null
+    settle?.(usage)
     let value: unknown = null
     try {
       value = JSON.parse(body.choices[0].message.content)

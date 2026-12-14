@@ -1,3 +1,4 @@
+import { recordFailure } from '../src/observations'
 import { readFileSync, realpathSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { active, projectKey, readState, storage } from '../src/project-state'
@@ -9,20 +10,27 @@ function main() {
   const { positionals, values } = parseArgs({
     args: process.argv.slice(2), allowPositionals: true,
     options: {
-      project: { type: 'string' }, records: { type: 'string' },
+      type: { type: 'string' }, project: { type: 'string' }, records: { type: 'string' },
+      task: { type: 'string' }, input: { type: 'string' }, expected: { type: 'string' },
       approve: { type: 'string' }, demo: { type: 'boolean', default: false },
     },
   })
   const [action] = positionals
-  if (positionals.length !== 1 || !values.project || !['status', 'compare', 'apply', 'rollback'].includes(action)) {
-    throw new Error('bun run project <status|compare|apply|rollback> --project <폴더> [--records <파일>] [--demo] [--approve <승인 코드>]')
+  if (positionals.length !== 1 || !values.project || !['failure', 'status', 'compare', 'apply', 'rollback'].includes(action)) {
+    throw new Error('bun run project <failure|status|compare|apply|rollback> --project <폴더> [--records <파일>] [--demo] [--approve <승인 코드>]')
   }
   const project = realpathSync.native(values.project)
-  const key = projectKey(project)
+  const key = projectKey(project, values.type)
   const demo = values.demo
   const root = storage(demo)
   const state = readState(root, key)
   console.log(demo ? '연습용 · 실제 설정과 분리' : '프로젝트 설정', project, '· 변경 번호', state.revision)
+  if (action === 'failure') {
+    if (!values.input?.trim() || !values.expected?.trim()) throw Error('Specify --input and --expected')
+    const entry = recordFailure(root, key, values.task ?? '', Number(values.input), Number(values.expected), values.approve)
+    console.log(entry.record, values.approve ? '저장 완료' : '저장하려면 --approve ' + entry.approval)
+    return
+  }
   if (action === 'status') {
     for (const item of state.stack) console.log(item.approvedAt, item.id, item.hash)
     console.log('현재 전략:', active(state))

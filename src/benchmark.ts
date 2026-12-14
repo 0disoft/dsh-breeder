@@ -63,7 +63,8 @@ export async function benchmark(tasks: EvaluationTask[], config: Config, run: Dr
   return runTrials(tasks, config, run, progress)
 }
 
-export type TrialDriver = (request: Request) => ReturnType<Driver> | Promise<ReturnType<Driver>>
+type TrialResult = ReturnType<Driver> | { restored: RecordRow }
+export type TrialDriver = (request: Request) => TrialResult | Promise<TrialResult>
 
 export async function runTrials(tasks: EvaluationTask[], config: Config, run: TrialDriver, progress?: Progress) {
   const { seed, repeats, maxRuns, timeoutMs } = config
@@ -105,12 +106,20 @@ export async function runTrials(tasks: EvaluationTask[], config: Config, run: Tr
           }
           const start = performance.now()
           let failure: TrialFailure | undefined
-          let result: ReturnType<Driver> | undefined
+          let result: TrialResult | undefined
           try {
             result = await run({ instruction, id: task.id, task: input, strategy, timeoutMs })
           } catch (error) {
             failure = error instanceof TrialFailure ? error : new TrialFailure('unknown')
             row.failure = failure.kind
+          }
+          if (result && typeof result === 'object' && 'restored' in result) {
+            const old = result.restored
+            if (old.id !== row.id || old.strategy !== strategy || old.repeat !== repeat || old.attempt !== attempt ||
+                old.strategyHash !== row.strategyHash || old.taskHash !== taskHash || old.presentationHash !== presentationHash ||
+                old.status === 'error') throw Error('Incompatible saved evaluation')
+            records.push(old)
+            break
           }
           if (result === 'timeout') {
             row.status = 'timeout'

@@ -1,7 +1,34 @@
 # dsh-breeder
 
 DeepSeek Harness에서 작업 전략을 바꿔가며 같은 과제를 비교하는 실험용 플러그인입니다.
-0.9.0은 프로젝트별로 검증한 전략을 비교하고 승인 후 적용하거나 한 단계씩 복구합니다. 기본 실험은 고정 응답을 사용하는 오프라인 실행입니다. 사용자 저장소에서 생성 코드를 실행하지 않습니다.
+0.10.0은 프로젝트별로 검증한 전략을 비교하고 승인 후 적용하거나 한 단계씩 복구합니다. 기본 실험은 고정 응답을 사용하는 오프라인 실행입니다. 사용자 저장소에서 생성 코드를 실행하지 않습니다.
+
+## 작업 유형과 실패 사례
+
+project와 evolve에서 --project . --type bugfix를 함께 지정하면 해당 유형의 전략을 별도로 비교·승인·복구합니다. 지원 유형은 bugfix, feature, refactor, docs입니다. 하네스를 시작할 때 환경 변수 BREEDER_TASK_TYPE으로 유형을 지정하세요. 해당 유형의 승인이 없으면 프로젝트 기본 전략으로 돌아갑니다. 유형별 첫 실험의 비교 기준은 baseline입니다.
+
+~~~powershell
+bun run project failure --project . --type bugfix --demo --task pages --input 37 --expected 4
+~~~
+
+내용을 확인한 뒤 같은 명령에 --approve <표시된 코드>를 추가해 저장합니다. 내장 과제 ID와 정수 입력·기대값만 기록합니다. 실제 세션이나 소스 코드를 자동 수집하지 않습니다. 아래 명령은 저장한 사례를 별도 채점에 추가합니다. 프로젝트 설정을 변경하지 않습니다.
+
+~~~powershell
+bun run harness --project . --type bugfix --demo-cases --concurrency 2
+~~~
+
+실제 사례는 --demo와 --demo-cases를 모두 생략하세요. 두 전략의 병렬 실행은 오프라인 harness에서만 지원합니다.
+
+## 실험 일시 중지와 예산
+
+~~~powershell
+bun run evolve --project . --type bugfix --budget 7 --pause-after 2
+bun run evolve --project . --type bugfix --budget 7 --resume <실행 폴더 이름>
+~~~
+
+동일한 설정으로 재개하면 완료한 채점과 제안, 누적 사용량을 복원합니다. 유료 요청의 완료 여부가 불분명하면 재개하지 않습니다. 재개한 유료 기록은 보고서 전용이며 프로젝트 적용에는 새 실험이 필요합니다. 같은 실험을 동시에 재개하지 마세요.
+
+evolve의 --max-requests는 전체 요청 수, --max-tokens는 유료 토큰 예산입니다. --max-cost는 USD 단위이며 --input-price와 --output-price에 각각 100만 토큰당 USD 단가를 지정해야 합니다. 입력 바이트 수에 여유분을 더한 값과 출력 상한을 먼저 예약하고 응답 사용량으로 정산합니다. 미측정 요청은 예약량을 유지합니다. 공급자 청구액을 강제하는 한도가 아닌 로컬 추정치입니다.
 
 ## 하네스 코드 평가 (실험용)
 
