@@ -1,3 +1,5 @@
+import { repairDiscovery, repairHoldout } from '../../src/repair'
+import { repairAnswers } from './repair-answers'
 import { replayDriver } from '../../scripts/replay'
 import { strategies } from '../../src/index'
 import type { Propose } from '../../src/evolve'
@@ -27,6 +29,11 @@ for (const [index, task] of [...extraDiscovery, ...extraHoldout].entries()) {
     row[id] = text.includes(strategies[field]) ? task.answer : 'original'
   }
   replay[task.id] = row
+}
+for (const [index, task] of [...repairDiscovery, ...repairHoldout].entries()) {
+  const field = (['boundary', 'contract', 'reproduce'] as const)[index % 3]
+  replay[task.id] = Object.fromEntries(Object.entries(strategies).map(([id, text]) =>
+    [id, text.includes(strategies[field]) ? repairAnswers[task.id] : task.original]))
 }
 export const execute = replayDriver(replay)
 export const propose: Propose = async ({ choices, failures }) => {

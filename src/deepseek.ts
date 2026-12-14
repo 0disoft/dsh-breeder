@@ -56,11 +56,13 @@ export function deepSeek(model: string, key: string | undefined, timeoutMs: numb
     const id = value && typeof value === 'object' && Object.keys(value).length === 1 && 'id' in value ? value.id : null
     return { id, usage: result.usage }
   }
-  const execute: TrialDriver = async ({ task, strategy }) => {
-    const prompt = 'Select the correct implementation. Return only JSON {"solution.ts":"variant id"}. ' + strategies[strategy]
+  const execute: TrialDriver = async ({ task, strategy, repair }) => {
+    const prompt = repair
+      ? 'Fix the function following the supplied rules. Return only JSON {"solution.ts":"replacement expression"}. ' + strategies[strategy]
+      : 'Select the correct implementation. Return only JSON {"solution.ts":"variant id"}. ' + strategies[strategy]
     try {
       const { value, usage, host } = await complete(prompt, task)
-      return { patch: value, encoded: true, host, usage, toolCalls: 0 }
+      return { patch: value, encoded: !repair, host, usage, toolCalls: 0 }
     } catch (error) {
       if (error instanceof Error && error.name === 'TimeoutError') return 'timeout'
       throw error

@@ -4,12 +4,12 @@ import { strategies } from './index'
 import { assessEvolution, type Evolution } from './evolve'
 import { active, commitState, digest, readState, type State } from './project-state'
 import { suiteFor } from './suite'
-import { present, taskDefinition, type Task, versions } from './tasks'
+import { present, taskDefinition, type EvaluationTask, versions } from './tasks'
 import type { Run, Strategy } from './benchmark'
 
 type Evidence = Evolution & { kind: string; model: string; project?: string }
 
-function verifyRun(run: Run, tasks: Task[], expected: Strategy[]) {
+function verifyRun(run: Run, tasks: EvaluationTask[], expected: Strategy[]) {
   if (JSON.stringify(run.versions) !== JSON.stringify(versions)) throw Error('이전 평가 기록은 보고서로만 열 수 있습니다.')
   const hashes = new Map(tasks.map(task => [task.id, digest(taskDefinition(task))]))
   const presentations = present(tasks, run.config.seed, 1)

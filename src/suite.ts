@@ -1,5 +1,6 @@
+import { repairDiscovery, repairHoldout } from './repair'
 import { extraDiscovery, extraHoldout } from './extra-tasks'
-import { tasks, type Task } from './tasks'
+import { tasks, type EvaluationTask, type Task } from './tasks'
 
 export const discovery: Task[] = [
   ...tasks,
@@ -124,12 +125,15 @@ export const holdout: Task[] = [
   },
 ]
 
-export type Suite = 'smoke' | 'standard'
+export type Suite = 'smoke' | 'standard' | 'repair'
+export function suiteFor(name?: 'smoke' | 'standard'): { discovery: Task[]; holdout: Task[] }
+export function suiteFor(name?: Suite): { discovery: EvaluationTask[]; holdout: EvaluationTask[] }
 export function suiteFor(name: Suite = 'smoke') {
+  if (name === 'repair') return { discovery: repairDiscovery, holdout: repairHoldout }
   if (name === 'smoke') return { discovery, holdout }
   if (name === 'standard') return {
     discovery: [...discovery, ...extraDiscovery],
     holdout: [...holdout, ...extraHoldout],
   }
-  throw Error('Unknown suite: choose smoke or standard')
+  throw Error('Unknown suite: choose smoke, standard or repair')
 }

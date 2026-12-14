@@ -1,7 +1,7 @@
 import { compare, groupTrials } from './evaluation'
 export { groupTrials, median } from './evaluation'
 import { strategies, type Usage } from './index'
-import { decodePatch, evaluate, present, taskDefinition, versions, type Task } from './tasks'
+import { decodePatch, evaluate, present, taskDefinition, versions, type EvaluationTask } from './tasks'
 
 export type Strategy = keyof typeof strategies
 export type Progress = (row: RecordRow) => void
@@ -23,7 +23,7 @@ export type Config = {
   maxRuns: number
   timeoutMs: number
 }
-export type Request = { id: string; task: string; strategy: Strategy; timeoutMs: number }
+export type Request = { repair?: boolean; id: string; task: string; strategy: Strategy; timeoutMs: number }
 export type Response = {
   patch: unknown
   usage: Usage | null
@@ -57,14 +57,14 @@ export async function hash(value: string) {
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
 }
 
-export async function benchmark(tasks: Task[], config: Config, run: Driver, progress?: Progress) {
+export async function benchmark(tasks: EvaluationTask[], config: Config, run: Driver, progress?: Progress) {
   if (!config.strategies.includes('baseline') || config.strategies.length < 2) throw new Error('Invalid strategy set')
   return runTrials(tasks, config, run, progress)
 }
 
 export type TrialDriver = (request: Request) => ReturnType<Driver> | Promise<ReturnType<Driver>>
 
-export async function runTrials(tasks: Task[], config: Config, run: TrialDriver, progress?: Progress) {
+export async function runTrials(tasks: EvaluationTask[], config: Config, run: TrialDriver, progress?: Progress) {
   const { seed, repeats, maxRuns, timeoutMs } = config
   if (![repeats, maxRuns, timeoutMs].every(n => Number.isSafeInteger(n) && n > 0) ||
       !Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff) throw new Error('Invalid run limits or seed')
@@ -106,7 +106,7 @@ export async function runTrials(tasks: Task[], config: Config, run: TrialDriver,
           let failure: TrialFailure | undefined
           let result: ReturnType<Driver> | undefined
           try {
-            result = await run({ id: task.id, task: input, strategy, timeoutMs })
+            result = await run({ repair: 'original' in task, id: task.id, task: input, strategy, timeoutMs })
           } catch (error) {
             failure = error instanceof TrialFailure ? error : new TrialFailure('transient')
             row.failure = failure.kind
@@ -118,7 +118,7 @@ export async function runTrials(tasks: Task[], config: Config, run: TrialDriver,
             row.usage = result.usage
             row.toolCalls = result.toolCalls
             try {
-              const patch = result.encoded ? decodePatch(result.patch, decode) : result.patch
+              const patch = result.encoded && !('original' in task) ? decodePatch(result.patch, decode) : result.patch
               const verdict = evaluate(task, patch)
               row.status = verdict.status
               row.checks = verdict.checks

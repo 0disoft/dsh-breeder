@@ -222,7 +222,7 @@ export function evolutionReport(result: Evolution, offline: boolean) {
   const calls = initial.records.length + (guided?.spent ?? 0) + (random?.spent ?? 0) + (validation?.records.length ?? 0)
   const lines = ['# Breeder 세대별 탐색', '', offline ? '고정 응답과 규칙 기반 제안입니다. 모델 성능 측정이 아닙니다.' :
     'DeepSeek API 직접 비교입니다. 데스크톱 도구 실행 실험이 아닙니다.', '',
-    '시드: ' + options.seed + ' · 총 요청: ' + calls + ' · 탐색별 상한: ' + options.budget, '']
+    '평가: ' + (options.suite ?? 'smoke') + ' · 시드: ' + options.seed + ' · 총 요청: ' + calls + ' · 탐색별 상한: ' + options.budget, '']
   for (const [name, arm] of [['제안 기반', guided], ['무작위', random]] as const) {
     if (!arm) continue
     const evaluations = arm.generations.flatMap(g => g.run.records)

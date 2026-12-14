@@ -1,5 +1,9 @@
 import { createHash } from 'node:crypto'
 
+import { calculate, repairRules, type RepairTask } from './repair'
+
+export type EvaluationTask = Task | RepairTask
+
 // A candidate can select a reviewed implementation, never supply executable code.
 type Input = string | number | null
 type Implementation = (value: Input) => number | null
@@ -76,18 +80,25 @@ export const tasks: Task[] = [
 
 export const versions = { schema: 2, policy: 2, tasks: 2, strategies: 1 } as const
 
-export function taskDefinition(task: Task) {
+export function taskDefinition(task: EvaluationTask) {
+  if ('original' in task) return JSON.stringify(['repair-v1', task.id, task.prompt, task.original, repairRules, task.checks])
   return JSON.stringify([versions.tasks, task.id, task.prompt, task.descriptions, task.checks, task.answer])
 }
 
 // Shuffle a balanced set of correct positions. Every strategy gets exactly the same
 // opaque choice IDs and order for a given task and repetition.
-export function present(tasks: Task[], seed: number, repeat: number) {
+export function present(tasks: EvaluationTask[], seed: number, repeat: number) {
   const key = (value: string) => createHash('sha256').update(JSON.stringify([seed, repeat, value])).digest('hex')
   const order = tasks.map(task => task.id).sort((a, b) => key(a).localeCompare(key(b)))
   const rotation = parseInt(key('offset').slice(0, 8), 16) % 3
   const result = new Map<string, { input: string; decode: Map<string, string> }>()
   for (const task of tasks) {
+    if ('original' in task) {
+      const input = JSON.stringify({ prompt: task.prompt, source: 'function solve(x: number) { return ' + task.original + '; }',
+        rules: repairRules, output: { 'solution.ts': '<expression>' } })
+      result.set(task.id, { input, decode: new Map() })
+      continue
+    }
     const ids = Object.keys(task.variants).filter(id => id !== task.answer)
     if (ids.length !== 2 || !Object.hasOwn(task.variants, task.answer)) throw Error('Expected three choices')
     if (parseInt(key(task.id + ':flip')[0], 16) % 2) ids.reverse()
@@ -109,7 +120,7 @@ export function decodePatch(patch: unknown, decode: Map<string, string>) {
   return { ...patch, 'solution.ts': decode.get(Reflect.get(patch, 'solution.ts')) }
 }
 
-export function evaluate(task: Task, patch: unknown) {
+export function evaluate(task: EvaluationTask, patch: unknown) {
   if (patch === null || typeof patch !== 'object' || Array.isArray(patch)) {
     return { status: 'invalid-patch', checks: [] } as const
   }
@@ -118,6 +129,18 @@ export function evaluate(task: Task, patch: unknown) {
   }
   if (!Object.hasOwn(patch, 'solution.ts')) return { status: 'unchanged', checks: [] } as const
   const variant = Reflect.get(patch, 'solution.ts')
+  if ('original' in task) {
+    if (typeof variant !== 'string') return { status: 'invalid-patch', checks: [] } as const
+    const checks = []
+    for (const [name, input, expected] of task.checks) {
+      const actual = calculate(variant, input)
+      if (actual === null) return { status: 'invalid-patch', checks: [] } as const
+      checks.push({ name, passed: actual === expected })
+    }
+    const unchanged = variant.replaceAll(' ', '') === task.original.replaceAll(' ', '')
+    const status = unchanged ? 'unchanged' : checks.every(check => check.passed) ? 'pass' : 'wrong'
+    return { status, checks } as const
+  }
   if (typeof variant !== 'string' || !Object.hasOwn(task.variants, variant)) {
     return { status: 'invalid-patch', checks: [] } as const
   }

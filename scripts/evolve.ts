@@ -24,7 +24,7 @@ const { values } = parseArgs({
 })
 const offline = values.model === undefined
 const suite = values.suite
-if (suite !== 'smoke' && suite !== 'standard') throw Error('Use --suite smoke or standard')
+if (suite !== 'smoke' && suite !== 'standard' && suite !== 'repair') throw Error('Use --suite smoke, standard or repair')
 const { discovery, holdout } = suiteFor(suite)
 const budget = Number(values.budget ?? (discovery.length + 1) * 3)
 const retryReserve = Number(values['retry-reserve'])
