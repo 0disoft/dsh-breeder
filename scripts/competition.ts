@@ -1,0 +1,79 @@
+import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { writeFileSync,appendFileSync } from 'node:fs'
+import { version } from '../package.json'
+import { validationPlan } from '../src/project-validation'
+import { storage } from '../src/project-state'
+import { projects,codeTasks } from '../src/code-tasks'
+import { arena,client,gap,type Model } from '../src/arena'
+import { Spending } from '../src/spending'
+import { branches,trial,type Solve } from '../src/workflow-run'
+import { fingerprint,single,type Workflow,type Task } from '../src/workflow'
+import { searchFlows } from '../src/workflow-search'
+import { grade,checkIsolation } from './harness-runner'
+
+type Config = {worker:Model; frontier:Model; requests:number; cost:number; candidates:number}
+export async function compete(root:string,key:string,legacy:Workflow,config?:Config,approval?:string,sources=false) {
+  const data=validationPlan(storage(!config),key)
+  if (data && !data.discovery.length) throw Error('Register discovery and screen tasks too')
+  const discovery=data?.discovery ?? codeTasks.slice(0,2)
+  const screen=data?.screen ?? projects.slice(0,1)
+  const holdout=data?.holdout ?? projects.slice(1)
+  const candidates=config?.candidates ?? 3
+  if (!Number.isInteger(candidates)||candidates<2||candidates>64) throw Error('Use 2..64 candidates')
+  const plan={api:2,version,key,legacy,config,adaptive:true,candidates,repeats:2,dataset:fingerprint([discovery,screen,holdout]),custom:!!data}
+  const signature=fingerprint(plan)
+  if (config && !approval) return {plan,signature}
+  if (config && (signature!==approval || (data && !sources))) throw Error('Recheck plan and --approve-sources')
+  await checkIsolation()
+  const id=randomUUID()
+  const journal=join(root,id+'.jsonl')
+  const log=(event:unknown)=>appendFileSync(journal,JSON.stringify(event)+'\n',{mode:0o600})
+  log({schema:4,plan,signature})
+  function connect(model?:Model) {
+    if (config && (!model || ![model.inputPrice,model.outputPrice,config.cost,config.requests].every(n=>Number.isFinite(n)&&n>0))) throw Error('Positive prices and per-model caps required')
+    const spending=new Spending({requests:config?.requests??1,cost:config?.cost,inputPrice:model?.inputPrice,outputPrice:model?.outputPrice})
+    const online=model && client(model,spending)
+    const solve:Solve=async (task,instruction,index)=>{
+      if (!online) {
+        const item=[...discovery,...screen,...holdout].find(t=>t.prompt===task.prompt)!
+        return {files:item.answer}
+      }
+      const call=randomUUID()
+      log({call,index,model:model!.model,status:'pending'})
+      const result=await online(task,instruction,index)
+      log({call,index,status:'settled',usage:result.usage,model:result.model})
+      return result
+    }
+    return {model:model?.model??'fixture',solve,spending,cost:()=>spending.cost}
+  }
+  const worker=connect(config?.worker)
+  const frontier=connect(config?.frontier)
+  async function score(flow:Workflow,tasks:Task[]) {
+    let passed=0,cost=0
+    for (const task of tasks) {
+      const before=worker.cost()
+      const result=await trial(flow,task,worker.solve,grade,undefined,true)
+      passed+=Number(result.passed)
+      cost+=config?worker.cost()-before:result.steps.length
+      log({task:task.id,flow:result.hash,passed:result.passed,steps:result.steps})
+    }
+    return {passed,cost}
+  }
+  const search=await searchFlows(flow=>score(flow,discovery),candidates)
+  const {prompts,review}=search.winner.genome
+  const winner=branches(prompts,review)
+  const screening=await score(winner,screen)
+  if (screening.passed!==screen.length) return {id,screening,stopped:true}
+  const baseline=single('baseline')
+  const variants=[baseline,legacy,branches([prompts[0]]),branches(prompts.map(()=>''),review),winner,baseline,winner]
+  const arms=variants.map((flow,i)=>({...i>=5?frontier:worker,id:'ABCDEFG'[i],flow,adaptive:true}))
+  const result=await arena(holdout,arms,grade)
+  const rates=result.scores.map(s=>s.rate)
+  const summary={id,offline:!config,scores:result.scores,gap:config?gap(rates[0],rates[4],rates[5]):null}
+  const report={format:'breeder-review-v3',plan,signature,summary,search,screening,rows:result.rows,
+    spending:[worker.spending,frontier.spending]}
+  writeFileSync(join(root,id+'.json'),JSON.stringify(report),{flag:'wx',mode:0o600})
+  log({completed:true,hash:fingerprint(report)})
+  return summary
+}
