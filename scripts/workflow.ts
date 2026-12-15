@@ -7,17 +7,21 @@ import { compile, executeFlow, fingerprint, single } from '../src/workflow'
 import { branches,trial } from '../src/workflow-run'
 import { grade } from './harness-runner'
 import { projects } from '../src/code-tasks'
+import { sandbox } from './project-sandbox'
 import { version } from '../package.json'
 
 const [action='demo',path='.',approval] = process.argv.slice(2)
-const key = projectKey(resolve(path))
+const key = projectKey(resolve(action==='sandbox'?'.':path))
 const root = join(homedir(),'.dsh-breeder','v2',key)
 const legacy = single(active(readState(storage(false),key)))
 const flow = action==='demo' ? branches(['Solve','Check boundaries'],true) : legacy
 const plan = {api:2,version,key,action,flow:compile(flow),model:'fixture',permissions:['virtual'],requests:0}
 const signature = fingerprint(plan)
 mkdirSync(root,{recursive:true,mode:0o700})
-if (action === 'migrate') {
+if (action==='sandbox') {
+  const {image,files}=await Bun.file(path).json()
+  console.log(await sandbox(image,files))
+} else if (action === 'migrate') {
   if (!approval) console.log({plan,signature})
   else {
     if (signature !== approval) throw Error('Migration plan changed')

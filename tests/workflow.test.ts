@@ -52,3 +52,9 @@ test('adaptive review spends extra calls only when needed on simple tasks',async
     expect(calls).toBe(success?1:2)
   }
 })
+
+import { sandbox } from '../scripts/project-sandbox'
+test('sandbox refuses mutable images or paths outside a project before launching',async ()=>{
+  await expect(sandbox('latest',{})).rejects.toThrow()
+  await expect(sandbox('local@sha256:'+'a'.repeat(64),{'../x':'x'})).rejects.toThrow()
+})
