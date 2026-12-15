@@ -6,6 +6,15 @@ const engine = newQuickJSWASMModuleFromVariant(variant)
 // No host functions, module loader, filesystem or environment are exposed to guest code.
 async function check(files, inputs, detailed = false) {
   const invalid = detailed ? { kind: 'invalid' } : null
+  if (Object.keys(files).every(name => /[.](json|md|txt|ini)$/.test(name))) {
+    return inputs.map(name => {
+      if (typeof name !== 'string' || !Object.hasOwn(files,name)) return invalid
+      try {
+        const value = name.endsWith('.json') ? JSON.parse(files[name]) : files[name]
+        return detailed ? { kind:'value', value } : value
+      } catch { return invalid }
+    })
+  }
   const wasm = await engine
   let source
   try {

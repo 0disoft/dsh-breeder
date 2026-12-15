@@ -19,13 +19,26 @@ export function classify(text: string) {
     ['docs', /(?:문서|readme).{0,20}(?:작성|수정|갱신|퇴고)|\b(?:write|update) (?:the )?(?:docs|readme)/i],
   ] as const
   const hits = matches.filter(([, pattern]) => pattern.test(request))
-  return hits.length === 1 ? hits[0][0] : undefined
+  if (hits.length !== 1) return
+  const traits = [
+    ['scope', /최소 변경|변경 범위|한 파일|single file|minimal change/i],
+    ['regression', /회귀|기존 동작|regression|preserve behavior/i],
+    ['validation', /입력 검증|유효성|input validation|validate input/i],
+    ['compat', /호환|compatib/i],
+  ] as const
+  const matched = traits.filter(([,pattern]) => pattern.test(request))
+  return hits[0][0] + (matched.length === 1 ? ':' + matched[0][0] : '')
 }
 
 export function selection(root: string, cwd: string, inferred?: string, model?: string) {
   const type = process.env.BREEDER_TASK_TYPE || inferred
   if (type && workTypes.includes(type)) {
-    const scoped = readState(root, projectKey(cwd, type))
+    const [base,trait] = type.split(':')
+    if (trait) {
+      const specialized = readState(root,projectKey(cwd,type))
+      if (policyFor(root,specialized,model)) return specialized
+    }
+    const scoped = readState(root, projectKey(cwd, base))
     if (scoped.stack.length || policyFor(root,scoped,model)) return scoped
   }
   return readState(root, projectKey(cwd))
@@ -62,7 +75,7 @@ export function observeTurns(root: string, routes = new Map<string, string>(), p
         const selectionReason = scoped ? (process.env.BREEDER_TASK_TYPE ? '직접 지정' : '작업 유형 일치') :
           strategy === 'baseline' ? '추가 지시 없음' : '프로젝트 기본값'
         const row: Outcome = { taskType:taskType && workTypes.includes(taskType) ? taskType : undefined, selectionReason, id: randomUUID(), deployment: deployment(state), at: Date.now(), revision: state.revision, strategy,
-          hash: digest(strategies[strategy]), source: 'session', model: '', status: 'unknown', tokens: 0, tools: 0, toolErrors: 0 }
+          hash: digest(strategies[strategy]), source: 'session', model: '', status: 'unknown', tokens: 0, inputTokens: 0, outputTokens: 0, tools: 0, toolErrors: 0 }
         turns.set(id, { consentId: pref.consentId, row, key: state.key, turn: data.turn, messages: 0 })
         return
       }
@@ -81,7 +94,11 @@ export function observeTurns(root: string, routes = new Map<string, string>(), p
         entry.messages++
         const usage = data.usage
         if (!usage || ![usage.inputTokens, usage.outputTokens].every(n => Number.isSafeInteger(n) && n >= 0)) row.tokens = null
-        else if (row.tokens != null) row.tokens += usage.inputTokens + usage.outputTokens
+        else if (row.tokens != null) {
+          row.inputTokens! += usage.inputTokens
+          row.outputTokens! += usage.outputTokens
+          row.tokens += usage.inputTokens + usage.outputTokens
+        }
       } else if (type === 'tool/result') {
         row.tools!++
         if (data.isError === true || data.result?.isError === true || data.message?.isError === true) row.toolErrors!++
@@ -94,6 +111,10 @@ export function observeTurns(root: string, routes = new Map<string, string>(), p
         row.reason = reason === 'completed' || reason === 'aborted' || reason === 'error' || reason === 'max-tokens' || reason === 'blocked' ? reason : 'unknown'
         if (reason === 'aborted') row.status = 'cancelled'
         if (!entry.messages) row.tokens = null
+        if (row.tokens == null) {
+          delete row.inputTokens
+          delete row.outputTokens
+        }
         row.model ||= '(unknown)'
         row.durationMs = Math.max(0, Date.now() - row.at)
         appendOutcome(root, key, value => {

@@ -47,7 +47,7 @@ export function experimentPlan(input: Input, current?: Settings['current'], proj
     budget: number('budget') ?? (suiteFor(suite).discovery.length + 1) * 3,
     retryReserve: number('retry-reserve') ?? 1, validationRepeats: number('validation-repeats') ?? 1 }
   if (!Number.isSafeInteger(options.seed)) throw Error('시드는 정수여야 합니다.')
-  const limit = requestPlan(options).limit + Number(!!roles?.judge) + 16 * (projectSpec?.focus.length ?? 0)
+  const limit = requestPlan(options).limit + Number(!!roles?.judge) + 16 * (projectSpec?.focus.length ?? 0) + 8 * (projectSpec?.partitions?.discovery ?? 0)
   const rates: NonNullable<import('./spending').Limits['rates']> = {}
   for (const role of ['optimizer','judge','harness'] as const) {
     const inputPrice = number(role + '-input-price' as typeof numberFlags[number])

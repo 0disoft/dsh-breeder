@@ -8,7 +8,7 @@ import type { Propose } from '../src/evolve'
 import type { Spending } from '../src/spending'
 
 import { compose } from '../src/strategy'
-type Entry = { retry?: FailureKind; key: string; row?: RecordRow; proposal?: Awaited<ReturnType<Propose>> }
+type Entry = { discovery?: { version?: string; failures: Record<string,number> }; retry?: FailureKind; key: string; row?: RecordRow; proposal?: Awaited<ReturnType<Propose>> }
 export function checkpoint(dir: string, config: object, spending: Spending, offline = false) {
   const file = join(dir, 'checkpoint.json')
   const events = join(dir, 'events.jsonl')
@@ -84,6 +84,13 @@ export function checkpoint(dir: string, config: object, spending: Spending, offl
   return {
     verify() {
       if (remaining.size || pending.size) throw Error('Incomplete checkpoint replay')
+    },
+    async discovery(call: () => Promise<NonNullable<Entry['discovery']>>) {
+      const {entry,key,attempt} = next({phase:'project-discovery'})
+      if (entry?.discovery) return entry.discovery
+      const discovery = await call()
+      finish(attempt,{key,discovery})
+      return discovery
     },
     markPending() { pending.set('harness', 'reserved'); save() },
     async advisory(call: () => Promise<string>) {

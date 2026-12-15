@@ -10,7 +10,7 @@ import { strategies } from '../src/index'
 const { values } = parseArgs({ args: process.argv.slice(2), options: {
   project: { type: 'string' }, type: { type: 'string' }, 'demo-cases': { type: 'boolean' },
   concurrency: { type: 'string', default: '1' },
-  doctor: { type: 'boolean' }, model: { type: 'string' }, 'approve-paid': { type: 'boolean' },
+  doctor: { type: 'boolean' }, model: { type: 'string' }, 'approve-sources': { type: 'boolean' }, 'approve-paid': { type: 'boolean' },
   task: { type: 'string', default: 'pages' }, strategy: { type: 'string', default: 'full' },
 } })
 const { model, doctor, strategy } = values
@@ -26,6 +26,7 @@ if (!tasks.length) throw Error('Unknown task: ' + harnessTasks.map(t => t.id).jo
 if (model !== undefined) {
   if (!/^[a-zA-Z0-9._-]{1,80}$/.test(model)) throw Error('Invalid model')
   console.log('DeepSeek API 최대 ' + 16 * tasks.length + '회, 응답당 1024토큰 이하')
+  if (values.project && !values['approve-sources']) throw Error('프로젝트 파일 전송에는 --approve-sources가 필요합니다.')
   if (!values['approve-paid'] || !process.env.DEEPSEEK_API_KEY) throw Error('Requires --approve-paid and DEEPSEEK_API_KEY')
 } else if (values['approve-paid']) throw Error('Missing --model')
 

@@ -9,12 +9,13 @@ export function digest(text: string) {
   return createHash('sha256').update(text).digest('hex')
 }
 
-export const workTypes = ['bugfix', 'feature', 'refactor', 'docs']
+const types = ['bugfix', 'feature', 'refactor', 'docs']
+export const workTypes = [...types,...types.flatMap(type => ['scope','regression','validation','compat'].map(trait => type + ':' + trait))]
 export function projectKey(path: string, type?: string): string {
   const actual = realpathSync.native(path)
   if (!statSync(actual).isDirectory()) throw new Error('프로젝트 폴더가 필요합니다.')
   if (type !== undefined) {
-    if (!workTypes.includes(type)) throw Error('Use --type bugfix, feature, refactor or docs')
+    if (!workTypes.includes(type)) throw Error('Invalid task type or trait')
     return digest(projectKey(path) + ':' + type)
   }
   return digest(process.platform === 'win32' ? actual.toLowerCase() : actual)

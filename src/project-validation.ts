@@ -1,5 +1,5 @@
 import { digest } from './project-state'
-import { projectCases } from './observations'
+import { caseList, projectCases } from './observations'
 
 export type ProjectCheck = {
   hash: string; version?: string; rows: {
@@ -7,13 +7,19 @@ export type ProjectCheck = {
   }[]
 }
 export function validationPlan(root: string, key: string) {
-  const tasks = projectCases(root, key)
-  if (!tasks.length) return undefined
-  const hash = digest(JSON.stringify(['harness-graders@1', tasks]))
-  // Only public task categories go to the proposer. Keep every extra input private.
+  const rows = caseList(root,key)
+  if (!rows.length) return undefined
+  const discovery = projectCases(root,key,'discovery',rows)
+  const screen = projectCases(root,key,'screen',rows)
+  const holdout = projectCases(root,key,'holdout',rows)
+  if (!holdout.length || !!discovery.length !== !!screen.length) throw Error('독립 검증이 필요하며 탐색과 중간 검증은 함께 등록하세요.')
+  const tasks = [...screen,...holdout]
+  const custom = rows.some(r => r.schema === 4)
+  const hash = digest(JSON.stringify(custom ? ['virtual@1',rows,tasks] : ['harness-graders@1', tasks]))
   const focus = tasks.map(t => t.id)
   const sizes = tasks.map(t => 1 + t.checks.length)
-  return { tasks, spec: { hash, focus, sizes } }
+  const partitions = custom ? { discovery:discovery.length, screen:screen.length } : undefined
+  return { tasks, discovery, screen, holdout, spec: { hash, focus, sizes, ...(partitions && {partitions}) } }
 }
 export type ProjectSpec = NonNullable<ReturnType<typeof validationPlan>>['spec']
 export function verified(spec: ProjectSpec, check: ProjectCheck | undefined, current: string, candidate: string) {

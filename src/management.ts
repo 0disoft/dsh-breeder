@@ -13,6 +13,7 @@ export type Outcome = {
   deployment?: string; revision: number; strategy: string; model: string; passed?: boolean; at: number
   id?: string; status?: Status; source?: 'manual' | 'session' | 'confirmed'
   reason?: 'completed' | 'aborted' | 'error' | 'max-tokens' | 'blocked' | 'unknown'
+  inputTokens?: number; outputTokens?: number
   hash?: string; durationMs?: number; tokens?: number | null; tools?: number; toolErrors?: number
 }
 export type Preferences = { consentId?: string; comparisons?: Comparison[]; routing?: boolean; scheduledHash?: string; auto?: boolean; mode: Mode; retention: number; outcomes: Outcome[] }
@@ -168,7 +169,11 @@ export function trend(value: Preferences, state: State, model: string) {
       limit: turns.filter(row => row.reason === 'max-tokens').length,
       tool: turns.filter(row => row.toolErrors).length,
     }
-    return { total: known.length, passed, rate: known.length ? passed / known.length : null,
+    const completed = turns.filter(row => row.reason === 'completed' && row.tokens != null && row.durationMs != null &&
+      row.inputTokens != null && row.outputTokens != null && row.inputTokens + row.outputTokens === row.tokens)
+    const mean = (key:'inputTokens'|'outputTokens'|'durationMs') => completed.reduce((sum,r) => sum + r[key]!,0) / completed.length
+    const usage = completed.length >= 5 ? { count:completed.length, input:mean('inputTokens'), output:mean('outputTokens'), ms:mean('durationMs') } : null
+    return { usage, total: known.length, passed, rate: known.length ? passed / known.length : null,
       unknown: rows.filter(row => row.status === 'unknown').length,
       cancelled: rows.filter(row => row.status === 'cancelled').length,
       partial: rows.filter(row => row.status === 'partial').length,

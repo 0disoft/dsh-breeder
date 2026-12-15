@@ -5,9 +5,12 @@ import { validateGrader, type Grader } from './graders'
 import { projects, codeTasks, harnessTasks } from './code-tasks'
 import { digest } from './project-state'
 
+import { virtualTask, checkPartitions, type Virtual } from './virtual'
+type Scenario = Case | Virtual
 type Legacy = { task: string; input: number; expected: number }
 export type Case = { schema: 3; kind: string; split: 'holdout'; grader: Grader; task: string; input: unknown; expected: unknown }
-function normalize(row: Legacy | Case): Case {
+function normalize(row: Legacy | Scenario): Scenario {
+  if ('schema' in row && row.schema === 4) { virtualTask(row); return row }
   const keys = Object.keys(row).sort().join()
   if (keys === 'expected,input,task') return { ...row, schema: 3, kind: 'numeric', split: 'holdout', grader: 'equals@1' }
   if (keys !== 'expected,grader,input,kind,schema,split,task' || !('schema' in row) || row.schema !== 3 ||
@@ -35,14 +38,20 @@ export function valid({ kind, task, input, expected, grader }: Case) {
     default: return false
   }
 }
-export function caseList(root: string, key: string): Case[] {
+export function caseList(root: string, key: string): Scenario[] {
   const file = join(root, 'cases', key + '.jsonl')
   if (!existsSync(file)) return []
   return readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map(line => normalize(JSON.parse(line)))
 }
-function compile(rows: Case[]) {
+function compile(rows: Scenario[], split: Virtual['split'] = 'holdout') {
+  checkPartitions(rows.filter((r): r is Virtual => r.schema === 4))
   const tasks = new Map<string, typeof codeTasks[number]>()
   for (const row of rows) {
+    if (row.split !== split) continue
+    if (row.schema === 4) {
+      tasks.set(row.task,virtualTask(row))
+      continue
+    }
     if (!valid(row)) throw Error('Invalid project case')
     const { task, input, expected, grader } = row
     const base = harnessTasks.find(t => t.id === task)!
@@ -54,10 +63,10 @@ function compile(rows: Case[]) {
   }
   return [...tasks.values()]
 }
-export function projectCases(root: string, key: string) {
-  return compile(caseList(root, key))
+export function projectCases(root: string, key: string, split: Virtual['split'] = 'holdout', rows = caseList(root,key)) {
+  return compile(rows,split)
 }
-export function importCases(root: string, key: string, source: (Legacy | Case)[], approve?: string) {
+export function importCases(root: string, key: string, source: (Legacy | Scenario)[], approve?: string) {
   if (!Array.isArray(source) || !source.length || source.length > 256) throw Error('1~256개 사례를 입력하세요.')
   const rows = source.map(normalize)
   const dir = join(root, 'cases')
@@ -65,7 +74,13 @@ export function importCases(root: string, key: string, source: (Legacy | Case)[]
   const before = caseList(root, key)
   const merged = [...before]
   compile([...before, ...rows])
-  for (const row of rows) if (!merged.some(r => r.task === row.task && r.grader === row.grader && isDeepStrictEqual(r.input, row.input))) merged.push(row)
+  for (const row of rows) {
+    if (row.schema === 4) {
+      const prior = merged.find(r => r.task === row.task)
+      if (prior && JSON.stringify(prior) !== JSON.stringify(row)) throw Error('Conflicting virtual project')
+      if (!prior) merged.push(row)
+    } else if (!merged.some(r => r.schema === 3 && r.task === row.task && r.grader === row.grader && isDeepStrictEqual(r.input,row.input))) merged.push(row)
+  }
   const approval = digest(JSON.stringify([root, key, before, rows]))
   if (approve !== undefined) {
     if (approve !== approval) throw Error('Case approval mismatch')

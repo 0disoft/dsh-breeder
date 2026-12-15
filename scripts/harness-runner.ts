@@ -31,6 +31,7 @@ export async function runHarness(tasks: typeof codeTasks, ids: string[], model?:
   let version: string | undefined
   for (const task of tasks) {
     const names = Object.keys(task.files)
+    const instruction = /[.][jt]s$/.test(names[0]) ? 'Edit solve(x). Files share scope in list order, no imports.' : 'Edit the named file. Test input is a filename; JSON is compared as parsed data, other files as text.'
     const checks = [task.example, ...task.checks]
     const originals = checks.filter(check => check[2] === 'preserves@1')
     if (originals.length) {
@@ -46,7 +47,7 @@ export async function runHarness(tasks: typeof codeTasks, ids: string[], model?:
       const relay = model && spending ? harnessRelay(model,key!,spending) : undefined
       const job = { lab: true, relay:relay?.url, strategy: id, files: task.files, example: task.example,
         task: JSON.stringify({ prompt: task.prompt, files: names, example: task.example,
-          instructions: 'Edit TypeScript function solve(x) according to the specified input and output. Files share scope in list order, no imports. Up to 8 turns. Return one JSON object per turn: {"op":"read","file":"solution.ts"}, {"op":"test"}, {"op":"write","file":"solution.ts","source":"full file"} or {"op":"done"}.' }),
+          instructions: instruction + ' Up to 8 turns. Return one JSON object per turn: {"op":"read","file":"<filename>"}, {"op":"test"}, {"op":"write","file":"<filename>","source":"full file"} or {"op":"done"}.' }),
         ...(model ? { model, approved: true, key: relay?.token ?? key } : { actions: [
           ...names.map(file => ({ op: 'read', file })), { op: 'test' },
           ...names.filter(file => task.answer[file] !== task.files[file]).map(file => ({ op: 'write', file, source: task.answer[file] })), { op: 'test' }, { op: 'done' },

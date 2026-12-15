@@ -23,7 +23,7 @@ const { values } = parseArgs({
     project: { type: 'string' },
     model: { type: 'string' }, optimizer: { type: 'string' }, judge: { type: 'string' },
     'plan-id': { type: 'string' },
-    'approve-paid': { type: 'boolean' },
+    'approve-sources': { type: 'boolean' }, 'approve-paid': { type: 'boolean' },
     'max-requests': { type: 'string' }, 'max-tokens': { type: 'string' }, 'max-cost': { type: 'string' },
     'optimizer-input-price': {type:'string'}, 'optimizer-output-price': {type:'string'},
     'judge-input-price': {type:'string'}, 'judge-output-price': {type:'string'},
@@ -66,6 +66,7 @@ if (offline) {
     console.error('유료 실행에는 --approve-paid가 필요합니다. 요청을 보내지 않았습니다.')
     process.exit(1)
   }
+  if (plan?.spec.partitions && !values['approve-sources']) throw Error('가상 프로젝트 파일 전송에는 --approve-sources가 필요합니다.')
   if (!roles) throw Error('작업 모델이 필요합니다.')
   const client = (role: typeof roles.worker) => deepSeek(role.model, process.env[role.credential], options.timeoutMs, fetch, spending, role.endpoint)
   const worker = client(roles.worker)
@@ -88,8 +89,24 @@ writeFileSync(lock, String(process.pid), { flag: 'wx' })
 process.on('exit', () => { if (existsSync(lock)) unlinkSync(lock) })
 const session = checkpoint(dir, metadata, spending, offline)
 if (resume) console.log('재개:', dir, '누적 요청:', spending.requests)
+async function evaluate(tasks: NonNullable<typeof plan>['tasks'], ids: string[]) {
+  if (offline && spending.requests + 8 * ids.length * tasks.length > spending.limits.requests) throw Error('하네스 검증 요청 예산이 부족합니다.')
+  const result = await runHarness(tasks, ids, values.model, offline ? 2 : 1, roles ? spending : undefined)
+  if (offline) spending.requests += result.rows.reduce((sum,row) => sum + row.requests,0)
+  return result
+}
+const discovery = plan?.discovery.length && current ? await session.discovery(async () => {
+  const {rows,version} = await evaluate(plan.discovery,[current])
+  const failures = { reproduce:0, verify:0, checks:0 }
+  for (const row of rows) {
+    if (!row.reproduced) failures.reproduce++
+    if (!row.verified) failures.verify++
+    if (!row.passed) failures.checks++
+  }
+  return {version,failures}
+}) : undefined
 let completed = 0
-const run = await evolve(options, session.driver(execute), session.proposer(propose), row => {
+const run = await evolve(options, session.driver(execute), session.proposer(feedback => propose({...feedback, projectFailures:discovery?.failures})), row => {
   session.progress(row)
   fresh?.progress(row)
   if (row.status !== 'error' && ++completed === pause) {
@@ -102,13 +119,18 @@ session.verify()
 if (plan && current) {
   const { recommended } = assessEvolution({ ...run, options: { ...options, projectSpec: undefined } })
   if (recommended) {
-    const maximum = 16 * plan.tasks.length
-    if (offline && spending.requests + maximum > spending.limits.requests) throw Error('하네스 검증 요청 예산이 부족합니다.')
     session.markPending()
-    const result = await runHarness(plan.tasks, [current, recommended], values.model, offline ? 2 : 1, roles ? spending : undefined)
-    if (roles && !result.version?.endsWith('/' + run.initial.records.find(r => r.host)?.host?.replace('deepseek-api:', ''))) throw Error('하네스 모델 불일치')
-    if (offline) spending.requests += result.rows.reduce((sum, row) => sum + row.requests, 0)
-    run.projectCheck = { ...result, hash: plan.spec.hash }
+    const rows = []
+    let version = discovery?.version
+    for (const tasks of [plan.screen,plan.holdout]) {
+      if (!tasks.length) continue
+      const result = await evaluate(tasks,[current,recommended])
+      if ((version && version !== result.version) || (roles && !result.version?.endsWith('/' + run.initial.records.find(r => r.host)?.host?.replace('deepseek-api:', '')))) throw Error('하네스 모델 불일치')
+      version = result.version
+      rows.push(...result.rows)
+      if (result.rows.some(row => row.strategy === recommended && !(row.passed && row.reproduced && row.verified))) break
+    }
+    run.projectCheck = { rows, version, hash: plan.spec.hash }
   }
 }
 const review = roles && judge && run.validation && !evolutionReport(run, offline).incomplete
@@ -116,7 +138,7 @@ const review = roles && judge && run.validation && !evolutionReport(run, offline
       results: run.validation!.config.strategies.map(strategy => ({ strategy, passed: run.validation!.records.filter(r => r.strategy === strategy && r.status === 'pass').length })),
       problems: run.validation!.planned / run.validation!.config.strategies.length })) : undefined
 
-const records = { verifiedAt: new Date().toISOString(), runId: basename(dir), deployment: metadata.deployment, revision: metadata.revision, signature, spending, roles, review, versions, kind: 'evolution', project: project?.key, model: values.model ?? 'offline-replay', version, ...run }
+const records = { discovery, verifiedAt: new Date().toISOString(), runId: basename(dir), deployment: metadata.deployment, revision: metadata.revision, signature, spending, roles, review, versions, kind: 'evolution', project: project?.key, model: values.model ?? 'offline-replay', version, ...run }
 const output = evolutionReport(records, offline)
 const evidence = JSON.stringify(records, null, 2)
 writeFileSync(join(dir, 'records.json'), evidence)
@@ -128,7 +150,7 @@ if (project && !offline && output.recommended) {
 writeFileSync(join(dir, 'report.md'), output.markdown)
 if (project) {
   const index = catalog()
-  index.add(basename(dir), project.key, offline)
+  index.add(basename(dir), project.key, offline, spending)
   index.close()
 }
 if (existsSync(join(dir, 'events.jsonl'))) unlinkSync(join(dir, 'events.jsonl'))

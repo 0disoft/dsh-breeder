@@ -7,6 +7,13 @@ if (secret) sessionStorage.setItem('breeder', secret)
 history.replaceState(null, '', '/')
 let scope, state, proposal, toastTimer, busy = false
 
+for (const option of [...$('type').options]) {
+  if (!option.value) continue
+  for (const [trait,label] of Object.entries({scope:'변경 범위',regression:'회귀',validation:'입력 검증',compat:'호환성'})) {
+    $('type').add(new Option(option.text + ' · ' + label,option.value + ':' + trait))
+  }
+}
+
 function toast(message, kind = '') {
   clearTimeout(toastTimer)
   $('toast').className = kind
@@ -170,7 +177,34 @@ for (const operation of ['start','stop','route']) bind(operation + 'Live', async
   await refresh()
   toast('전략 선택 설정을 반영했습니다.')
 })
+function renderInvestment({investment,trend}) {
+  const output = $('investment')
+  output.textContent = ''
+  if (!investment) return
+  const {runs,priced,usd} = investment
+  const cost = runs && runs === priced ? '$' + usd.toFixed(5) : '미확정'
+  const parts = ['완료 실험 ' + runs + '건 · 누적 추정 비용 ' + cost]
+  const before = trend.prior.usage
+  const after = trend.current.usage
+  if (before && after) {
+    const input = before.input - after.input
+    const outputTokens = before.output - after.output
+    parts.push('작업당 평균 절감 ' + Math.round(input + outputTokens) + ' 토큰 / ' + ((before.ms-after.ms)/1000).toFixed(2) + '초')
+    const a = Number($('input-price').value)
+    const b = Number($('output-price').value)
+    if (a > 0 && b > 0) {
+      const saved = (input*a + outputTokens*b)/1e6
+      parts.push('입력 단가 기준 참고값 $' + saved.toFixed(6))
+      if (runs && priced === runs && saved > 0) parts.push('예상 손익분기 ' + Math.ceil(usd/saved) + '건')
+    } else parts.push('비용 비교는 실험 탭에서 기본 단가를 입력하세요.')
+  } else parts.push('비교에는 이전·현재 각각 사용량이 기록된 완료 작업 5건이 필요합니다.')
+  output.textContent = parts.join(' · ')
+}
+for (const id of ['input-price','output-price']) {
+  $(id).addEventListener('input', () => { if (state?.trend) renderInvestment(state) })
+}
 function renderTrend(result) {
+  renderInvestment(result)
   liveView = result
   overview($, result, scope.demo)
   const { live, library, latest } = result
@@ -322,11 +356,12 @@ bind('run', async () => {
   const { limit, paid, roles, limits, signature } = plan
   if (paid) {
     const names = Object.values(roles).filter(Boolean).map(role => role.model + ' · ' + new URL(role.endpoint).host)
+    if (plan.partitions && !confirm('가상 프로젝트의 지시문, 예시, 파일과 테스트 출력을 작업 모델에 전송할까요? 민감한 정보가 없는지 확인하세요.')) return
     if (plan.focus) names.push('하네스 검증: ' + plan.focus.join(', '))
     const cap = limits.cost ? '예상 비용 상한 $' + limits.cost : '금액 상한 없음'
     if (!confirm([...names, cap, '유료 API를 최대 ' + limit + '회 호출할까요?'].join('\n'))) return
   }
-  await api('run', { ...parameters(), paid, limit, signature })
+  await api('run', { ...parameters(), paid, limit, signature, sources:paid && !!plan.partitions })
   offset = 0
   await refresh()
 })
@@ -365,7 +400,7 @@ $('trackedModel').oninput = () => {
   $('recover').hidden = true
   $('pending').hidden = true
   $('currentStats').textContent = $('priorStats').textContent = ''
-  $('trend').textContent = $('advice').textContent = ''
+  $('investment').textContent = $('trend').textContent = $('advice').textContent = ''
 }
 $('trackedModel').onchange = async () => {
   const model = $('trackedModel').value.trim()
@@ -389,10 +424,11 @@ for (const id of ['prune', 'clear']) bind(id, async () => {
 })
 bind('importCases', async () => {
   const file = $('caseFile').files[0]
-  if (!file || file.size > 12000) throw Error('12KB 이하의 JSON 파일을 선택하세요.')
+  if (!file || file.size > 128000) throw Error('128KB 이하의 JSON 파일을 선택하세요.')
   const cases = JSON.parse(await file.text())
   const { approval, added } = await api('import', { cases })
-  if (!confirm(added + '건을 추가할까요? 이후 추천에는 데스크톱 하네스 검증이 필요합니다.')) return
+  const discovery = cases.filter(row => row.split === 'discovery').length
+  if (!confirm(added + '건을 추가할까요? 파일 내 탐색용 ' + discovery + '건은 전략 제안에 실패 통계를 사용합니다.')) return
   await api('import', { cases, approval })
   $('caseFile').value = ''
   await refresh()

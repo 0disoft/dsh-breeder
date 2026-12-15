@@ -1,0 +1,58 @@
+import { test, expect } from 'bun:test'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { importCases, projectCases } from '../src/observations'
+import { validationPlan } from '../src/project-validation'
+import { virtualTask, type Virtual } from '../src/virtual'
+import { classify, selection } from '../src/turns'
+import { projectKey } from '../src/project-state'
+import { trend, type Preferences } from '../src/management'
+import { catalog } from '../scripts/catalog'
+import { Spending } from '../src/spending'
+
+export const docs:Virtual = {schema:4,task:'manual',family:'guide',split:'holdout',prompt:'Replace old with new',
+  files:{'guide.md':'old'},answer:{'guide.md':'new'},example:['guide.md','new'],checks:[['guide.md','old','notContains@1']]}
+
+test('private partitions, legacy holdout and unsafe file rejection', () => {
+  const root = mkdtempSync(join(tmpdir(),'virtual-'))
+  try {
+    const discovery:Virtual = {...docs,split:'discovery'}
+    const screen:Virtual = {...docs,task:'double',family:'math',split:'screen',prompt:'Double x',
+      files:{'a.js':'function solve(x){return x}'},answer:{'a.js':'function solve(x){return x*2}'},example:[2,4],checks:[[3,6]]}
+    const rows = [discovery,screen,{task:'pages',input:37,expected:4}]
+    importCases(root,'test',rows,importCases(root,'test',rows).approval)
+    expect(projectCases(root,'test').map(t=>t.id)).toEqual(['pages'])
+    const plan = validationPlan(root,'test')!
+    expect(plan.spec.focus).toEqual(['double','pages'])
+    expect(plan.discovery.map(t=>t.id)).toEqual(['manual'])
+    expect(JSON.stringify(plan.spec)).not.toContain('guide.md')
+    expect(() => importCases(root,'test',[{...docs,task:'copy',family:'other'}])).toThrow()
+    expect(() => virtualTask({...docs,files:{'../x.md':'old'},answer:{'../x.md':'new'}})).toThrow()
+    expect(() => virtualTask({...docs,files:{'x.sh':'old'},answer:{'x.sh':'new'}})).toThrow()
+    expect(classify('입력 검증 오류 수정해줘')).toBe('bugfix:validation')
+    expect(classify('입력 검증 호환성 오류 수정해줘')).toBe('bugfix')
+    expect(selection(root,root,'bugfix:validation','m').key).toBe(projectKey(root))
+  } finally { rmSync(root,{recursive:true,force:true}) }
+})
+
+test('investment excludes demo and partial usage cannot produce comparable averages', () => {
+  const root = mkdtempSync(join(tmpdir(),'investment-'))
+  const db = catalog(root)
+  try {
+    const spend = new Spending({requests:2,inputPrice:1,outputPrice:2})
+    spend.reserve(100,100)({inputTokens:50,outputTokens:25})
+    db.add('demo','key',true,spend)
+    db.add('paid','key',false,spend)
+    db.add('unknown','key',false)
+    expect(db.investment('key')).toMatchObject({runs:2,priced:1})
+    expect(db.investment('key').usd).toBeCloseTo(0.0001,8)
+    const pref:Preferences = {mode:'observe',retention:30,outcomes:[]}
+    const state = {key:'key',revision:0,stack:[]}
+    for (let i=0;i<5;i++) pref.outcomes.push({source:'session',reason:'completed',model:'m',strategy:'baseline',at:i,revision:0,
+      tokens:30,inputTokens:20,outputTokens:10,durationMs:500})
+    expect(trend(pref,state,'m').current.usage).toEqual({count:5,input:20,output:10,ms:500})
+    delete pref.outcomes[0].inputTokens
+    expect(trend(pref,state,'m').current.usage).toBeNull()
+  } finally { db.close(); rmSync(root,{recursive:true,force:true}) }
+})

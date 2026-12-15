@@ -89,7 +89,7 @@ async function api(data: Record<string, any>) {
         health: live.mode === 'route' ? monitor(pref,live) : undefined }, version, routing: pref.routing === true, desktop: !!executable, ...index.page(key, demo, data.offset), revision: state.revision, strategy,
       prompt: strategy ? strategies[strategy] : '승인 지시문이 바뀌었습니다. 이전 전략을 복구하세요.',
       canRollback: !!state.stack.length, history: state.history ?? [], mode: pref.mode, retention: pref.retention, auto: enabled(pref), models, selected,
-      pending: pending.slice(0, 50).map(({group,...row}) => row), trend: summary,
+      pending: pending.slice(0, 50).map(({group,...row}) => row), trend: summary, investment: demo ? null : index.investment(key),
       hours: schedules.get(scope)?.hours, running: job.running, status: job.scope === scope ? job.status : job.running ? '다른 프로젝트 실험 중' : '대기 중' }
   }
   if (action === 'library') {
@@ -132,12 +132,16 @@ async function api(data: Record<string, any>) {
     const spec = validationPlan(root, key)?.spec
     if (spec && !executable) throw Error('프로젝트 검증에는 데스크톱 하네스가 필요합니다.')
     const { roles, limit, signature, spending } = experimentPlan(input, active(state), spec, state)
-    if (action === 'plan') return { limit, signature, focus: spec?.focus, paid: !demo, roles, limits: spending.limits }
+    if (action === 'plan') return { limit, signature, partitions:spec?.partitions, focus: spec?.focus, paid: !demo, roles, limits: spending.limits }
     if (!demo) {
       for (const role of Object.values(roles!)) {
         if (role && !process.env[role.credential]) throw Error(role.credential + ' 환경 변수가 필요합니다.')
       }
       if (data.paid !== true || data.limit !== limit || data.signature !== signature) throw Error('유료 호출 확인이 필요합니다.')
+      if (spec?.partitions) {
+        if (data.sources !== true) throw Error('가상 프로젝트 전송을 확인하세요.')
+        args.push('--approve-sources')
+      }
       args.push('--approve-paid', '--plan-id', signature)
     }
     start([...args, '--suite', suite], scope)
@@ -210,7 +214,7 @@ async function api(data: Record<string, any>) {
   return { ok: true }
 }
 
-const server = Bun.serve({ hostname: '127.0.0.1', port: 0, maxRequestBodySize: 16384,
+const server = Bun.serve({ hostname: '127.0.0.1', port: 0, maxRequestBodySize: 135168,
   async fetch(req, server) {
     const url = new URL(req.url)
     if (req.headers.get('host') !== '127.0.0.1:' + server.port) return new Response(null, { status: 403 })

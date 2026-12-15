@@ -12,7 +12,7 @@ const fixed = 'combined'
 import { benefit, type Objective, type Goal } from './objective'
 import { validationMetrics } from './evaluation'
 export type { Goal } from './objective'
-export type Feedback = { previousAttempts?: ReturnType<typeof attempt>[]; rules?: { conditions: typeof conditions; actions: typeof actions }; goal?: Goal; projectTasks?: string[]; current: Strategy; failures: Record<string, number>; categories?: Record<string, number>; choices: Choice[] }
+export type Feedback = { previousAttempts?: ReturnType<typeof attempt>[]; rules?: { conditions: typeof conditions; actions: typeof actions }; goal?: Goal; projectFailures?: Record<string,number>; projectTasks?: string[]; current: Strategy; failures: Record<string, number>; categories?: Record<string, number>; choices: Choice[] }
 export type Propose = (input: Feedback) => Promise<{ id: unknown; steps?: unknown; when?: unknown; action?: unknown; usage: Usage | null }>
 export type Settings = Objective & { portfolio?: boolean; adaptive?: boolean; concurrency?: number; goal?: Goal; rules?: boolean; replay?: boolean; projectSpec?: ProjectSpec; seed: number; budget: number; timeoutMs: number; current?: Strategy; suite?: Suite; retryReserve?: number; validationRepeats?: number }
 
@@ -108,7 +108,7 @@ export async function evolve(options: Settings, execute: TrialDriver, propose: P
             const counts = failures(bestRun, arm.best)
             const answer = await propose({ goal: options.goal, rules: options.rules ? { conditions, actions } : undefined,
               previousAttempts: arm.generations.flatMap(step => step.effect ? [step.effect] : []).slice(-6),
-              projectTasks: options.projectSpec?.focus, current: arm.best, failures: counts, categories: failureGroups(counts), choices })
+              projectTasks: options.projectSpec?.partitions ? undefined : options.projectSpec?.focus, current: arm.best, failures: counts, categories: failureGroups(counts), choices })
             candidate = choices.find(choice => choice.id === answer.id)
             if (candidate && answer.steps !== undefined) candidate = options.rules ? compose(candidate, answer.steps) : undefined
             else if (candidate && (answer.when !== undefined || answer.action !== undefined)) {
