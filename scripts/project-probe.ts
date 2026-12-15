@@ -58,9 +58,9 @@ try {
   configure(pref,latest,'fixture','start',undefined,10)
   const test = pref.comparisons![0]
   for (const strategy of [test.control,test.candidate]) {
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 30; i++) {
       const passed = strategy === test.candidate || i < 7
-      pref.outcomes.push({ comparison:test.id, deployment:test.deployment, model:'fixture', strategy,
+      pref.outcomes.push({ group:strategy + i, comparison:test.id, deployment:test.deployment, model:'fixture', strategy,
         source:'confirmed', status: passed ? 'success' : 'failure', passed, at:Date.now(),revision:latest.revision })
     }
   }

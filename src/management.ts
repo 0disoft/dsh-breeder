@@ -1,6 +1,6 @@
 import { appendFileSync, existsSync, readFileSync, mkdirSync, writeFileSync, renameSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
-import { categories, type Comparison } from './live'
+import { categories, stop, type Comparison } from './live'
 import { randomUUID } from 'node:crypto'
 import { active, deployment, type State } from './project-state'
 
@@ -8,13 +8,13 @@ export const modes = ['manual', 'observe', 'suggest', 'scheduled'] as const
 export type Mode = typeof modes[number]
 export type Status = 'success' | 'failure' | 'partial' | 'unknown' | 'cancelled'
 export type Outcome = {
-  comparison?: string; routed?: string; category?: string
+  group?: string; comparison?: string; routed?: string; category?: string
   deployment?: string; revision: number; strategy: string; model: string; passed?: boolean; at: number
   id?: string; status?: Status; source?: 'manual' | 'session' | 'confirmed'
   reason?: 'completed' | 'aborted' | 'error' | 'max-tokens' | 'blocked' | 'unknown'
   hash?: string; durationMs?: number; tokens?: number | null; tools?: number; toolErrors?: number
 }
-export type Preferences = { comparisons?: Comparison[]; routing?: boolean; scheduledHash?: string; auto?: boolean; mode: Mode; retention: number; outcomes: Outcome[] }
+export type Preferences = { consentId?: string; comparisons?: Comparison[]; routing?: boolean; scheduledHash?: string; auto?: boolean; mode: Mode; retention: number; outcomes: Outcome[] }
 
 export function preferences(root: string, key: string): Preferences {
   const file = join(root, 'manager', key + '.json')
@@ -57,7 +57,10 @@ export function updatePreferences(root: string, key: string, change: (value: Pre
   writeFileSync(lock, '', { flag: 'wx' })
   try {
     const value = preferences(root, key)
+    const prior = enabled(value)
     change(value)
+    if (prior !== enabled(value)) value.consentId = randomUUID()
+    if (!enabled(value)) for (const test of value.comparisons ?? []) stop(test, '관찰 동의 해제')
     savePreferences(root, key, value)
     return value
   } finally { unlinkSync(lock) }

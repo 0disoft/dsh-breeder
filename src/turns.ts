@@ -31,7 +31,7 @@ type Event = { type: string; data: {
   isError?: boolean; result?: { isError?: boolean }
 } }
 type Session = { id: string; header?: { cwd?: string } }
-type Turn = { row: Outcome; key: string; turn?: number; messages: number }
+type Turn = { consentId?: string; row: Outcome; key: string; turn?: number; messages: number }
 
 export function observeTurns(root: string, routes = new Map<string, string>(), pinned = new Map<string, State>(), applied = new Map<string, ReturnType<typeof assignment>>()) {
   const turns = new Map<string, Turn>()
@@ -48,11 +48,12 @@ export function observeTurns(root: string, routes = new Map<string, string>(), p
         const state = selection(root, cwd, routes.get(id))
         active(state)
         pinned.set(id, state)
-        if (!enabled(preferences(root, state.key))) return
+        const pref = preferences(root, state.key)
+        if (!enabled(pref)) return
         const strategy = active(state)
         const row: Outcome = { id: randomUUID(), deployment: deployment(state), at: Date.now(), revision: state.revision, strategy,
           hash: digest(strategies[strategy]), source: 'session', model: '', status: 'unknown', tokens: 0, tools: 0, toolErrors: 0 }
-        turns.set(id, { row, key: state.key, turn: data.turn, messages: 0 })
+        turns.set(id, { consentId: pref.consentId, row, key: state.key, turn: data.turn, messages: 0 })
         return
       }
       if (type === 'turn/end') pinned.delete(id)
@@ -63,7 +64,7 @@ export function observeTurns(root: string, routes = new Map<string, string>(), p
         const model = data.message?.source?.model
         if (typeof model === 'string' && /^[a-zA-Z0-9._:/-]{1,160}$/.test(model)) {
           row.model = row.model && row.model !== model ? '(mixed)' : model
-        }
+        } else if (applied.get(id)) row.model = '(unknown)'
         entry.messages++
         const usage = data.usage
         if (!usage || ![usage.inputTokens, usage.outputTokens].every(n => Number.isSafeInteger(n) && n >= 0)) row.tokens = null
@@ -83,10 +84,11 @@ export function observeTurns(root: string, routes = new Map<string, string>(), p
         row.model ||= '(unknown)'
         row.durationMs = Math.max(0, Date.now() - row.at)
         updatePreferences(root, key, value => {
-          if (!enabled(value)) throw Error('Observation disabled')
+          if (!enabled(value) || value.consentId !== entry.consentId) throw Error('Observation disabled')
           if (choice) {
             const live = assignment(value,current,id,choice.model)
             if (live?.id !== choice.id || live.mode !== choice.mode || row.model !== choice.model) return
+            row.group = choice.group
             row.strategy = choice.strategy
             row.hash = digest(strategies[choice.strategy])
             if (choice.mode === 'compare') row.comparison = choice.id

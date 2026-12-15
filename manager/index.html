@@ -33,7 +33,7 @@
 <div class="tab" id="tracking" hidden><section><h2>모델별 성과</h2><div class="row"><label>모델 ID<input list="models" id="trackedModel" placeholder="작업에 사용한 모델"></label><datalist id="models"></datalist><button id="reload">새로고침</button><button id="pass">성공 추가</button><button id="fail">실패 추가</button></div><p id="trend"></p><div class="split"><p id="currentStats"></p><p id="priorStats"></p></div><p id="advice"></p><button id="recover" hidden>이전 전략 복구 검토</button>
 </section><section id="pending" hidden><h2>미확인 기록</h2>
 <div class="row"><select id="turn" aria-label="미확인 기록"></select><button id="success">성공</button><select id="category" aria-label="실패 유형"></select><button id="failure">실패</button><button id="partial">부분 완료</button></div></section><section id="livePanel" hidden><h2>실사용 전략 비교</h2>
-<p id="liveStats"></p><div class="row"><label id="share">이전 전략 비율<select id="percent"><option>10</option><option>25</option><option>50</option></select></label>
+<p id="liveStats"></p><p id="liveHealth" hidden></p><div class="row"><label id="share">이전 전략 비율<select id="percent"><option>10</option><option>25</option><option>50</option></select></label>
 <button id="startLive">비교 시작</button><button id="routeLive">이 모델에 이전 전략 사용</button><button id="stopLive">중단하고 기본값 복귀</button></div></section>
 <section id="draftPanel" hidden><h2>실패에서 검증 사례 만들기</h2>
 <div class="row"><label>확인한 실패<select id="draftReason"></select></label><label>검증 과제<select id="draftTask"><option value="nonblank">빈 문자열 여부</option><option value="trim">앞뒤 공백 제거</option><option value="unwrap">JSON value 추출</option><option value="pages">12개 단위 페이지 수</option></select></label></div>

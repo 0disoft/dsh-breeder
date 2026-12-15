@@ -122,10 +122,30 @@ function renderTrend(result) {
   $('startLive').disabled = !candidate || !result.auto || !result.selected || result.selected.startsWith('(')
   $('stopLive').hidden = !running
   $('routeLive').hidden = live?.mode !== 'compare' || !live.eligible
-  $('liveStats').textContent = live ? [live.mode === 'route' ? '이전 전략 사용 중' : running ? '비교 중' : '중단됨',
-    live.control + ' ' + sample(live.a), live.candidate + ' ' + sample(live.b), '후보 ' + live.percent + '%',
-    !live.ready ? '판단 보류 · 전략별 확인 10건 필요' : live.eligible ? '후보 성공률 10%p 이상 높음' : '전환 기준 미달'].join(' · ') :
-    candidate && result.auto ? result.strategy + ' ↔ ' + candidate + ' · 실제 관찰 모델을 선택하세요.' : '자동 관찰 동의와 서로 다른 승인 전략 두 개가 필요합니다.'
+  const arm = (name, row) => name + ' · ' + row.sessions + '/' + live.target + '세션 · 성공 ' + sample(row) +
+    ' · 미확인 ' + row.unknown + ' · 취소 ' + row.cancelled + ' · 부분 완료 ' + (row.missing - row.unknown - row.cancelled)
+  const points = n => (100 * n).toFixed(1) + '%p'
+  const health = live?.health
+  $('liveHealth').hidden = !health || live.legacy
+  if (health) {
+    const summary = row => [sample(row), (row.tokens ?? '—') + ' 토큰', 'P95 ' + (row.p95 ?? '—') + 'ms',
+      '도구 오류 ' + percentRate(row.toolRate), '미완료 ' + percentRate(row.incomplete)].join(' · ')
+    $('liveHealth').textContent = '비교 당시: ' + summary(health.before) + ' / 적용 후 최근 ' + health.current.sessions + '턴: ' +
+      summary(health.current) + (health.alerts.length ? ' / ' + health.alerts.join(', ') + ' — 재검증하거나 기본값 복귀를 검토하세요.' : '')
+  }
+  function percentRate(rate) { return rate == null ? '—' : (rate * 100).toFixed(1) + '%' }
+  if (!live) {
+    $('liveStats').textContent = candidate && result.auto ? result.strategy + ' ↔ ' + candidate + ' · 실제 관찰 모델을 선택하세요.' : '자동 관찰 동의와 서로 다른 승인 전략 두 개가 필요합니다.'
+  } else if (live.legacy) {
+    $('liveStats').textContent = '이전 버전 비교는 적용되지 않습니다. ' + (running ? '중단 후 다시 시작하세요.' : '새 비교를 시작하세요.')
+  } else {
+    const status = !running ? '중단됨 · ' + (live.stopReason ?? '') : live.mode === 'route' ?
+      (live.eligible ? '이전 전략 사용 중' : '근거 부족 · 기본 전략 사용 중') : '비교 중 · 후보 ' + live.percent + '%'
+    const verdict = !live.ready ? '표본 수집 중' : !live.balanced ? '확인 부족 또는 취소 편차로 판단 보류' :
+      live.eligible ? '전환 기준 충족' : '우위 불확실 또는 전환 기준 미달'
+    const interval = live.interval ? '후보 − 현재 성공률 차이의 95% 신뢰구간: ' + points(live.interval.lower) + ' ~ ' + points(live.interval.upper) : ''
+    $('liveStats').textContent = [status, arm(live.control,live.a), arm(live.candidate,live.b), interval, verdict].filter(Boolean).join(' / ')
+  }
   $('category').replaceChildren(new Option('실패 유형 선택',''), ...result.categories.map(label => new Option(label,label)))
   const reasons = result.reasons.filter(item => item.count)
   $('draftPanel').hidden = !reasons.length

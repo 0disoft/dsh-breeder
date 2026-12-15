@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { configure, assignment, summarize } from '../src/live'
+import { configure, assignment, summarize, monitor } from '../src/live'
 import { confirmOutcome, trend, type Preferences } from '../src/management'
 import { digest, type State } from '../src/project-state'
 import { strategies } from '../src/strategy'
@@ -38,14 +38,14 @@ test('session split is stable, model-specific, consent gated and stops without c
 
 test('route requires confirmed outcomes from both groups and separate approval', () => {
   const { state, pref, live } = fixture()
-  for (let i=0; i<20; i++) {
-    const strategy = i < 10 ? live.control : live.candidate
-    pref.outcomes.push({ ...pref.outcomes[0], strategy, comparison:live.id, deployment:live.deployment, id:String(i) })
-    if (i < 19) confirmOutcome(pref,String(i),i === 0 ? 'failure' : 'success')
+  for (let i=0; i<59; i++) {
+    const strategy = i < 30 ? live.control : live.candidate
+    pref.outcomes.push({ ...pref.outcomes[0], strategy, group:String(i), comparison:live.id, deployment:live.deployment, id:String(i) })
+    confirmOutcome(pref,String(i),i < 20 ? 'failure' : 'success')
   }
   expect(summarize(pref,live).ready).toBe(false)
   expect(() => configure(pref,state,'worker','route',live.id)).toThrow()
-  confirmOutcome(pref,'19','success')
+  pref.outcomes.push({ ...pref.outcomes.at(-1)!, group:'59', id:'59' })
   expect(summarize(pref,live).eligible).toBe(true)
   expect(live.mode).toBe('compare')
   configure(pref,state,'worker','route',live.id)
@@ -60,4 +60,39 @@ test('failure labels are restricted and cannot include custom message text', () 
   expect(() => confirmOutcome(pref,'turn','failure','private text')).toThrow()
   confirmOutcome(pref,'turn','failure','예외 처리 누락')
   expect(pref.outcomes[0].category).toBe('예외 처리 누락')
+})
+
+
+test('fixed cohort excludes repeated turns, late sessions and uncertain small leads', () => {
+  const { pref,live } = fixture()
+  for (let i=0; i<60; i++) {
+    const passed = i >= 3
+    pref.outcomes.push({ ...pref.outcomes[0], source:'confirmed', passed, status:passed ? 'success':'failure',
+      strategy:i < 30 ? live.control : live.candidate, group:String(i), comparison:live.id, deployment:live.deployment })
+  }
+  const result = summarize(pref,live)
+  expect(result.ready).toBe(true)
+  expect(result.interval!.lower).toBeLessThan(0)
+  expect(result.eligible).toBe(false)
+  pref.outcomes.push({ ...pref.outcomes[1],group:'extra' })
+  expect(summarize(pref,live)).toEqual(result)
+  for (const row of pref.outcomes.slice(31,61)) row.group = 'single'
+  expect(summarize(pref,live).b.sessions).toBe(1)
+  expect(summarize(pref,live).ready).toBe(false)
+})
+
+test('route health reports all five signals without pooling other models or auto rollback', () => {
+  const { pref,live } = fixture()
+  live.mode = 'route'
+  for (let i=0;i<10;i++) {
+    const base = { ...pref.outcomes[0], deployment:live.deployment, strategy:live.candidate, source:'confirmed' as const,
+      tools:1, toolErrors:0, tokens:100, durationMs:100, passed:true, status:'success' as const }
+    pref.outcomes.push({ ...base, comparison:live.id })
+    pref.outcomes.push({ ...base, routed:live.id, tokens:130, durationMs:130, toolErrors:1, passed:false, status:'failure', reason:'error' })
+    pref.outcomes.push({ ...base, routed:live.id, model:'other' })
+  }
+  const result = monitor(pref,live)
+  expect(result.current.total).toBe(10)
+  expect(result.alerts).toHaveLength(5)
+  expect(live.mode).toBe('route')
 })
