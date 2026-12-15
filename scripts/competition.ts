@@ -7,7 +7,7 @@ import { storage } from '../src/project-state'
 import { projects,codeTasks } from '../src/code-tasks'
 import { arena,client,gap,type Model } from '../src/arena'
 import { Spending } from '../src/spending'
-import { branches,trial,type Solve } from '../src/workflow-run'
+import { cachedGrade,branches,trial,type Solve } from '../src/workflow-run'
 import { fingerprint,single,type Workflow,type Task } from '../src/workflow'
 import { searchFlows } from '../src/workflow-search'
 import { grade,checkIsolation } from './harness-runner'
@@ -49,15 +49,22 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   }
   const worker=connect(config?.worker)
   const frontier=connect(config?.frontier)
+  const reuse=cachedGrade(grade)
+  let best=0
   async function score(flow:Workflow,tasks:Task[]) {
     let passed=0,cost=0
     for (const task of tasks) {
       const before=worker.cost()
-      const result=await trial(flow,task,worker.solve,grade,undefined,true)
+      const result=await trial(flow,task,worker.solve,tasks===discovery?reuse:grade,undefined,true)
       passed+=Number(result.passed)
       cost+=config?worker.cost()-before:result.steps.length
       log({task:task.id,flow:result.hash,passed:result.passed,steps:result.steps})
+      if (tasks===discovery && passed+tasks.length-tasks.indexOf(task)-1<best) {
+        log({pruned:result.hash,passed})
+        return {passed,cost,pruned:true}
+      }
     }
+    if (tasks===discovery) best=Math.max(best,passed)
     return {passed,cost}
   }
   const search=await searchFlows(flow=>score(flow,discovery),candidates)

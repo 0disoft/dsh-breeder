@@ -58,3 +58,11 @@ test('sandbox refuses mutable images or paths outside a project before launching
   await expect(sandbox('latest',{})).rejects.toThrow()
   await expect(sandbox('local@sha256:'+'a'.repeat(64),{'../x':'x'})).rejects.toThrow()
 })
+
+import {cachedGrade} from '../src/workflow-run'
+test('only identical discovery checks share computation',async ()=>{
+  let calls=0
+  const check=cachedGrade(async ()=>{calls++;return []})
+  await Promise.all([check({},[1]),check({},[1]),check({},[2])])
+  expect(calls).toBe(2)
+})

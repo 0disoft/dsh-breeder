@@ -43,3 +43,16 @@ export async function trial(flow:Workflow, task:Task, solve:Solve, grade:Grade, 
   const passed = await test(run.output.files,[example,...task.checks])
   return {hash:run.hash,steps:run.steps,passed,artifact:run.output.files}
 }
+
+export function cachedGrade(grade:Grade):Grade {
+  const cache=new Map<string,Promise<Result[]>>()
+  return (files,inputs)=>{
+    const key=JSON.stringify([files,inputs])
+    const found=cache.get(key)
+    if (found) return found
+    if (cache.size>=128) cache.delete(cache.keys().next().value!)
+    const pending=grade(files,inputs)
+    cache.set(key,pending)
+    return pending
+  }
+}
