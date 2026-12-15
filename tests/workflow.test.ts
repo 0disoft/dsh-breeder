@@ -36,3 +36,9 @@ test('evolution measures review removal and avoids duplicate plans',async ()=>{
   expect(effects[0].passes).toBe(1)
   expect(new Set(history.map(r=>r.hash)).size).toBe(history.length)
 })
+
+import { gap } from '../src/arena'
+test('frontier gap only for positive comparable gaps',()=>{
+  expect(gap(.6,.78,.8).closed).toBeCloseTo(.9)
+  expect(gap(.8,.9,.7).closed).toBeNull()
+})

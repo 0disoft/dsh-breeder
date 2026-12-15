@@ -7,8 +7,8 @@ export type Task = typeof codeTasks[number]
 export type Files = Task['files']
 export type Node = {kind:'solve'|'review'|'test'|'select'; from:number[]; instruction?:string}
 export type Workflow = {schema:1; nodes:Node[]}
-export type Step = {index:number; kind:Node['kind']; hash:string; ms:number; usage?:Usage; pass?:boolean; cached?:boolean}
-export type Output = {files:Files; pass?:boolean; usage?:Usage; cached?:boolean}
+export type Step = {index:number; kind:Node['kind']; hash:string; ms:number; model?:string; usage?:Usage; pass?:boolean; cached?:boolean}
+export type Output = {files:Files; pass?:boolean; model?:string; usage?:Usage; cached?:boolean}
 export type Driver = (node:Node, inputs:Output[], index:number) => Promise<Output>
 export function fingerprint(data:unknown) { return digest(JSON.stringify(data)) }
 
@@ -48,7 +48,7 @@ export async function executeFlow(flow:Workflow, driver:Driver, log:(step:Step)=
       const start = performance.now()
       const out = await driver(node,structuredClone(values),index)
       const step = {index,kind:node.kind,hash:fingerprint(out.files),ms:performance.now()-start,
-        usage:out.usage,pass:out.pass,cached:out.cached}
+        model:out.model,usage:out.usage,pass:out.pass,cached:out.cached}
       steps[index] = step
       log(step)
       return out
