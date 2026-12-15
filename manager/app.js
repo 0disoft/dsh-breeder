@@ -200,7 +200,7 @@ function renderTrend(result) {
 }
 let offset = 0
 function parameters() {
-  const input = { adaptive: $('adaptive').value, concurrency: $('concurrency').value, goal: $('goal').value, rules: $('rules').value, suite: $('suite').value, 'validation-repeats': $('validation-repeats').value }
+  const input = { portfolio: $('portfolio').value, adaptive: $('adaptive').value, concurrency: $('concurrency').value, goal: $('goal').value, rules: $('rules').value, suite: $('suite').value, 'validation-repeats': $('validation-repeats').value }
   if (!scope.demo) {
     for (const field of $('paidModel').querySelectorAll('input')) input[field.id] = field.value.trim()
   }
@@ -263,7 +263,7 @@ bind('open', async () => {
 })
 bind('prev', async () => { offset = Math.max(0, offset - 50); await refresh() })
 bind('next', async () => { offset += 50; await refresh() })
-for (const field of document.querySelectorAll('#adaptive,#concurrency,#goal,#rules,#suite,#validation-repeats,#paidModel input')) {
+for (const field of document.querySelectorAll('#portfolio,#adaptive,#concurrency,#goal,#rules,#suite,#validation-repeats,#paidModel input')) {
   field.oninput = () => { $('cost').textContent = '' }
   field.onchange = () => { if (!busy) cost().catch(error => toast(error.message, 'error')) }
 }

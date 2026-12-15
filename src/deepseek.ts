@@ -56,8 +56,8 @@ export function deepSeek(model: string, key: string | undefined, timeoutMs: numb
   }
   const propose: Propose = async feedback => {
     const result = await complete(
-      feedback.rules ? 'Choose an allowed choice id and optionally compose 1-4 rules with distinct conditions using keys from rules.conditions and rules.actions. Return only JSON {"id":"choice id","steps":[{"phase":"after-edit","when":"condition key","action":"action key"}]}.' :
-      'Choose one allowed strategy based on aggregate failed checks. Return only JSON {"id":"choice id"}.',
+      'Use previousAttempts to favor recoveries without regressions. ' + (feedback.rules ? 'Choose an allowed choice id and optionally compose 1-4 rules with distinct conditions using keys from rules.conditions and rules.actions. Return only JSON {"id":"choice id","steps":[{"phase":"after-edit","when":"condition key","action":"action key"}]}.' :
+      'Choose one allowed strategy based on aggregate failed checks. Return only JSON {"id":"choice id"}.'),
       JSON.stringify(feedback),
     )
     const value = result.value

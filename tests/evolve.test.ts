@@ -214,3 +214,26 @@ test('frontier keeps time/token alternatives but excludes a dominated strategy',
   const ids = evolutionReport(run,false).alternatives.map(m => m.strategy)
   expect(ids).toEqual(['baseline','combined'])
 })
+
+test('portfolio screens, measures single omissions and fails closed for missing or changed evidence', async () => {
+  const options = { ...config, portfolio:true, replay:true }
+  const history: Feedback[] = []
+  let calls = 0
+  const run = await evolve(options, request => {
+    calls++
+    return request.strategy === 'full' ? perfect(request) : flat(request)
+  }, async feedback => {
+    calls++
+    history.push(feedback)
+    return { id: (feedback.choices.find(c => c.id === 'full') ?? feedback.choices[0]).id, usage:null }
+  })
+  expect(calls).toBeLessThanOrEqual(requestPlan(options).limit)
+  expect(history[1].previousAttempts?.[0].recovered).toBeGreaterThan(0)
+  expect(run.screen?.config.strategies).toEqual(['full'])
+  expect(run.ablation?.config.strategies).toEqual(['full','boundaryContract','reproduceContract','combined'])
+  expect(assessEvolution(run).recommended).toBe('full')
+  expect(evolutionReport(run,true).markdown).toContain('행동별 제거 실험')
+  expect(assessEvolution({...run,screen:undefined}).outcome).toBe('pending')
+  run.ablation!.records.pop()
+  expect(assessEvolution(run).outcome).toBe('pending')
+})

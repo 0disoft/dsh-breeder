@@ -25,7 +25,7 @@ const { values } = parseArgs({
     'approve-paid': { type: 'boolean' },
     'max-requests': { type: 'string' }, 'max-tokens': { type: 'string' }, 'max-cost': { type: 'string' },
     'input-price': { type: 'string' }, 'output-price': { type: 'string' },
-    adaptive: { type: 'string' }, concurrency: { type: 'string' }, budget: { type: 'string' },
+    portfolio: { type: 'string' }, adaptive: { type: 'string' }, concurrency: { type: 'string' }, budget: { type: 'string' },
     goal: { type: 'string' }, rules: { type: 'string' },
     suite: { type: 'string', default: 'smoke' },
     'validation-repeats': { type: 'string', default: '1' },

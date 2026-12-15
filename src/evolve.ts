@@ -1,3 +1,4 @@
+import { attempt, screenIds, finalists as screened, removals } from './portfolio'
 import { type ProjectCheck, type ProjectSpec } from './project-validation'
 import { groupTrials, successes, covers } from './evaluation'
 import { TrialFailure, type Progress, runTrials, type Run, type Strategy, type TrialDriver } from './benchmark'
@@ -9,11 +10,12 @@ export type { Choice } from './strategy'
 import { selectParents, measure, failureGroups } from './population'
 const fixed = 'combined'
 export type Goal = 'accuracy' | 'balanced' | 'economy'
-export type Feedback = { rules?: { conditions: typeof conditions; actions: typeof actions }; goal?: Goal; projectTasks?: string[]; current: Strategy; failures: Record<string, number>; categories?: Record<string, number>; choices: Choice[] }
+export type Feedback = { previousAttempts?: ReturnType<typeof attempt>[]; rules?: { conditions: typeof conditions; actions: typeof actions }; goal?: Goal; projectTasks?: string[]; current: Strategy; failures: Record<string, number>; categories?: Record<string, number>; choices: Choice[] }
 export type Propose = (input: Feedback) => Promise<{ id: unknown; steps?: unknown; when?: unknown; action?: unknown; usage: Usage | null }>
-export type Settings = { adaptive?: boolean; concurrency?: number; goal?: Goal; rules?: boolean; replay?: boolean; projectSpec?: ProjectSpec; seed: number; budget: number; timeoutMs: number; current?: Strategy; suite?: Suite; retryReserve?: number; validationRepeats?: number }
+export type Settings = { portfolio?: boolean; adaptive?: boolean; concurrency?: number; goal?: Goal; rules?: boolean; replay?: boolean; projectSpec?: ProjectSpec; seed: number; budget: number; timeoutMs: number; current?: Strategy; suite?: Suite; retryReserve?: number; validationRepeats?: number }
 
 type Generation = {
+  effect?: ReturnType<typeof attempt>
   reused?: boolean
   candidate: Choice
   proposalUsage: Usage | null
@@ -57,7 +59,9 @@ export function requestPlan(options: Settings) {
   }
   const initialLimit = 2 * discovery.length + retryReserve
   const validationLimit = (count: number) => count * holdout.length * validationRepeats + retryReserve
-  const limit = initialLimit + 2 * budget + validationLimit(options.current ? 5 : 4)
+  // Up to eight screened strategies and one original with up to nine single-step omissions.
+  const extra = options.portfolio ? 2 * discovery.length * 18 + 2 * retryReserve : 0
+  const limit = initialLimit + 2 * budget + extra + validationLimit(4 + Number(!!options.current) + (options.portfolio ? 5 : 0))
   return { discovery, holdout, initialLimit, validationLimit, validationRepeats, limit }
 }
 
@@ -101,6 +105,7 @@ export async function evolve(options: Settings, execute: TrialDriver, propose: P
           try {
             const counts = failures(bestRun, arm.best)
             const answer = await propose({ goal: options.goal, rules: options.rules ? { conditions, actions } : undefined,
+              previousAttempts: arm.generations.flatMap(step => step.effect ? [step.effect] : []).slice(-6),
               projectTasks: options.projectSpec?.focus, current: arm.best, failures: counts, categories: failureGroups(counts), choices })
             candidate = choices.find(choice => choice.id === answer.id)
             if (candidate && answer.steps !== undefined) candidate = options.rules ? compose(candidate, answer.steps) : undefined
@@ -130,7 +135,7 @@ export async function evolve(options: Settings, execute: TrialDriver, propose: P
       }
       const cached = options.replay ? cache.get(candidate.id) : undefined
       const previous = successes(bestRun, arm.best)
-      const prune = options.adaptive && candidate.operation !== 'remove'
+      const prune = !options.portfolio && options.adaptive && candidate.operation !== 'remove'
       const run = cached ?? await runTrials(discovery, {
         phase: guided ? 'guided' : 'random',
         concurrency: options.concurrency, seed, timeoutMs, repeats: 1, strategies: [candidate.id], maxRuns: budget - arm.spent,
@@ -150,6 +155,7 @@ export async function evolve(options: Settings, execute: TrialDriver, propose: P
         if (++stalled === 2) { arm.stop = 'stalled'; break }
         continue
       }
+      step.effect = attempt(bestRun, arm.best, run, candidate)
       step.improved = passed.size > previous.size && covers(passed, previous)
       tried.add(candidate.id)
       tried.add(baseOf(candidate.id))
@@ -167,7 +173,7 @@ export async function evolve(options: Settings, execute: TrialDriver, propose: P
         arm.best = candidate.id
         bestRun = run
         stalled = 0
-      } else if (++stalled === 2) {
+      } else if (!options.portfolio && ++stalled === 2) {
         arm.stop = 'stalled'
         break
       }
@@ -175,7 +181,7 @@ export async function evolve(options: Settings, execute: TrialDriver, propose: P
     return arm
   }
 
-  const result: { projectCheck?: ProjectCheck; options: Settings; initial: Run; guided: Arm | null; random: Arm | null; validation: Run | null } = {
+  const result: { screen?: Run; ablation?: Run; projectCheck?: ProjectCheck; options: Settings; initial: Run; guided: Arm | null; random: Arm | null; validation: Run | null } = {
     options, initial, guided: null, random: null, validation: null,
   }
   if (initialGroups.incomplete) return result
@@ -185,6 +191,24 @@ export async function evolve(options: Settings, execute: TrialDriver, propose: P
   if (result.random.stop === 'incomplete') return result
   const finalists = new Set<Strategy>(['baseline', fixed, result.guided.best, result.random.best])
   if (options.current) finalists.add(options.current)
+  if (options.portfolio) {
+    const repeat = (phase: string, strategies: Strategy[]) => runTrials(discovery, {
+      phase, strategies, concurrency: options.concurrency, seed, timeoutMs, repeats: 2,
+      maxRuns: strategies.length * discovery.length * 2 + (options.retryReserve ?? 1),
+    }, execute, progress)
+    const shortlist = screenIds([...result.guided.generations, ...result.random.generations], !!options.replay)
+    if (shortlist.length) {
+      result.screen = await repeat('screen', shortlist)
+      if (groupTrials(result.screen).incomplete) return result
+      for (const id of screened(result.screen, !!options.replay).ids) finalists.add(id)
+    }
+    const subject = result.guided.best
+    const variants = removals(subject)
+    if (variants.length) {
+      result.ablation = await repeat('ablation', [subject, ...variants.map(choice => choice.id)])
+      if (groupTrials(result.ablation).incomplete) return result
+    }
+  }
   result.validation = await runTrials(holdout, {
     phase: 'validation',
     concurrency: options.concurrency, seed, timeoutMs, repeats: validationRepeats, strategies: [...finalists], maxRuns: validationLimit(finalists.size),

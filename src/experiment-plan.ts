@@ -5,7 +5,7 @@ import { deployment, type State, digest } from './project-state'
 
 export const numberFlags = ['concurrency', 'seed', 'budget', 'validation-repeats', 'retry-reserve', 'max-requests', 'max-tokens', 'max-cost', 'input-price', 'output-price'] as const
 export const modelFlags = ['model', 'optimizer', 'judge'] as const
-type Input = Partial<Record<typeof numberFlags[number] | typeof modelFlags[number] | 'suite' | 'goal' | 'rules' | 'adaptive', string>>
+type Input = Partial<Record<typeof numberFlags[number] | typeof modelFlags[number] | 'suite' | 'goal' | 'rules' | 'adaptive' | 'portfolio', string>>
 export const nativeEndpoint = 'https://api.deepseek.com/chat/completions'
 
 // Endpoints and credentials come from the server environment only, never from the browser.
@@ -36,7 +36,8 @@ export function experimentPlan(input: Input, current?: Settings['current'], proj
   if (goal !== 'accuracy' && goal !== 'balanced' && goal !== 'economy') throw Error('최적화 목표를 확인하세요.')
   if (input.rules !== undefined && !['on', 'off'].includes(input.rules)) throw Error('규칙 생성 설정을 확인하세요.')
   if (input.adaptive !== undefined && !['on','off'].includes(input.adaptive)) throw Error('Invalid search mode')
-  const options: Settings = { adaptive: input.adaptive === 'on', concurrency: number('concurrency') ?? 1, goal, rules: input.rules === 'on', replay: offline, projectSpec, suite, current, timeoutMs: offline ? 10000 : 30000, seed: number('seed') ?? 42,
+  if (input.portfolio !== undefined && !['on','off'].includes(input.portfolio)) throw Error('Invalid portfolio mode')
+  const options: Settings = { portfolio: input.portfolio === 'on', adaptive: input.adaptive === 'on', concurrency: number('concurrency') ?? 1, goal, rules: input.rules === 'on', replay: offline, projectSpec, suite, current, timeoutMs: offline ? 10000 : 30000, seed: number('seed') ?? 42,
     budget: number('budget') ?? (suiteFor(suite).discovery.length + 1) * 3,
     retryReserve: number('retry-reserve') ?? 1, validationRepeats: number('validation-repeats') ?? 1 }
   if (!Number.isSafeInteger(options.seed)) throw Error('시드는 정수여야 합니다.')

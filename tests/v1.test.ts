@@ -11,7 +11,9 @@ import { Spending } from '../src/spending'
 
 test('all legacy strategy documents preserve exact approved text; reject conflicts and raw commands', () => {
   const ids = Object.getOwnPropertyNames(strategies).filter(id => !id.startsWith('doc:')) as (keyof typeof strategies)[]
-  expect(ids.length).toBe(1404)
+  const legacy = ids.filter(id => !id.startsWith('rule:') || ['adjacent','invalid','preserve'].includes(id.split(':')[3]))
+  expect(legacy.length).toBe(1404)
+  expect(ids.length).toBe(4860)
   for (const id of ids) expect(compileDocument(documentFor(id))).toBe(strategies[id])
   const base = { id: 'full' as const, instruction: strategies.full, changes: [], parents: [] }
   const step = { phase: 'after-edit', when: 'rounding', action: 'adjacent' }

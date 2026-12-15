@@ -3,6 +3,7 @@ import type { Strategy } from './benchmark'
 import { frontier, validationMetrics, pairedRates, groupTrials, successes } from './evaluation'
 import { suiteFor } from './suite'
 import { measure } from './population'
+import { finalists, removals } from './portfolio'
 import { strategies } from './strategy'
 import { assessEvolution } from './decision'
 
@@ -21,7 +22,8 @@ export function evolutionReport(result: ReportData, offline: boolean) {
   const { discovery, holdout } = suiteFor(options.suite)
   const { outcome, recommended, search } = assessEvolution(result)
   const skipped = random?.generations.filter(step => step.reused).reduce((sum, step) => sum + step.run.records.length, 0) ?? 0
-  const calls = initial.records.length + (guided?.spent ?? 0) + (random?.spent ?? 0) + (validation?.records.length ?? 0) - skipped
+  const calls = initial.records.length + (guided?.spent ?? 0) + (random?.spent ?? 0) + (validation?.records.length ?? 0) - skipped +
+    (result.screen?.records.length ?? 0) + (result.ablation?.records.length ?? 0)
   const lines = ['# Breeder 세대별 탐색', '', offline ? '고정 응답과 규칙 기반 제안입니다. 모델 성능 측정이 아닙니다.' :
     'API 직접 비교입니다.', '',
     '평가: ' + (options.suite ?? 'smoke') + ' · 시드: ' + options.seed + ' · 탐색·독립 검증 요청: ' + calls + ' · 탐색별 상한: ' + options.budget, '']
@@ -60,6 +62,7 @@ export function evolutionReport(result: ReportData, offline: boolean) {
     })
     for (const step of arm.generations) {
       if (!step.reason) continue
+      if (step.effect) lines.push('- ' + step.candidate.id + ' · 복구 ' + step.effect.recovered + '건 · 회귀 ' + step.effect.regressions + '건')
       lines.push('', '- ' + step.candidate.id + ' · ' + step.candidate.changes.join(', ') + ' · ' + step.reason +
         ' · 토큰 차이 ' + (step.tokens ?? '미측정') + ' · 시간 차이 ' + step.elapsed + 'ms',
         '  - 다음 부모: ' + step.parents!.join(', '))
@@ -71,6 +74,8 @@ export function evolutionReport(result: ReportData, offline: boolean) {
     fixed: '우위 없음 · 고정 조합 유지', baseline: '기본 전략 유지',
   }[outcome]
   const runs = [initial, ...[guided, random].flatMap(arm => arm?.generations.map(g => g.run) ?? [])]
+  if (result.screen) runs.push(result.screen)
+  if (result.ablation) runs.push(result.ablation)
   if (validation) runs.push(validation)
   const failures = runs.flatMap(run => run.records.filter(row => row.failure).map(row => row.failure))
   const retries = runs.reduce((sum, run) => sum + run.records.filter(row => row.attempt > 1).length, 0)
@@ -78,6 +83,28 @@ export function evolutionReport(result: ReportData, offline: boolean) {
   if (guided?.failure) lines.push('제안 오류: ' + guided.failure)
   if (failures.length) lines.push('평가 오류: ' + failures.join(', '))
   if (outcome !== 'pending' && validation) {
+    if (result.screen) {
+      const { leaders, ids } = finalists(result.screen, offline)
+      lines.push('## 다목적 탐색 · 중간 검증', '', '후보 ' + result.screen.config.strategies.length + '개 · 2회 반복 · 선발: ' + (ids.join(', ') || '없음'))
+      for (const [goal, id] of Object.entries(leaders)) lines.push('- ' + goal + ': ' + id)
+    }
+    if (result.ablation) {
+      const run = result.ablation
+      const original = run.config.strategies[0]
+      const before = measure(run, original)
+      const groups = groupTrials(run).pairs
+      lines.push('', '## 행동별 제거 실험 · ' + original, '', '다른 행동과의 상호작용은 분리하지 않았습니다. 자동 제거하지 않습니다.',
+        '| 제거 행동 | 성공률 차이 | 토큰 차이 | 판단 |', '|---|---:|---:|---|')
+      for (const variant of removals(original)) {
+        const stats = pairedRates(groups, variant.id, original)
+        const after = measure(run, variant.id)
+        const tokens = offline || before.tokens === null || after.tokens === null ? null : after.tokens - before.tokens
+        const verdict = stats.losses ? '유지' : tokens !== null && tokens < 0 ? '제거 검토' : '추가 검증'
+        const caution = offline ? ' · 고정 응답' : stats.tasks.size < 8 ? ' · 표본 부족' : ''
+        lines.push('| ' + [variant.changes[0], (100 * stats.delta).toFixed(1) + '%p', tokens ?? '미측정', verdict + caution].join(' | ') + ' |')
+      }
+      lines.push('')
+    }
     const repeats = validation.config.repeats
     const names: Record<string, string> = { guided: '제안 기반', random: '무작위', tie: '동률' }
     lines.push('탐색 비교: ' + names[search], '', '## 독립 검증 · ' + holdout.length + '문제 × ' + repeats + '회', '')

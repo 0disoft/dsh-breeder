@@ -31,7 +31,12 @@ for (const [code, id] of codes) {
 }
 // Compound IDs are self-contained: replay and the host rebuild only reviewed clauses.
 export const conditions = { rounding: 'When rounding is involved', boundary: 'For range limits', input: 'When validating input', regression: 'When changing existing behavior' }
-export const actions = { adjacent: 'check examples immediately on both sides of the threshold.', invalid: 'verify rejection of invalid inputs.', preserve: 'compare previously passing examples against the original behavior.' }
+export const actions = { adjacent: 'check examples immediately on both sides of the threshold.', invalid: 'verify rejection of invalid inputs.', preserve: 'compare previously passing examples against the original behavior.',
+  requirements: 'list each requirement separately.', scope: 'check the intended change scope.',
+  api: 'verify the public interface.', minimal: 'remove unrelated edits.',
+  compatibility: 'verify unchanged behavior on existing examples.', trace: 'trace the failure to its cause.',
+  results: 'inspect verification results.', evidence: 'support completion claims with test evidence.',
+}
 export const strategyIds = Object.keys(rendered) as Base[]
 export function baseOf(id: Id) { return (id.startsWith('doc:') || id.startsWith('rule:') ? id.split(':')[1] : id) as Base }
 for (const base of strategyIds) {

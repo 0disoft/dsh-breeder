@@ -6,7 +6,6 @@ import { strategies } from './index'
 import { assessEvolution, type Evolution } from './evolve'
 import { active, commitState, deployment, digest, readState, type State } from './project-state'
 import { suiteFor } from './suite'
-import type { Strategy } from './benchmark'
 
 type Evidence = Evolution & { runId: string; deployment: string; revision: number; kind: string; model: string; project?: string }
 
@@ -35,8 +34,11 @@ export function review(root: string, key: string, demo: boolean, source: string)
   for (const arm of [run.guided, run.random]) {
     for (const step of arm.generations) verifyRun(step.run, discovery, [step.candidate.id])
   }
-  const finalists = new Set<Strategy>(['baseline', 'combined', run.guided.best, run.random.best, current])
-  verifyRun(validation, holdout, [...finalists])
+  // assessEvolution has reconstructed and checked the exact ordered candidate lists.
+  for (const stage of [run.screen, run.ablation]) {
+    if (stage) verifyRun(stage, discovery, stage.config.strategies)
+  }
+  verifyRun(validation, holdout, validation.config.strategies)
   const counts = [current, recommended].map(id =>
     validation.records.filter(row => row.strategy === id && row.status === 'pass').length)
   const hash = digest(strategies[recommended])
