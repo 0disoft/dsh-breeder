@@ -1,7 +1,7 @@
 # dsh-breeder
 
 DeepSeek Harness에서 작업 전략을 바꿔가며 같은 과제를 비교하는 실험용 플러그인입니다.
-1.4.0은 프로젝트별로 검증한 전략을 비교하고 승인 후 적용하거나 한 단계씩 복구합니다. 기본 실험은 고정 응답을 사용하는 오프라인 실행입니다. 사용자 저장소에서 생성 코드를 실행하지 않습니다.
+1.5.0은 프로젝트별로 검증한 전략을 비교하고 승인 후 적용하거나 한 단계씩 복구합니다. 기본 실험은 고정 응답을 사용하는 오프라인 실행입니다. 사용자 저장소에서 생성 코드를 실행하지 않습니다.
 
 ## 1.4 기록 관리
 
@@ -18,6 +18,30 @@ DeepSeek Harness에서 작업 전략을 바꿔가며 같은 과제를 비교하�
 4. 중단하면 다음 턴부터 기본 전략으로 복귀합니다. 배포 변경, 자동 관찰 해제, 성과 정리 시에도 기존 선택이 중단됩니다. 비교·모델별 적용 기록은 기본 전략 추세에서 제외합니다.
 
 실패를 확인할 때 유형을 선택하면 **실패에서 검증 사례 만들기**에서 예시를 편집할 수 있습니다. 실제 대화에서 추출한 정답이 아닙니다. 내장 과제와 맞는 경우에만 입력과 기대값을 JSON으로 확인한 뒤 승인하세요. 추가한 사례는 이후 실험의 최종 하네스 검증에 사용됩니다.
+
+실제 환경에서 AI 초안을 원하면 DeepSeek 모델 ID와 예외 상황(300자 이내)을 입력하세요. 전송 확인 후 기본 DeepSeek API를 한 번 호출합니다(환경 변수 DEEPSEEK_API_KEY, 응답 최대 256토큰). 공개 과제 설명·평가 방식·직접 입력한 설명만 모델에 전달하며, 대화나 프로젝트 파일은 수집하지 않습니다. 초안은 편집 후 별도로 승인해야 저장됩니다. 도구 정책은 직접 작성합니다.
+
+### 1.5 프로젝트 검증
+
+가상 프로젝트 6개는 config.ts와 solution.ts를 공유 범위에서 실행합니다. solution.ts만 수정하는 조건을 쓰기 기록으로 평가합니다. 기존 정수 사례와 형식 3은 그대로 읽습니다. 프로젝트 검증이 포함된 이전 실험은 평가 방식이 바뀌었으므로 적용 전에 다시 실행하세요.
+
+예시 (형식 3):
+
+    [
+      {"schema":3,"kind":"project","task":"bugfix-count","split":"holdout","grader":"throws@1","input":-3,"expected":true},
+      {"schema":3,"kind":"policy","task":"bugfix-count","split":"holdout","grader":"maxToolCalls@1","input":null,"expected":6}
+    ]
+
+| 평가 방식 | 기대값과 판정 |
+|---|---|
+| equals@1 / preserves@1 | JSON 값 일치. preserves는 수정 전과 후 모두 기대값과 일치해야 합니다. |
+| contains@1 / notContains@1 | 문자열에 지정한 문구 포함 / 제외 |
+| range@1 / approximate@1 | 양 끝을 포함한 [최소, 최대] / [목표, 절대 허용 오차] |
+| jsonSchema@1 | 필수 최상위 필드와 자료형(예: {"name":"string","active":"boolean"}). 추가 필드 허용, 전체 JSON Schema 문법은 지원하지 않습니다. |
+| throws@1 | true. solve 호출 중 예외만 인정합니다. 초기화 실패, 문법 오류, 시간 초과는 실패입니다. |
+| fileScope@1 / maxToolCalls@1 | kind가 policy이고 입력은 null입니다. 쓰기 허용 파일명 배열 / 읽기·쓰기·테스트 합계 상한(1~8, done 제외)입니다. |
+
+과제 ID: bugfix-count(수량), feature-discount(할인), refactor-label(ID 표기), docs-usage(사용법), data-profile(프로필), config-limit(설정 범위). 기존 --task all은 기존 숫자 과제만 실행합니다.
 
 ## 1.1 복합 전략 탐색
 
@@ -148,6 +172,7 @@ evolve의 --max-requests는 전체 요청 수, --max-tokens는 유료 토큰 예
 ~~~powershell
 bun run doctor
 bun run harness --task pages
+bun run harness --task projects --concurrency 2
 bun run harness --task all --strategy full
 ~~~
 

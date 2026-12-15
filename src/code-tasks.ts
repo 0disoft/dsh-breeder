@@ -1,4 +1,4 @@
-type Case = [unknown, unknown]
+import type { Check as Case } from './graders'
 function transform(id: string, prompt: string, expression: string, example: Case, checks: Case[]) {
   const files = (expr: string): Record<string,string> => ({ 'solution.ts': 'function solve(x:any):any { return ' + expr + ' }' })
   return { id, prompt, example, checks, files: files('x'), answer: files(expression) }
@@ -39,3 +39,25 @@ export const transforms = [
   transform('unwrap', 'Return the value property of the JSON object.', 'x.value', [{value: 2}, 2], [[{value: false}, false]]),
   transform('nonblank', 'Return true only for nonblank strings.', 'typeof x === "string" && !!x.trim()', [' ', false], [['ok', true], [0, false]]),
 ]
+
+// Virtual projects share a fixed, public example. Additional checks never enter the prompt.
+function project(id: string, prompt: string, config: string, broken: string, fixed: string, example: Case, checks: Case[]) {
+  const files = (body: string): Record<string,string> => ({ 'config.ts':config, 'solution.ts':'function solve(x:any) { ' + body + ' }' })
+  return { id, prompt: prompt + ' Only edit solution.ts.', example, checks: [...checks,[null,['solution.ts'],'fileScope@1'] as Case], files:files(broken), answer:files(fixed) }
+}
+export const projects = [
+  project('bugfix-count','Reject negative counts with an exception. Zero costs nothing. Multiply other counts by unit (5).',
+    'const unit = 5', 'return (x || 1)*unit', 'if(x<0) throw new RangeError(); return x*unit', [0,0], [[-1,true,'throws@1'],[2,10,'preserves@1']]),
+  project('feature-discount','Apply a 10% discount to orders of 100 or more. Keep smaller totals unchanged.',
+    'const discount = 0.1','return x','return x>=100 ? x*(1-discount) : x',[100,90],[[99,99,'preserves@1'],[110,[99,0.001],'approximate@1']]),
+  project('refactor-label','Use the shared label helper and preserve the ID- prefix, including for zero.',
+    'const label = (x:number) => "ID-"+x','return x ? "ID-"+x : ""','return label(x)',[0,'ID-0'],[[7,'ID-7','preserves@1']]),
+  project('docs-usage','Generate a usage line containing the command tool and --help, never the word deprecated.',
+    'const command = "tool"','return command','return command+" --help"',[0,'tool --help'],[[1,'--help','contains@1'],[1,'deprecated','notContains@1']]),
+  project('data-profile','Return {name: trimmed input, active: true}.',
+    'const active = true','return x','return {name:x.trim(),active}', [' Ana ',{name:'Ana',active:true}], [['Test',{name:'string',active:'boolean'},'jsonSchema@1']]),
+  project('config-limit','Clamp a numeric setting to the configured bounds (1..8).',
+    'const min = 1, max = 8','return x','return Math.max(min,Math.min(max,x))',[9,8],[[0,1],[5,5],[10,[1,8],'range@1'],[null,6,'maxToolCalls@1']]),
+]
+
+export const harnessTasks = [...codeTasks, ...transforms, ...projects]

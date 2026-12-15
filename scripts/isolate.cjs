@@ -4,13 +4,14 @@ const { stripTypeScriptTypes } = require('node:module')
 const engine = newQuickJSWASMModuleFromVariant(variant)
 
 // No host functions, module loader, filesystem or environment are exposed to guest code.
-async function check(files, inputs) {
+async function check(files, inputs, detailed = false) {
+  const invalid = detailed ? { kind: 'invalid' } : null
   const wasm = await engine
   let source
   try {
     source = stripTypeScriptTypes(Object.values(files).join('\n'))
   } catch {
-    return inputs.map(() => null)
+    return inputs.map(() => invalid)
   }
   return inputs.map(input => {
     const vm = wasm.newContext()
@@ -19,17 +20,39 @@ async function check(files, inputs) {
       vm.runtime.setMaxStackSize(256 * 1024)
       const deadline = Date.now() + 80
       vm.runtime.setInterruptHandler(() => Date.now() >= deadline)
-      const result = vm.evalCode(source + '\n;solve(' + JSON.stringify(input) + ')', 'task.js', { type: 'global' })
+      // Capture the JSON helpers before guest code can replace them.
+      const argument = JSON.stringify(JSON.stringify(input))
+      const runner = vm.evalCode('((input,stringify,finite)=>()=>{let value;' +
+        'try{value=solve(input)}catch{return "throw"}' +
+        'if(typeof value==="number"&&!finite(value))return "invalid";' +
+        'return stringify(value)})(JSON.parse(' + argument + '),JSON.stringify,Number.isFinite)')
+      if (runner.error) {
+        runner.error.dispose()
+        return invalid
+      }
+      // Evaluate the module separately: syntax errors and initialization failures are not throws by solve.
+      const init = vm.evalCode(source + '\n;typeof solve === "function"', 'task.js', { type: 'global' })
+      if (init.error) {
+        init.error.dispose()
+        runner.value.dispose()
+        return invalid
+      }
+      if (!init.value.consume(v => vm.dump(v))) {
+        runner.value.dispose()
+        return invalid
+      }
+      const result = runner.value.consume(fn => vm.callFunction(fn, vm.undefined))
       if (result.error) {
         result.error.dispose()
-        return null
+        return invalid
       }
-      return result.value.consume(value => {
-        if (vm.typeof(value) === 'number') return vm.getNumber(value)
-        if (vm.typeof(value) === 'string') return vm.getString(value)
-        if (vm.typeof(value) === 'boolean') return vm.dump(value)
-        return null
-      })
+      const text = result.value.consume(v => vm.typeof(v) === 'string' ? vm.getString(v) : '')
+      if (text === 'throw') return detailed ? {kind:'throw'} : null
+      if (!text || text.length > 4096 || text === 'invalid') return invalid
+      try {
+        const value = JSON.parse(text)
+        return detailed ? {kind:'value',value} : value
+      } catch { return invalid }
     } finally {
       vm.dispose()
     }
@@ -37,6 +60,6 @@ async function check(files, inputs) {
 }
 module.exports = { check }
 if (require.main === module) {
-  const { files, inputs } = JSON.parse(require('node:fs').readFileSync(0, 'utf8'))
-  check(files, inputs).then(values => console.log(JSON.stringify(values)))
+  const { files, inputs, detailed } = JSON.parse(require('node:fs').readFileSync(0, 'utf8'))
+  check(files, inputs, detailed).then(values => console.log(JSON.stringify(values)))
 }

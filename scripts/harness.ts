@@ -4,7 +4,7 @@ import { checkIsolation, runHarness } from './harness-runner'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
-import { codeTasks } from '../src/code-tasks'
+import { projects, codeTasks, harnessTasks } from '../src/code-tasks'
 import { strategies } from '../src/index'
 
 const { values } = parseArgs({ args: process.argv.slice(2), options: {
@@ -20,9 +20,9 @@ if (doctor && (model !== undefined || values['approve-paid'])) throw Error('Doct
 if (!Object.hasOwn(strategies, strategy) || strategy === 'baseline') throw Error('Choose a non-baseline strategy')
 if (model && values['demo-cases']) throw Error('Demo cases are offline only')
 if ((values.type || values['demo-cases']) && !values.project) throw Error('--project required')
-const tasks = values.project ? projectCases(storage(!!values['demo-cases']), projectKey(values.project, values.type)) : values.task === 'all' ? codeTasks : codeTasks.filter(t => t.id === values.task)
+const tasks = values.project ? projectCases(storage(!!values['demo-cases']), projectKey(values.project, values.type)) : values.task === 'all' ? codeTasks : values.task === 'projects' ? projects : harnessTasks.filter(t => t.id === values.task)
 if (values.project && !tasks.length) throw Error('No approved cases for this project and task type')
-if (!tasks.length) throw Error('Unknown task: ' + codeTasks.map(t => t.id).join(', '))
+if (!tasks.length) throw Error('Unknown task: ' + harnessTasks.map(t => t.id).join(', '))
 if (model !== undefined) {
   if (!/^[a-zA-Z0-9._-]{1,80}$/.test(model)) throw Error('Invalid model')
   console.log('DeepSeek API 최대 ' + 16 * tasks.length + '회, 응답당 1024토큰 이하')

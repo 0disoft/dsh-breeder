@@ -1,3 +1,4 @@
+const { isDeepStrictEqual } = require('node:util')
 const { check } = require('./isolate.cjs')
 
 function workspace(initial, example) {
@@ -7,8 +8,9 @@ function workspace(initial, example) {
     if (!action || typeof action !== 'object') throw Error('Invalid action')
     const { op, file, source } = action
     if (op === 'test') {
-      const [actual] = await check(files, [example[0]])
-      const pass = actual === example[1]
+      const [result] = await check(files, [example[0]], true)
+      const actual = result.value
+      const pass = result.kind === 'value' && isDeepStrictEqual(actual, example[1])
       events.push({ op, pass })
       return { actual, pass }
     }

@@ -9,7 +9,7 @@ export type ProjectCheck = {
 export function validationPlan(root: string, key: string) {
   const tasks = projectCases(root, key)
   if (!tasks.length) return undefined
-  const hash = digest(JSON.stringify(tasks))
+  const hash = digest(JSON.stringify(['harness-graders@1', tasks]))
   // Only public task categories go to the proposer. Keep every extra input private.
   const focus = tasks.map(t => t.id)
   const sizes = tasks.map(t => 1 + t.checks.length)

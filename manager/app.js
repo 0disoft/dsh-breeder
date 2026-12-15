@@ -76,24 +76,51 @@ async function report() {
 function sample(row) {
   return row.total ? row.passed + '/' + row.total + ' (' + Math.round(row.rate * 100) + '%)' : '기록 없음'
 }
-const templates = {
-  nonblank: ['contract', ' ', false], trim: ['text', ' hi ', 'hi'],
-  unwrap: ['json', { value: 42 }, 42], pages: ['numeric', 37, 4],
-}
+const templates = [
+  ['빈 문자열 여부', 'nonblank', 'contract', 'equals@1', '  ', false],
+  ['앞뒤 공백 제거', 'trim', 'text', 'equals@1', ' hi ', 'hi'],
+  ['JSON value 추출', 'unwrap', 'json', 'equals@1', { value: 42 }, 42],
+  ['12개 단위 페이지 수', 'pages', 'numeric', 'equals@1', 37, 4],
+  ['음수 수량 거부', 'bugfix-count', 'project', 'throws@1', -3, true],
+  ['10% 할인 · 목표와 허용 오차', 'feature-discount', 'project', 'approximate@1', 150, [135, 0.001]],
+  ['기존 ID 표기 유지', 'refactor-label', 'project', 'preserves@1', 3, 'ID-3'],
+  ['사용법에 포함할 문구', 'docs-usage', 'project', 'contains@1', 2, 'tool'],
+  ['사용법에서 제외할 문구', 'docs-usage', 'project', 'notContains@1', 2, 'deprecated'],
+  ['프로필 필수 필드', 'data-profile', 'project', 'jsonSchema@1', ' Lee ', { name: 'string', active: 'boolean' }],
+  ['설정값 범위', 'config-limit', 'project', 'range@1', -2, [1, 8]],
+  ['페이지 수 · 도구 호출 상한', 'pages', 'policy', 'maxToolCalls@1', null, 5],
+  ['포장 단위 수정 · 쓰기 허용 파일', 'packs', 'policy', 'fileScope@1', null, ['config.ts','solution.ts']],
+]
+$('draftTask').replaceChildren(...templates.map(([label,,,grader], index) => new Option(label + ' · ' + grader, index)))
 function fillDraft() {
-  const [, input, expected] = templates[$('draftTask').value]
+  const [,,kind,,input,expected] = templates[$('draftTask').value]
   $('draftInput').value = JSON.stringify(input)
+  $('draftInput').disabled = kind === 'policy'
   $('draftExpected').value = JSON.stringify(expected)
+  $('aiDraft').hidden = scope.demo || kind === 'policy'
+  $('draftNote').value = ''
 }
 $('draftTask').onchange = fillDraft
 $('draftReason').onchange = () => {
-  const category = $('draftReason').value
-  $('draftTask').value = category === '출력 형식 오류' ? 'unwrap' : category === '기존 동작 변경' ? 'pages' : 'nonblank'
+  const suggested = { '요구사항 누락': 'contains@1', '기존 동작 변경': 'preserves@1', '예외 처리 누락': 'throws@1',
+    '출력 형식 오류': 'jsonSchema@1', '도구 반복': 'maxToolCalls@1' }
+  const grader = suggested[$('draftReason').value] || 'equals@1'
+  $('draftTask').value = templates.findIndex(row => row[3] === grader)
   fillDraft()
 }
+bind('generateDraft', async () => {
+  const [,task,kind,grader] = templates[$('draftTask').value]
+  const fields = { task, kind, grader, note: $('draftNote').value.trim(), model: $('draftModel').value.trim() }
+  const { request, approval } = await api('draft', fields)
+  if (!confirm('DeepSeek API에 다음 내용을 전송할까요? 유료 1회, 응답 최대 256토큰입니다.\n' + JSON.stringify(request))) return
+  const result = await api('draft', { ...fields, approval })
+  $('draftInput').value = JSON.stringify(result.input)
+  $('draftExpected').value = JSON.stringify(result.expected)
+  toast('등록 전 AI가 제안한 입력과 기대값을 확인하세요.')
+})
 bind('addDraft', async () => {
-  const task = $('draftTask').value
-  const cases = [{ task, schema: 3, kind: templates[task][0], split: 'holdout', grader: 'equals@1',
+  const [,task,kind,grader] = templates[$('draftTask').value]
+  const cases = [{ task, schema: 3, kind, split: 'holdout', grader,
     input: JSON.parse($('draftInput').value), expected: JSON.parse($('draftExpected').value) }]
   const { approval, added } = await api('import', { cases })
   if (!added) return toast('이미 등록한 사례입니다.')

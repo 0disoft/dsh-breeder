@@ -1,6 +1,9 @@
 import { alternative, categories, configure, summarize, monitor, stop } from '../src/live'
 import { validationPlan } from '../src/project-validation'
-import { importCases, caseList } from '../src/observations'
+import { deepSeek } from '../src/deepseek'
+import { harnessTasks } from '../src/code-tasks'
+import { graders } from '../src/graders'
+import { importCases, caseList, valid } from '../src/observations'
 import { browserCommand, executable } from './desktop'
 import { randomUUID } from 'node:crypto'
 import { readFileSync, realpathSync } from 'node:fs'
@@ -46,7 +49,7 @@ function source(id: string, key: string, demo: boolean) {
   return { text, run }
 }
 
-function api(data: Record<string, any>) {
+async function api(data: Record<string, any>) {
   if (!data || typeof data.action !== 'string' || ['id','type','model','approval','category'].some(field =>
     data[field] !== undefined && typeof data[field] !== 'string')) throw Error('잘못된 관리 요청입니다.')
   if (data.api !== 1) throw Error('관리 화면을 새로고침하세요.')
@@ -86,6 +89,21 @@ function api(data: Record<string, any>) {
     return { ok: true }
   }
   if (action === 'cases') return { cases: caseList(root, key) }
+  if (action === 'draft') {
+    const { task, kind, grader, note } = data
+    const base = harnessTasks.find(item => item.id === task)
+    if (demo || !base || !graders.includes(grader) || grader === 'fileScope@1' || grader === 'maxToolCalls@1' ||
+        typeof note !== 'string' || !note.trim() || note.length > 300 || !model || !/^[a-zA-Z0-9._-]{1,80}$/.test(model)) {
+      throw Error('실제 환경에서 모델 ID와 300자 이내의 설명을 입력하세요.')
+    }
+    const request = { model, prompt: base.prompt, grader, note }
+    const signature = digest(JSON.stringify([scope, kind, request]))
+    if (approval === undefined) return { approval: signature, request }
+    if (approval !== signature) throw Error('전송 내용을 다시 확인하세요.')
+    const result = await deepSeek(model, process.env.DEEPSEEK_API_KEY, 30000).draft(base.prompt, grader, note)
+    if (!valid({ schema: 3, split: 'holdout', task, kind, grader, ...result })) throw Error('AI 초안의 입력 또는 기대값 형식이 맞지 않습니다.')
+    return result
+  }
   if (action === 'import') return importCases(root, key, data.cases, approval)
   if (action === 'run' || action === 'plan') {
     if (typeof suite !== 'string') throw Error('평가 세트를 확인하세요.')
@@ -184,7 +202,7 @@ const server = Bun.serve({ hostname: '127.0.0.1', port: 0, maxRequestBodySize: 1
     })
     if (req.method !== 'POST' || url.pathname !== '/api' || req.headers.get('origin') !== url.origin ||
         req.headers.get('x-breeder') !== secret) return new Response(null, { status: 403 })
-    try { return Response.json(api(await req.json())) }
+    try { return Response.json(await api(await req.json())) }
     catch (error) { return Response.json({ error: (error as Error).message }, { status: 400 }) }
   },
 })

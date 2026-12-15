@@ -1,18 +1,31 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync, unlinkSync } from 'node:fs'
+import { isDeepStrictEqual } from 'node:util'
 import { join } from 'node:path'
-import { codeTasks, transforms } from './code-tasks'
+import { validateGrader, type Grader } from './graders'
+import { projects, codeTasks, harnessTasks } from './code-tasks'
 import { digest } from './project-state'
 
 type Legacy = { task: string; input: number; expected: number }
-type Case = { schema: 3; kind: string; split: 'holdout'; grader: 'equals@1'; task: string; input: unknown; expected: unknown }
+export type Case = { schema: 3; kind: string; split: 'holdout'; grader: Grader; task: string; input: unknown; expected: unknown }
 function normalize(row: Legacy | Case): Case {
   const keys = Object.keys(row).sort().join()
   if (keys === 'expected,input,task') return { ...row, schema: 3, kind: 'numeric', split: 'holdout', grader: 'equals@1' }
   if (keys !== 'expected,grader,input,kind,schema,split,task' || !('schema' in row) || row.schema !== 3 ||
-      row.split !== 'holdout' || row.grader !== 'equals@1' || JSON.stringify(row).length > 2048) throw Error('Invalid scenario')
+      row.split !== 'holdout' || JSON.stringify(row).length > 2048) throw Error('Invalid scenario')
   return row
 }
-function valid({ kind, task, input, expected }: Case) {
+export function valid({ kind, task, input, expected, grader }: Case) {
+  const base = harnessTasks.find(t => t.id === task)
+  if (!base || !validateGrader(grader,expected,base.files)) return false
+  if (grader === 'fileScope@1' || grader === 'maxToolCalls@1') return input === null && kind === 'policy'
+  if (kind === 'project') {
+    if (!projects.includes(base)) return false
+    return task === 'data-profile' ? typeof input === 'string' : Number.isFinite(input)
+  }
+  if (grader !== 'equals@1') return (kind === 'text' && task === 'trim' && typeof input === 'string') ||
+    (kind === 'repair' && Number.isFinite(input) && codeTasks.some(t => t.id === task)) ||
+    (kind === 'json' && task === 'unwrap' && !!input && typeof input === 'object' && Object.hasOwn(input,'value')) ||
+    (kind === 'contract' && task === 'nonblank')
   switch (kind) {
     case 'numeric': return codeTasks.some(t => t.id === task) && [input, expected].every(Number.isSafeInteger)
     case 'repair': return codeTasks.some(t => t.id === task) && Number.isFinite(input) && Number.isFinite(expected)
@@ -31,12 +44,12 @@ function compile(rows: Case[]) {
   const tasks = new Map<string, typeof codeTasks[number]>()
   for (const row of rows) {
     if (!valid(row)) throw Error('Invalid project case')
-    const { task, input, expected } = row
-    const base = [...codeTasks, ...transforms].find(t => t.id === task)!
+    const { task, input, expected, grader } = row
+    const base = harnessTasks.find(t => t.id === task)!
     const item = tasks.get(task) ?? structuredClone(base)
-    const prior = [item.example, ...item.checks].find(([x]) => JSON.stringify(x) === JSON.stringify(input))
-    if (prior && JSON.stringify(prior[1]) !== JSON.stringify(expected)) throw Error('Conflicting expectation for ' + task)
-    if (!prior) item.checks.push([input, expected])
+    const prior = [item.example, ...item.checks].find(([x,,g]) => (g ?? 'equals@1') === grader && isDeepStrictEqual(x, input))
+    if (prior && !isDeepStrictEqual(prior[1], expected)) throw Error('Conflicting expectation for ' + task)
+    if (!prior) item.checks.push(grader === 'equals@1' ? [input,expected] : [input,expected,grader])
     tasks.set(task, item)
   }
   return [...tasks.values()]
@@ -52,7 +65,7 @@ export function importCases(root: string, key: string, source: (Legacy | Case)[]
   const before = caseList(root, key)
   const merged = [...before]
   compile([...before, ...rows])
-  for (const row of rows) if (!merged.some(r => r.task === row.task && JSON.stringify(r.input) === JSON.stringify(row.input))) merged.push(row)
+  for (const row of rows) if (!merged.some(r => r.task === row.task && r.grader === row.grader && isDeepStrictEqual(r.input, row.input))) merged.push(row)
   const approval = digest(JSON.stringify([root, key, before, rows]))
   if (approve !== undefined) {
     if (approve !== approval) throw Error('Case approval mismatch')

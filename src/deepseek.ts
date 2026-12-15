@@ -87,5 +87,15 @@ export function deepSeek(model: string, key: string | undefined, timeoutMs: numb
     const verdict = value && typeof value === 'object' && 'verdict' in value ? value.verdict : null
     return verdict === 'supported' || verdict === 'uncertain' || verdict === 'regression' ? verdict : 'unavailable'
   }
-  return { propose, execute, judge }
+  async function draft(prompt: string, grader: string, note: string) {
+    const { value } = await complete(
+      'Suggest one new test as JSON with only input and expected. Follow the specified grader: throws expects true, approximate [target,tolerance], range [min,max], jsonSchema required scalar type names, preserves the original output, contains/notContains a substring. Use a numeric input unless the task specifies strings or JSON.',
+      JSON.stringify({ prompt, grader, note }),
+    )
+    if (!value || typeof value !== 'object' || Object.keys(value).length !== 2 || !('input' in value) || !('expected' in value)) {
+      throw Error('AI가 유효한 검증 사례를 반환하지 않았습니다.')
+    }
+    return { input: value.input, expected: value.expected }
+  }
+  return { propose, execute, judge, draft }
 }
