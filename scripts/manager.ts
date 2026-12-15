@@ -1,3 +1,4 @@
+import { experimentBundle } from '../src/experiment-bundle'
 import { replayEnvironment } from './replay-cache'
 import { caseDigest, available, updateLibrary } from '../src/library'
 import { alternative, categories, configure, summarize, monitor, stop } from '../src/live'
@@ -25,7 +26,7 @@ const outcomes = outcomeIndex()
 const index = catalog()
 index.rebuild()
 const secret = randomUUID()
-const files = new Map([['/', 'index.html'], ['/app.js', 'app.js'], ['/style.css', 'style.css']])
+const files = new Map([['/', 'index.html'], ['/app.js', 'app.js'], ['/comparison.js','comparison.js'], ['/overview.js','overview.js'], ['/style.css', 'style.css']])
 let job = { running: false, status: '대기 중', scope: '' }
 const schedules = new Map<string, { timer: ReturnType<typeof setInterval>; hours: number }>()
 
@@ -190,6 +191,10 @@ async function api(data: Record<string, any>) {
   } else if (action === 'restore') {
     if (!approval) return rollbackPlan(state, demo)
     rollback(root, key, demo, approval)
+  } else if (action === 'bundle') {
+    const bundle = experimentBundle(source(id,key,demo).run)
+    if (!bundle) throw Error('완료된 독립 검증 기록이 필요합니다.')
+    return bundle
   } else if (action === 'report') {
     const { run, text } = source(id, key, demo)
     const report = evolutionReport(run, demo)

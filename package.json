@@ -1,6 +1,6 @@
 {
   "name": "dsh-breeder",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "private": true,
   "type": "module",
   "main": "./dist/project-plugin.js",
@@ -16,6 +16,7 @@
     "project": "bun scripts/project.ts",
     "probe:project": "bun run build && bun scripts/project-probe.ts",
     "ui": "bun run build && bun scripts/manager.ts",
+    "check:release": "bun scripts/release-check.ts",
     "pack:plugin": "bun run build && bun pm pack --destination .cache"
   },
   "dsh": {
@@ -24,6 +25,8 @@
     }
   },
   "files": [
+    "VERSION",
+    "bun.lock",
     "dist/index.js",
     "dist/project-plugin.js",
     "scripts",

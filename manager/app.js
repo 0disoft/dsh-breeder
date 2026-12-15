@@ -1,3 +1,6 @@
+import { comparison } from './comparison.js'
+import { overview } from './overview.js'
+
 const $ = id => document.getElementById(id)
 const secret = location.hash.slice(1) || sessionStorage.getItem('breeder')
 if (secret) sessionStorage.setItem('breeder', secret)
@@ -52,6 +55,10 @@ for (const field of ['path', 'env', 'type']) {
   }
 }
 
+const selectExperiment = comparison({ $, api, bind, download })
+for (const button of document.querySelectorAll('[data-go]')) {
+  button.onclick = () => document.querySelector('[data-tab="' + button.dataset.go + '"]').click()
+}
 async function report() {
   proposal = null
   $('apply').disabled = true
@@ -59,6 +66,7 @@ async function report() {
   $('instruction').textContent = ''
   $('report').textContent = ''
   const id = $('runs').value
+  await selectExperiment(id)
   if (!id) return
   const result = await api('report', { id })
   $('report').textContent = result.report
@@ -164,6 +172,7 @@ for (const operation of ['start','stop','route']) bind(operation + 'Live', async
 })
 function renderTrend(result) {
   liveView = result
+  overview($, result, scope.demo)
   const { live, library, latest } = result
   $('selectionInfo').textContent = latest ? ['최근 선택', latest.taskType || '기본', latest.selectionReason, latest.model, latest.strategy].join(' · ') : ''
   $('library').replaceChildren(...library.slice().reverse().map(item => new Option([item.id,item.model,item.goal].join(' · '),item.evidence)))
@@ -239,6 +248,7 @@ function parameters() {
   return input
 }
 async function cost() {
+  $('workerName').textContent = scope.demo ? '오프라인 연습' : $('model').value.trim() || '설정에서 작업 모델을 입력하세요.'
   $('cost').textContent = ''
   if (!state.strategy || (!scope.demo && !$('model').value.trim())) return
   const plan = await api('plan', parameters())
@@ -260,7 +270,7 @@ async function refresh(settings = false) {
   $('run').disabled = state.running || !state.strategy
   $('prev').hidden = offset === 0
   $('next').hidden = !state.more
-  $('paidModel').hidden = scope.demo
+  $('modelSettings').hidden = $('paidModel').hidden = scope.demo
   $('active').textContent = (state.strategy || '복구 필요') + ' · 변경 ' + state.revision + '회'
   $('prompt').textContent = state.prompt
   $('rollback').disabled = !state.canRollback
@@ -280,6 +290,7 @@ async function refresh(settings = false) {
   renderTrend(state)
   $('runs').replaceChildren(new Option('실험 기록 선택', ''), ...state.ids.map(id => new Option(id, id)))
   $('runs').disabled = !state.ids.length
+  if (state.ids.length) $('runs').value = state.ids[0]
   $('workspace').hidden = false
   await report()
   await cost()
@@ -295,6 +306,7 @@ bind('open', async () => {
   scope = { path: $('path').value.trim(), type: $('type').value, demo: $('env').value === 'demo' }
   $('workspace').hidden = true
   await refresh(true)
+  document.querySelector('[data-tab=overview]').click()
   await recentProjects()
 })
 bind('prev', async () => { offset = Math.max(0, offset - 50); await refresh() })

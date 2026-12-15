@@ -34,3 +34,11 @@ button:disabled {cursor:default;background:var(--panel);color:var(--sub);border-
 .note {align-self:center}
 #toast {position:fixed;bottom:var(--lg);right:var(--lg);background:var(--panel);border:var(--line);border-radius:var(--radius);padding:var(--sm) var(--md);z-index:var(--layer);color:var(--ok)}
 #toast.info {color:var(--accent)}
+.scroll {overflow-x:auto}
+.compare {margin-top:var(--sm)}
+table {border-collapse:collapse;width:100%;font-size:var(--small)}
+th,td {padding:var(--sm);border-bottom:var(--line);text-align:right;white-space:nowrap}
+th {color:var(--sub)}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2) {text-align:left}
+strong {overflow-wrap:anywhere}
+.split > section {min-width:0}

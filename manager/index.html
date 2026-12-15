@@ -1,13 +1,17 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Breeder · 전략 관리</title><link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script></head>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Breeder · 전략 관리</title><link rel="stylesheet" href="/style.css"><script type="module" src="/app.js"></script></head>
 <body><main>
 <header><h1>Breeder</h1><span id="version">DeepSeek Harness</span><span id="status">연결 대기</span></header>
 <section class="row"><label class="grow">프로젝트 폴더<input list="recent" id="path" placeholder="프로젝트 절대 경로" autocomplete="off"></label>
 <datalist id="recent"></datalist><label>작업 유형<select id="type"><option value="">기본</option><option value="bugfix">버그 수정</option><option value="feature">기능 추가</option><option value="refactor">리팩터링</option><option value="docs">문서</option></select></label>
 <label>실행 환경<select id="env"><option value="demo">연습 · 오프라인</option><option value="live">실제 · 유료 API</option></select></label><button id="open">불러오기</button></section>
 <div id="workspace" hidden>
-<nav><button data-tab="experiment" aria-pressed="true">실험</button><button data-tab="cases">프로젝트 사례</button><button data-tab="tracking">성과</button><button data-tab="settings">설정</button></nav>
-<div id="experiment" class="tab">
+<nav><button data-tab="overview" aria-pressed="true">개요</button><button data-tab="experiment">실험</button><button data-tab="strategies">전략</button><button data-tab="cases">평가 사례</button><button data-tab="settings">설정</button></nav>
+<div class="tab" id="overview"><section><div class="row"><div class="grow"><h2>현재 전략</h2><strong id="overviewStrategy"></strong></div><button data-go="strategies">전략 비교</button><button class="primary" data-go="experiment">실험 구성</button></div><p id="overviewAction"></p><p id="selectionInfo"></p></section>
+<section><h2>모델별 성과</h2><div class="row"><label>모델 ID<input list="models" id="trackedModel" placeholder="작업에 사용한 모델"></label><datalist id="models"></datalist><button id="reload">새로고침</button><button id="pass">성공 추가</button><button id="fail">실패 추가</button></div><p id="trend"></p><div class="split"><p id="currentStats"></p><p id="priorStats"></p></div><p id="advice"></p><p id="recheck" hidden></p><button id="recover" hidden>이전 전략 복구 검토</button>
+</section><section id="pending" hidden><h2>미확인 기록</h2>
+<div class="row"><select id="turn" aria-label="미확인 기록"></select><button id="success">성공</button><select id="category" aria-label="실패 유형"></select><button id="failure">실패</button><button id="partial">부분 완료</button></div></section></div>
+<div id="experiment" class="tab" hidden>
 <section class="row"><label>평가 세트<select id="suite"><option value="smoke">기본 · 10문제</option><option value="standard">표준 · 30문제</option><option value="repair">수식 수정 · 10문제</option></select></label>
 <label>최적화 목표<select id="goal"><option value="accuracy">정확도 우선</option><option value="balanced">균형</option><option value="economy">토큰 절감</option></select></label>
 <label>조건부 규칙 생성<select id="rules"><option value="off">사용 안 함</option><option value="on">허용된 규칙 조합</option></select></label>
@@ -15,7 +19,31 @@
 <label>탐색 방식<select id="adaptive"><option value="off">기본</option><option value="on">복합 전략 · 회귀 시 조기 중단</option></select></label>
 <label>동시 실행<input type="number" id="concurrency" min="1" max="4" value="1"></label>
 <label>검증 반복<input id="validation-repeats" type="number" min="1" max="10" value="1"></label>
-<div class="row" id="paidModel" hidden>
+</section><section class="row"><button id="modelSettings" data-go="settings">모델·예산 설정</button><span id="workerName"></span><button class="primary" id="run">새 실험</button><span class="note" id="cost"></span></section></div>
+<div id="strategies" class="tab" hidden>
+<section><h2>독립 검증 비교</h2>
+<div class="row"><label class="grow">기준 실험<select id="runs"></select></label><button id="prev">이전</button><button id="next">다음</button><button id="bundle" disabled>실험 패키지 저장</button></div>
+<div class="row compare"><label class="grow">비교 실험<select id="referenceRun"></select></label><label>외부 패키지 · 참고 전용<input type="file" id="comparisonFile" accept=".json"></label><button id="resetCompare">비교 해제</button></div>
+<p id="compatibility"></p><div class="scroll"><table id="comparison" hidden><thead><tr><th>실험</th><th>전략</th><th>통과</th><th>성공률</th><th>회귀율</th><th>성공당 토큰</th><th>P95 시간</th></tr></thead><tbody></tbody></table></div></section>
+<div class="split"><section><h2>현재 전략</h2><strong id="active"></strong><p id="prompt"></p><button id="rollback">이전 전략 복구</button></section>
+<section><h2>추천 전략</h2><strong id="candidate">—</strong><p id="instruction"></p><button id="apply" class="primary" disabled>승인 및 적용</button></section></div>
+<section><h2>기준 실험 보고서</h2><pre id="report"></pre></section>
+<section id="livePanel" hidden><h2>실사용 전략 비교</h2>
+<label>비교할 전략<select id="liveCandidate"></select></label><p id="liveStats"></p><p id="liveHealth" hidden></p><div class="row"><label id="share">후보 전략 비율<select id="percent"><option>10</option><option>25</option><option>50</option></select></label>
+<button id="startLive">비교 시작</button><button id="routeLive">이 모델에 후보 전략 사용</button><button id="stopLive">중단하고 기본값 복귀</button></div></section>
+<section><h2>승인 전략</h2>
+<label>전략 · 모델 · 목표<select id="library"></select></label><pre id="libraryInfo"></pre>
+<div class="row"><button id="assignPolicy">모델 정책 지정</button><button id="unsetPolicy">정책 해제</button><button id="revokePolicy">승인 철회</button></div></section>
+<section><h2>현재 적용 경로</h2><pre id="history"></pre></section></div>
+<div class="tab" id="cases" hidden><section><h2>프로젝트 검증 사례</h2>
+<p id="availability"></p><div class="row"><label>JSON 배열<input type="file" id="caseFile" accept=".json"></label><button id="importCases">가져오기</button><button id="exportCases">내보내기</button></div>
+<p>예시: [{"task":"pages","input":37,"expected":4}]</p><pre id="caseList"></pre></section>
+<section id="draftPanel" hidden><h2>실패에서 검증 사례 만들기</h2>
+<div class="row"><label>확인한 실패<select id="draftReason"></select></label><label>검증 과제<select id="draftTask"></select></label></div>
+<div id="aiDraft"><div class="row"><label>DeepSeek 모델 ID<input id="draftModel"></label><label>AI에 보낼 예외 상황 (선택)<input id="draftNote" maxlength="300" placeholder="민감한 정보 제외"></label><button id="generateDraft">유료 초안 요청 검토</button></div></div>
+<div class="row"><label>입력 (JSON)<input id="draftInput"></label><label>기대값 (JSON)<input id="draftExpected"></label><button id="addDraft">사례 검토 후 등록</button></div></section>
+</div>
+<div class="tab" id="settings" hidden><section id="paidModel" hidden><h2>모델과 예산</h2><div class="row">
 <label>작업 모델<input id="model" placeholder="모델 ID"></label>
 <label>전략 제안 모델<input id="optimizer" placeholder="기본: 작업 모델"></label>
 <label>평가 모델<input id="judge" placeholder="기본: 사용 안 함"></label>
@@ -29,27 +57,7 @@
 <label>하네스 출력 USD/100만 토큰<input type="number" step="any" id="harness-output-price"></label>
 <label>기본 입력 USD/100만 토큰<input type="number" step="any" id="input-price"></label>
 <label>기본 출력 USD/100만 토큰<input type="number" step="any" id="output-price"></label>
-</div><button class="primary" id="run">새 실험</button><span class="note" id="cost"></span></section>
-<div class="split"><section><h2>현재 전략</h2><strong id="active"></strong><p id="prompt"></p><button id="rollback">이전 전략 복구</button></section>
-<section><h2>추천 전략</h2><strong id="candidate">—</strong><p id="instruction"></p><button id="apply" class="primary" disabled>승인 및 적용</button></section></div>
-<section><h2>실험 기록</h2><select id="runs" aria-label="실험 기록"></select><button id="prev">이전</button> <button id="next">다음</button><pre id="report"></pre></section>
-</div>
-<div class="tab" id="cases" hidden><section><h2>프로젝트 검증 사례</h2>
-<p id="availability"></p><div class="row"><label>JSON 배열<input type="file" id="caseFile" accept=".json"></label><button id="importCases">가져오기</button><button id="exportCases">내보내기</button></div>
-<p>예시: [{"task":"pages","input":37,"expected":4}]</p><pre id="caseList"></pre></section></div>
-<div class="tab" id="tracking" hidden><section><h2>모델별 성과</h2><div class="row"><label>모델 ID<input list="models" id="trackedModel" placeholder="작업에 사용한 모델"></label><datalist id="models"></datalist><button id="reload">새로고침</button><button id="pass">성공 추가</button><button id="fail">실패 추가</button></div><p id="trend"></p><div class="split"><p id="currentStats"></p><p id="priorStats"></p></div><p id="advice"></p><p id="recheck" hidden></p><button id="recover" hidden>이전 전략 복구 검토</button>
-</section><section id="pending" hidden><h2>미확인 기록</h2>
-<div class="row"><select id="turn" aria-label="미확인 기록"></select><button id="success">성공</button><select id="category" aria-label="실패 유형"></select><button id="failure">실패</button><button id="partial">부분 완료</button></div></section><section id="livePanel" hidden><h2>실사용 전략 비교</h2>
-<label>비교할 전략<select id="liveCandidate"></select></label><p id="liveStats"></p><p id="liveHealth" hidden></p><div class="row"><label id="share">후보 전략 비율<select id="percent"><option>10</option><option>25</option><option>50</option></select></label>
-<button id="startLive">비교 시작</button><button id="routeLive">이 모델에 후보 전략 사용</button><button id="stopLive">중단하고 기본값 복귀</button></div></section>
-<section id="draftPanel" hidden><h2>실패에서 검증 사례 만들기</h2>
-<div class="row"><label>확인한 실패<select id="draftReason"></select></label><label>검증 과제<select id="draftTask"></select></label></div>
-<div id="aiDraft"><div class="row"><label>DeepSeek 모델 ID<input id="draftModel"></label><label>AI에 보낼 예외 상황 (선택)<input id="draftNote" maxlength="300" placeholder="민감한 정보 제외"></label><button id="generateDraft">유료 초안 요청 검토</button></div></div>
-<div class="row"><label>입력 (JSON)<input id="draftInput"></label><label>기대값 (JSON)<input id="draftExpected"></label><button id="addDraft">사례 검토 후 등록</button></div></section>
-<section><h2>승인 전략</h2><p id="selectionInfo"></p>
-<label>전략 · 모델 · 목표<select id="library"></select></label><pre id="libraryInfo"></pre>
-<div class="row"><button id="assignPolicy">모델 정책 지정</button><button id="unsetPolicy">정책 해제</button><button id="revokePolicy">승인 철회</button></div></section>
-<section><h2>현재 적용 경로</h2><pre id="history"></pre></section></div>
-<div class="tab" id="settings" hidden><section><h2>실험 자동화</h2><div class="row"><label>모드<select id="mode"><option value="manual">수동</option><option value="observe">관찰</option><option value="suggest">개선 제안</option><option value="scheduled">예약 · 오프라인</option></select></label><label id="interval" hidden>실행 간격<select id="hours"><option>24</option><option>6</option><option>1</option></select></label><label>성과 정리 기준(일)<select id="retention"><option>7</option><option>30</option><option>90</option><option>365</option></select></label><button class="primary" id="save">저장</button></div><label id="routeSetting" hidden><span><input id="routing" type="checkbox"> 요청 유형에 따라 승인된 전략 자동 선택</span>한국어·영어 요청을 로컬에서 분류합니다. 판단이 모호하면 기본 전략을 유지합니다.</label><label id="consent" hidden><span><input id="auto" type="checkbox"> 실제 작업 통계 자동 기록에 동의합니다.</span>공급자·모델·전략, 작업 유형·선택 근거, 시작 시각, 소요 시간, 토큰, 도구 결과 횟수와 종료 사유만 이 PC에 저장합니다.</label><p id="schedule"></p></section>
+</div><button class="compare" data-go="experiment">실험 구성으로 돌아가기</button></section>
+<section><h2>실험 자동화</h2><div class="row"><label>모드<select id="mode"><option value="manual">수동</option><option value="observe">관찰</option><option value="suggest">개선 제안</option><option value="scheduled">예약 · 오프라인</option></select></label><label id="interval" hidden>실행 간격<select id="hours"><option>24</option><option>6</option><option>1</option></select></label><label>성과 정리 기준(일)<select id="retention"><option>7</option><option>30</option><option>90</option><option>365</option></select></label><button class="primary" id="save">저장</button></div><label id="routeSetting" hidden><span><input id="routing" type="checkbox"> 요청 유형에 따라 승인된 전략 자동 선택</span>한국어·영어 요청을 로컬에서 분류합니다. 판단이 모호하면 기본 전략을 유지합니다.</label><label id="consent" hidden><span><input id="auto" type="checkbox"> 실제 작업 통계 자동 기록에 동의합니다.</span>공급자·모델·전략, 작업 유형·선택 근거, 시작 시각, 소요 시간, 토큰, 도구 결과 횟수와 종료 사유만 이 PC에 저장합니다.</label><p id="schedule"></p></section>
 <section><h2>프로젝트 데이터</h2><div class="row"><button id="export">전략·성과 내보내기</button><button id="prune">보존 기간 지난 성과 삭제</button><button class="danger" id="clear">성과 전체 삭제</button></div></section></div>
 </div></main><aside id="toast" role="status" hidden></aside></body></html>
