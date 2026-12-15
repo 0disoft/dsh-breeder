@@ -69,7 +69,7 @@ export async function evolve(options: Settings, execute: TrialDriver, propose: P
   const { budget, seed, timeoutMs } = options
   const { discovery, holdout, initialLimit, validationLimit, validationRepeats } = requestPlan(options)
   const initial = await runTrials(discovery, {
-    concurrency: options.concurrency, seed, timeoutMs, repeats: 1, strategies: ['baseline', fixed], maxRuns: initialLimit,
+    phase:'initial', concurrency: options.concurrency, seed, timeoutMs, repeats: 1, strategies: ['baseline', fixed], maxRuns: initialLimit,
   }, execute, progress)
   const initialGroups = groupTrials(initial)
   const host = [...initialGroups.versions][0]

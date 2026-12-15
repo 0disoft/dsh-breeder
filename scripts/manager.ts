@@ -1,4 +1,5 @@
-import { available, updateLibrary } from '../src/library'
+import { replayEnvironment } from './replay-cache'
+import { caseDigest, available, updateLibrary } from '../src/library'
 import { alternative, categories, configure, summarize, monitor, stop } from '../src/live'
 import { validationPlan } from '../src/project-validation'
 import { deepSeek } from '../src/deepseek'
@@ -12,7 +13,7 @@ import { join, isAbsolute } from 'node:path'
 import { version } from '../package.json'
 import { digest, active, deployment, projectKey, readState, storage } from '../src/project-state'
 import { approve, review, rollback, rollbackPlan } from '../src/project'
-import { preferences, updatePreferences, trend, addOutcome, recordConfirmation, appendOutcome, enabled } from '../src/management'
+import { recheckReasons, preferences, updatePreferences, trend, addOutcome, recordConfirmation, appendOutcome, enabled } from '../src/management'
 import { strategies } from '../src/index'
 import { outcomeIndex } from './outcome-index'
 import { catalog, runDir } from './catalog'
@@ -80,12 +81,14 @@ async function api(data: Record<string, any>) {
       assigned:state.policies?.some(p => p.evidence === item.evidence) }))
     const latest = pref.outcomes.slice().reverse().find(row => row.selectionReason && row.model === selected)
     try { candidate = alternative(state,root,selected) } catch { /* incompatible previous approval */ }
-    return { candidate, library, latest, categories, reasons, live: live && { id: live.id, control: live.control, candidate: live.candidate,
+    const summary = trend(pref,state,selected)
+    const changes = pref.mode === 'suggest' ? recheckReasons(pref,state,selected,summary,caseDigest(root,key)) : []
+    return { changes, candidate, library, latest, categories, reasons, live: live && { id: live.id, control: live.control, candidate: live.candidate,
         mode: live.mode, percent: live.percent, stopReason: live.stopReason, ...summarize(pref,live),
         health: live.mode === 'route' ? monitor(pref,live) : undefined }, version, routing: pref.routing === true, desktop: !!executable, ...index.page(key, demo, data.offset), revision: state.revision, strategy,
       prompt: strategy ? strategies[strategy] : '승인 지시문이 바뀌었습니다. 이전 전략을 복구하세요.',
       canRollback: !!state.stack.length, history: state.history ?? [], mode: pref.mode, retention: pref.retention, auto: enabled(pref), models, selected,
-      pending: pending.slice(0, 50).map(({group,...row}) => row), trend: trend(pref, state, selected),
+      pending: pending.slice(0, 50).map(({group,...row}) => row), trend: summary,
       hours: schedules.get(scope)?.hours, running: job.running, status: job.scope === scope ? job.status : job.running ? '다른 프로젝트 실험 중' : '대기 중' }
   }
   if (action === 'library') {
@@ -155,7 +158,7 @@ async function api(data: Record<string, any>) {
           const latest = preferences(root, key)
           if (latest.mode !== 'scheduled') return
           const current = readState(root, key)
-          const fingerprint = digest(JSON.stringify([version, current.revision, active(current), validationPlan(root, key)?.spec, executable]))
+          const fingerprint = digest(JSON.stringify([version, current.revision, active(current), validationPlan(root, key)?.spec, replayEnvironment()]))
           if (latest.scheduledHash === fingerprint) {
             job = { running: false, scope, status: '예약 생략 · 입력 변경 없음' }
             return

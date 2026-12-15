@@ -185,3 +185,24 @@ export function trend(value: Preferences, state: State, model: string) {
   const restore = decline && comparable ? target : null
   return { current, prior, decline, tokenSpike, restore, suggest: value.mode === 'suggest' && (decline || tokenSpike || current.total - current.passed >= 3 || Object.values(current.signals).some(count => count >= 3)) }
 }
+
+// Use only the current deployment and selected model. Never schedule paid work here.
+export function recheckReasons(pref: Preferences, state: State, model: string, summary: ReturnType<typeof trend>, cases: string, now = Date.now()) {
+  const reasons: string[] = []
+  if (pref.mode !== 'suggest') return reasons
+  const approval = state.library?.find(item => item.evidence === state.stack.at(-1)?.evidence && !item.revokedAt)
+  if (approval && approval.cases !== cases) reasons.push('프로젝트 검증 사례 변경')
+  if (approval && now - Date.parse(approval.verifiedAt) >= 90 * 86400000) reasons.push('검증 후 90일 경과')
+  const rows = pref.outcomes.filter(row => row.model === model && row.deployment === deployment(state) &&
+    row.revision === state.revision && !row.policy && !row.routed && !row.comparison)
+  if (approval && model && model !== approval.model && !model.startsWith('(') &&
+      rows.some(row => row.source === 'session' || row.source === 'confirmed')) reasons.push('승인 당시와 공급자 또는 모델 ID가 다름')
+  if (summary.decline) reasons.push('성공률 10%p 이상 하락')
+  if (summary.tokenSpike) reasons.push('토큰 중앙값 30% 이상 증가')
+  for (const category of categories) {
+    const count = rows.filter(row => row.category === category && row.status === 'failure').length
+    if (count >= 3) reasons.push(category + ' ' + count + '회')
+  }
+  if (!reasons.length && summary.suggest) reasons.push('작업 실패 또는 오류 반복')
+  return reasons
+}

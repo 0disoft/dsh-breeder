@@ -40,6 +40,7 @@ export function checkpoint(dir: string, config: object, spending: Spending, offl
     spending.requests = saved.requests
     spending.tokens = saved.tokens
     spending.cost = saved.cost
+    spending.ledger = saved.ledger ?? {}
   }
   const remaining = new Map(entries.map(entry => [entry.key, entry]))
   const pending = new Map<string, string>()
@@ -54,7 +55,7 @@ export function checkpoint(dir: string, config: object, spending: Spending, offl
       entries.push(entry)
     }
     const { requests, tokens, cost } = spending
-    const payload = JSON.stringify({ signature, pending: pending.size > 0, uncertain: [...pending.keys()], chain, count: entries.length, requests, tokens, cost })
+    const payload = JSON.stringify({ signature, pending: pending.size > 0, uncertain: [...pending.keys()], chain, count: entries.length, requests, tokens, cost, ledger: spending.ledger })
     writeFileSync(file + '.tmp', JSON.stringify({ payload, mac: sign(payload) }), { mode: 0o600 })
     renameSync(file + '.tmp', file)
   }

@@ -17,6 +17,8 @@ export function assessEvolution(result: Evolution) {
   const { screen, ablation } = result
   if (screen) runs.push(screen)
   if (ablation) runs.push(ablation)
+  if (runs.some(run => run.records.some(row => row.cached) &&
+      (!options.replay || run === validation || run === screen || run === ablation))) return pending
   const hosts = new Set(runs.flatMap(run => run.records.map(row => row.host)).filter(Boolean))
   const required = new Set<Strategy>(['baseline', fixed, guided.best, random.best])
   if (options.current) required.add(options.current)

@@ -26,8 +26,9 @@ export type Config = {
   maxRuns: number
   timeoutMs: number
 }
-export type Request = { attemptId?: string; instruction?: string; id: string; task: string; strategy: Strategy; timeoutMs: number }
+export type Request = { phase?: string; taskHash?: string; strategyHash?: string; attemptId?: string; instruction?: string; id: string; task: string; strategy: Strategy; timeoutMs: number }
 export type Response = {
+  cached?: boolean
   patch: unknown
   usage: Usage | null
   host: string
@@ -38,6 +39,7 @@ export type Response = {
 export type Driver = (request: Request) => Response | 'timeout'
 type Status = ReturnType<typeof evaluate>['status'] | 'timeout' | 'error'
 export type RecordRow = {
+  cached?: boolean
   attemptId?: string
   id: string
   taskHash: string
@@ -118,7 +120,7 @@ export async function runTrials(tasks: EvaluationTask[], config: Config, run: Tr
             let failure: TrialFailure | undefined
             let result: TrialResult | undefined
             try {
-              result = await run({ attemptId, instruction, id: task.id, task: input, strategy, timeoutMs })
+              result = await run({ phase:config.phase, taskHash, strategyHash:row.strategyHash, attemptId, instruction, id: task.id, task: input, strategy, timeoutMs })
             } catch (error) {
               failure = error instanceof TrialFailure ? error : new TrialFailure('unknown')
               row.failure = failure.kind
@@ -135,6 +137,7 @@ export async function runTrials(tasks: EvaluationTask[], config: Config, run: Tr
             if (result === 'timeout') {
               row.status = 'timeout'
             } else if (result) {
+              if (result.cached) row.cached = true
               row.host = result.host
               row.usage = result.usage
               row.toolCalls = result.toolCalls

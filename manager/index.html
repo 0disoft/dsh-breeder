@@ -21,8 +21,14 @@
 <label>평가 모델<input id="judge" placeholder="기본: 사용 안 함"></label>
 <label>토큰 상한<input type="number" min="1" id="max-tokens"></label>
 <label>비용 상한(USD)<input type="number" step="any" id="max-cost"></label>
-<label>입력 USD/100만 토큰<input type="number" step="any" id="input-price"></label>
-<label>출력 USD/100만 토큰<input type="number" step="any" id="output-price"></label>
+<label>제안 입력 USD/100만 토큰<input type="number" step="any" id="optimizer-input-price"></label>
+<label>제안 출력 USD/100만 토큰<input type="number" step="any" id="optimizer-output-price"></label>
+<label>평가 입력 USD/100만 토큰<input type="number" step="any" id="judge-input-price"></label>
+<label>평가 출력 USD/100만 토큰<input type="number" step="any" id="judge-output-price"></label>
+<label>하네스 입력 USD/100만 토큰<input type="number" step="any" id="harness-input-price"></label>
+<label>하네스 출력 USD/100만 토큰<input type="number" step="any" id="harness-output-price"></label>
+<label>기본 입력 USD/100만 토큰<input type="number" step="any" id="input-price"></label>
+<label>기본 출력 USD/100만 토큰<input type="number" step="any" id="output-price"></label>
 </div><button class="primary" id="run">새 실험</button><span class="note" id="cost"></span></section>
 <div class="split"><section><h2>현재 전략</h2><strong id="active"></strong><p id="prompt"></p><button id="rollback">이전 전략 복구</button></section>
 <section><h2>추천 전략</h2><strong id="candidate">—</strong><p id="instruction"></p><button id="apply" class="primary" disabled>승인 및 적용</button></section></div>
@@ -31,7 +37,7 @@
 <div class="tab" id="cases" hidden><section><h2>프로젝트 검증 사례</h2>
 <p id="availability"></p><div class="row"><label>JSON 배열<input type="file" id="caseFile" accept=".json"></label><button id="importCases">가져오기</button><button id="exportCases">내보내기</button></div>
 <p>예시: [{"task":"pages","input":37,"expected":4}]</p><pre id="caseList"></pre></section></div>
-<div class="tab" id="tracking" hidden><section><h2>모델별 성과</h2><div class="row"><label>모델 ID<input list="models" id="trackedModel" placeholder="작업에 사용한 모델"></label><datalist id="models"></datalist><button id="reload">새로고침</button><button id="pass">성공 추가</button><button id="fail">실패 추가</button></div><p id="trend"></p><div class="split"><p id="currentStats"></p><p id="priorStats"></p></div><p id="advice"></p><button id="recover" hidden>이전 전략 복구 검토</button>
+<div class="tab" id="tracking" hidden><section><h2>모델별 성과</h2><div class="row"><label>모델 ID<input list="models" id="trackedModel" placeholder="작업에 사용한 모델"></label><datalist id="models"></datalist><button id="reload">새로고침</button><button id="pass">성공 추가</button><button id="fail">실패 추가</button></div><p id="trend"></p><div class="split"><p id="currentStats"></p><p id="priorStats"></p></div><p id="advice"></p><p id="recheck" hidden></p><button id="recover" hidden>이전 전략 복구 검토</button>
 </section><section id="pending" hidden><h2>미확인 기록</h2>
 <div class="row"><select id="turn" aria-label="미확인 기록"></select><button id="success">성공</button><select id="category" aria-label="실패 유형"></select><button id="failure">실패</button><button id="partial">부분 완료</button></div></section><section id="livePanel" hidden><h2>실사용 전략 비교</h2>
 <label>비교할 전략<select id="liveCandidate"></select></label><p id="liveStats"></p><p id="liveHealth" hidden></p><div class="row"><label id="share">후보 전략 비율<select id="percent"><option>10</option><option>25</option><option>50</option></select></label>

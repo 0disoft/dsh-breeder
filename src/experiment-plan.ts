@@ -3,7 +3,7 @@ import { Spending } from './spending'
 import { suiteFor } from './suite'
 import { deployment, type State, digest } from './project-state'
 
-export const numberFlags = ['concurrency', 'seed', 'budget', 'validation-repeats', 'retry-reserve', 'max-requests', 'max-tokens', 'max-cost', 'input-price', 'output-price'] as const
+export const numberFlags = ['concurrency', 'seed', 'budget', 'validation-repeats', 'retry-reserve', 'max-requests', 'max-tokens', 'max-cost', 'input-price', 'output-price', 'optimizer-input-price', 'optimizer-output-price', 'judge-input-price', 'judge-output-price', 'harness-input-price', 'harness-output-price'] as const
 export const modelFlags = ['model', 'optimizer', 'judge'] as const
 type Input = Partial<Record<typeof numberFlags[number] | typeof modelFlags[number] | 'suite' | 'goal' | 'rules' | 'adaptive' | 'portfolio', string>>
 export const nativeEndpoint = 'https://api.deepseek.com/chat/completions'
@@ -29,8 +29,8 @@ export function experimentPlan(input: Input, current?: Settings['current'], proj
   const worker = offline ? undefined : roleConfig('worker', input.model!)
   const roles = worker ? { worker, optimizer: input.optimizer === undefined ? worker : roleConfig('optimizer', input.optimizer),
     judge: input.judge === undefined ? undefined : roleConfig('judge', input.judge) } : undefined
-  if (projectSpec && worker && (worker.endpoint !== nativeEndpoint || !/^[a-zA-Z0-9._-]{1,80}$/.test(worker.model) || input['max-tokens'] || input['max-cost'])) {
-    throw Error('프로젝트 하네스 검증은 기본 DeepSeek 작업 모델과 요청 횟수 제한만 지원합니다.')
+  if (projectSpec && worker && (worker.endpoint !== nativeEndpoint || !/^[a-zA-Z0-9._-]{1,80}$/.test(worker.model))) {
+    throw Error('프로젝트 하네스 검증은 기본 DeepSeek 작업 모델만 지원합니다.')
   }
   const goal = input.goal ?? 'accuracy'
   if (goal !== 'accuracy' && goal !== 'balanced' && goal !== 'economy') throw Error('최적화 목표를 확인하세요.')
@@ -42,7 +42,16 @@ export function experimentPlan(input: Input, current?: Settings['current'], proj
     retryReserve: number('retry-reserve') ?? 1, validationRepeats: number('validation-repeats') ?? 1 }
   if (!Number.isSafeInteger(options.seed)) throw Error('시드는 정수여야 합니다.')
   const limit = requestPlan(options).limit + Number(!!roles?.judge) + 16 * (projectSpec?.focus.length ?? 0)
-  const spending = new Spending({ requests: number('max-requests') ?? limit, tokens: number('max-tokens'),
+  const rates: NonNullable<import('./spending').Limits['rates']> = {}
+  for (const role of ['optimizer','judge','harness'] as const) {
+    const inputPrice = number(role + '-input-price' as typeof numberFlags[number])
+    const outputPrice = number(role + '-output-price' as typeof numberFlags[number])
+    if (inputPrice !== undefined || outputPrice !== undefined) {
+      if (!inputPrice || !outputPrice) throw Error('역할별 입력·출력 단가를 모두 입력하세요.')
+      rates[role] = {inputPrice,outputPrice}
+    }
+  }
+  const spending = new Spending({ rates, requests: number('max-requests') ?? limit, tokens: number('max-tokens'),
     cost: number('max-cost'), inputPrice: number('input-price'), outputPrice: number('output-price') })
   const signature = digest(JSON.stringify({ schema: 3, project: state?.key, revision: state?.revision, deployment: state && deployment(state), options, roles, limits: spending.limits }))
   return { options, roles, spending, signature, limit: offline ? 0 : Math.min(limit, spending.limits.requests) }

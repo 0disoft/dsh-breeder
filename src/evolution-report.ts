@@ -15,19 +15,31 @@ const stopLabels = {
 type ReportData = Evolution & {
   roles?: { worker: { model: string }; optimizer: { model: string }; judge?: { model: string } }
   review?: string
-  spending?: { limits: { inputPrice?: number; outputPrice?: number } }
+  spending?: { ledger?: import('./spending').Ledger; limits: { inputPrice?: number; outputPrice?: number } }
 }
 export function evolutionReport(result: ReportData, offline: boolean) {
   const { options, guided, random, validation, initial } = result
   const { discovery, holdout } = suiteFor(options.suite)
   const { outcome, recommended, search } = assessEvolution(result)
   const skipped = random?.generations.filter(step => step.reused).reduce((sum, step) => sum + step.run.records.length, 0) ?? 0
-  const calls = initial.records.length + (guided?.spent ?? 0) + (random?.spent ?? 0) + (validation?.records.length ?? 0) - skipped +
+  const cached = [initial, ...[guided,random].flatMap(arm => arm?.generations.filter(g => !g.reused).map(g => g.run) ?? [])]
+    .reduce((n,run) => n + run.records.filter(row => row.cached).length, 0)
+  const calls = initial.records.length - cached + (guided?.spent ?? 0) + (random?.spent ?? 0) + (validation?.records.length ?? 0) - skipped +
     (result.screen?.records.length ?? 0) + (result.ablation?.records.length ?? 0)
   const lines = ['# Breeder 세대별 탐색', '', offline ? '고정 응답과 규칙 기반 제안입니다. 모델 성능 측정이 아닙니다.' :
     'API 직접 비교입니다.', '',
     '평가: ' + (options.suite ?? 'smoke') + ' · 시드: ' + options.seed + ' · 탐색·독립 검증 요청: ' + calls + ' · 탐색별 상한: ' + options.budget, '']
   lines.push('목표: ' + (options.goal ?? 'accuracy') + ' · 오프라인 중복 평가 생략: ' + skipped + '건')
+  if (offline) lines.push('오프라인 응답 재사용: ' + cached + '건 · 독립 검증 제외')
+  if (!offline && result.spending?.ledger) {
+    lines.push('', '| 역할 | 요청 | 확인된 입력 | 확인된 출력 | 미확인 요청 | 예상 USD |','|---|---:|---:|---:|---:|---:|')
+    for (const [role,label] of [['worker','작업'],['optimizer','제안'],['judge','평가'],['harness','하네스']] as const) {
+      const row = result.spending.ledger[role]
+      if (!row) continue
+      const cost = row.unknown || row.usd === null ? '미확정' : row.usd.toFixed(6)
+      lines.push('| ' + [label,row.requests,row.input,row.output,row.unknown,cost].join(' | ') + ' |')
+    }
+  }
   if (options.projectSpec) {
     lines.push('프로젝트 검증: ' + options.projectSpec.focus.join(', '))
     for (const row of result.projectCheck?.rows ?? []) {

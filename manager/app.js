@@ -226,6 +226,8 @@ function renderTrend(result) {
   $('advice').textContent = state.mode === 'manual' ? '설정에서 관찰 또는 개선 제안 모드를 선택하세요.' :
     (decline ? '성공률이 10%p 이상 하락했습니다. ' : '') + (tokenSpike ? '토큰 중앙값이 30% 이상 증가했습니다. ' : '') +
     (restore ? restore + ' 전략 복구를 검토하세요.' : suggest ? '새 실험을 권장합니다.' : '')
+  $('recheck').hidden = !result.changes.length
+  if (result.changes.length) $('recheck').textContent = '재실험 제안: ' + result.changes.join(' · ') + ' / ' + ($('cost').textContent || '실험 탭에서 작업 모델을 입력하세요.')
   $('pass').disabled = $('fail').disabled = state.mode === 'manual'
 }
 let offset = 0
@@ -240,7 +242,11 @@ async function cost() {
   $('cost').textContent = ''
   if (!state.strategy || (!scope.demo && !$('model').value.trim())) return
   const plan = await api('plan', parameters())
-  $('cost').textContent = plan.paid ? '최대 ' + plan.limit + '회 · 토큰 사용량에 따라 과금' : '유료 호출 없음'
+  const price = plan.limits.cost ? '예상 비용 상한 $' + plan.limits.cost : '비용 미확정'
+  const scopeLabel = [$('suite').value, ...(plan.focus ?? [])].join(', ')
+  $('cost').textContent = plan.paid ? '최대 ' + plan.limit + '회 · ' + price : '유료 호출 없음'
+  if (liveView?.changes.length) $('recheck').textContent = '재실험 제안: ' + liveView.changes.join(' · ') +
+    ' / 현재 계획: ' + scopeLabel + ' · ' + $('cost').textContent
   return plan
 }
 async function refresh(settings = false) {

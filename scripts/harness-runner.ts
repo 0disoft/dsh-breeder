@@ -1,3 +1,4 @@
+import type { Spending } from '../src/spending'
 import { execFile } from 'node:child_process'
 import { join } from 'node:path'
 import { requireDesktop, hostScript } from './desktop'
@@ -24,7 +25,7 @@ export async function checkIsolation() {
   const probe = await grade({ 'solution.ts': 'function solve(x:number){return typeof process+typeof fetch === "undefinedundefined" ? x+1 : 0}' }, [1])
   if (probe[0].kind !== 'value' || probe[0].value !== 2) throw Error('Isolation unavailable')
 }
-export async function runHarness(tasks: typeof codeTasks, ids: string[], model?: string, concurrency = 1) {
+export async function runHarness(tasks: typeof codeTasks, ids: string[], model?: string, concurrency = 1, spending?: Spending) {
   const rows = []
   let version: string | undefined
   for (const task of tasks) {
@@ -39,14 +40,17 @@ export async function runHarness(tasks: typeof codeTasks, ids: string[], model?:
     }
     async function trial(id: string) {
       const start = Date.now()
-      const job = { lab: true, strategy: id, files: task.files, example: task.example,
+      const inputLimit = spending ? 65536 : undefined
+      const job = { lab: true, inputLimit, strategy: id, files: task.files, example: task.example,
         task: JSON.stringify({ prompt: task.prompt, files: names, example: task.example,
           instructions: 'Edit TypeScript function solve(x) according to the specified input and output. Files share scope in list order, no imports. Up to 8 turns. Return one JSON object per turn: {"op":"read","file":"solution.ts"}, {"op":"test"}, {"op":"write","file":"solution.ts","source":"full file"} or {"op":"done"}.' }),
         ...(model ? { model, approved: true, key: process.env.DEEPSEEK_API_KEY } : { actions: [
           ...names.map(file => ({ op: 'read', file })), { op: 'test' },
           ...names.filter(file => task.answer[file] !== task.files[file]).map(file => ({ op: 'write', file, source: task.answer[file] })), { op: 'test' }, { op: 'done' },
         ] }) }
+      const settle = spending?.reserve(8 * 65536, 8 * 1024, 'harness', 8)
       const result = await child(hostScript, job, model ? 250000 : 20000)
+      settle?.(result.measured?.count === result.requests ? result.measured : null, result.requests)
       const identity = result.host + '/' + result.model
       if (version && version !== identity) throw Error('Host or model changed')
       version = identity

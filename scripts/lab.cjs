@@ -5,6 +5,7 @@ async function respond(job, options, turn) {
   if (!job.model) return { text: JSON.stringify(job.actions[turn - 1] ?? { op: 'done' }), usage: null }
   if (job.approved !== true || !job.key) throw Error('Paid run not approved')
   const messages = options.messages.map(m => ({ role: m.role, content: m.content.map(b => b.text).join(' ') }))
+  if (job.inputLimit && Buffer.byteLength(JSON.stringify(messages)) + 256 > job.inputLimit) throw Error('Harness input budget exceeded')
   const response = await fetch('https://api.deepseek.com/chat/completions', {
     method: 'POST', redirect: 'error', signal: AbortSignal.any([options.signal, AbortSignal.timeout(30000)]),
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + job.key },
@@ -15,6 +16,12 @@ async function respond(job, options, turn) {
   if (!data.model || (job.resolved && job.resolved !== data.model)) throw Error('Model changed')
   job.resolved = data.model
   const usage = data.usage && { inputTokens: data.usage.prompt_tokens, outputTokens: data.usage.completion_tokens }
+  if (usage && [usage.inputTokens,usage.outputTokens].every(n => Number.isSafeInteger(n) && n >= 0)) {
+    const total = job.measured ??= { inputTokens:0, outputTokens:0, count:0 }
+    total.inputTokens += usage.inputTokens
+    total.outputTokens += usage.outputTokens
+    total.count++
+  }
   return { text: data.choices[0].message.content, usage }
 }
 
@@ -41,6 +48,6 @@ async function run(agent, job, reports, createUserMessage) {
     }
   }
   const usage = reports.every(r => r.usage) ? reports.reduce((sum, r) => sum + r.usage.inputTokens + r.usage.outputTokens, 0) : null
-  return { status, files: ws.files, events: ws.events, requests: reports.length, usage, model: job.resolved ?? 'fixture' }
+  return { status, files: ws.files, events: ws.events, requests: reports.length, usage, measured:job.measured, model: job.resolved ?? 'fixture' }
 }
 module.exports = { respond, run }
