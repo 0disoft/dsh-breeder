@@ -42,3 +42,13 @@ test('frontier gap only for positive comparable gaps',()=>{
   expect(gap(.6,.78,.8).closed).toBeCloseTo(.9)
   expect(gap(.8,.9,.7).closed).toBeNull()
 })
+
+test('adaptive review spends extra calls only when needed on simple tasks',async ()=>{
+  const task={...projects[0],prompt:'double',files:{'a.js':'x'},example:[1,2] as [number,number],checks:[]}
+  for (const success of [true,false]) {
+    let calls=0
+    await trial(branches(['solve'],true),task,async ()=>{calls++;return {files:task.files}},
+      async ()=>[{kind:'value',value:success?2:1}],undefined,true)
+    expect(calls).toBe(success?1:2)
+  }
+})

@@ -30,13 +30,13 @@ export function client(config:Model, spending:Spending, send=fetch):Solve {
   }
 }
 
-export type Arm = {id:string; model:string; flow:Workflow; solve:Solve; cost:()=>number}
+export type Arm = {id:string; model:string; flow:Workflow; solve:Solve; cost:()=>number; adaptive?:boolean}
 export async function arena(tasks:Task[],arms:Arm[],grade:Grade,repeats=2) {
-  const rows = []
+  const rows:{arm:string;model:string;task:string;repeat:number;passed:boolean;hash:string;steps:import('./workflow').Step[];cost:number}[] = []
   for (let repeat=0;repeat<repeats;repeat++) for (const task of tasks) {
     for (const arm of repeat%2?[...arms].reverse():arms) {
       const before=arm.cost()
-      const {passed,hash,steps}=await trial(arm.flow,task,arm.solve,grade)
+      const {passed,hash,steps}=await trial(arm.flow,task,arm.solve,grade,undefined,arm.adaptive)
       rows.push({arm:arm.id,model:arm.model,task:task.id,repeat,passed,hash,steps,cost:arm.cost()-before})
     }
   }

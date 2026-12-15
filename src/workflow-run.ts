@@ -16,7 +16,7 @@ export function branches(instructions:string[],review=false):Workflow {
   return {schema:1,nodes}
 }
 
-export async function trial(flow:Workflow, task:Task, solve:Solve, grade:Grade, log?:(step:Step)=>void) {
+export async function trial(flow:Workflow, task:Task, solve:Solve, grade:Grade, log?:(step:Step)=>void, adaptive=false) {
   const {prompt,files,example} = task
   const events = (result:Files) => Object.keys(files).filter(name=>files[name]!==result[name]).map(file=>({op:'write',file}))
   async function test(result:Files, checks:Check[]) {
@@ -28,6 +28,11 @@ export async function trial(flow:Workflow, task:Task, solve:Solve, grade:Grade, 
     if (node.kind==='select') {
       const selected = inputs.find(i=>i.pass) ?? inputs[0]
       return {files:selected.files,pass:selected.pass}
+    }
+    if (adaptive && node.kind==='review') {
+      const passed = await test(inputs[0].files,[example])
+      if (passed && prompt.length<180 && Object.keys(files).length===1) return {files:inputs[0].files,pass:true}
+      if (!passed) node = {...node,instruction:'The public example failed. Trace the mismatch and fix the cause. '+node.instruction}
     }
     const out = await solve(structuredClone({prompt,files:inputs[0]?.files ?? files,example}),node.instruction ?? '',index)
     const names = Object.keys(files)
