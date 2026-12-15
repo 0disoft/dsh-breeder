@@ -109,7 +109,7 @@ test('live mode rejects offline, relabeled and modified records without a matchi
   const dir = join(root, 'receipts', key)
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, digest(source)), '')
-  expect(review(root, key, false, source).recommended).toBe('full')
+  expect(() => review(root, key, false, source)).toThrow('insufficient')
   expect(() => review(root, key, false, source + ' ')).toThrow()
 })
 

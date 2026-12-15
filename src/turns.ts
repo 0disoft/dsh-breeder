@@ -22,17 +22,17 @@ export function classify(text: string) {
   return hits.length === 1 ? hits[0][0] : undefined
 }
 
-export function selection(root: string, cwd: string, inferred?: string) {
+export function selection(root: string, cwd: string, inferred?: string, model?: string) {
   const type = process.env.BREEDER_TASK_TYPE || inferred
   if (type && workTypes.includes(type)) {
     const scoped = readState(root, projectKey(cwd, type))
-    if (scoped.stack.length || scoped.policies?.length) return scoped
+    if (scoped.stack.length || policyFor(root,scoped,model)) return scoped
   }
   return readState(root, projectKey(cwd))
 }
 
 type Event = { type: string; data: {
-  turn?: number; reason?: unknown; usage?: Usage; message?: { source?: { model?: string; provider?: string }; isError?: boolean }
+  model?: string; turn?: number; reason?: unknown; usage?: Usage; message?: { source?: { model?: string; provider?: string }; isError?: boolean }
   isError?: boolean; result?: { isError?: boolean }
 } }
 type Session = { id: string; header?: { cwd?: string } }
@@ -51,7 +51,7 @@ export function observeTurns(root: string, routes = new Map<string, string>(), p
         applied.delete(id)
         const cwd = session.header?.cwd
         if (!cwd || !isAbsolute(cwd)) return
-        const state = selection(root, cwd, routes.get(id))
+        const state = selection(root, cwd, routes.get(id), data.model)
         active(state)
         pinned.set(id, state)
         const pref = settings(root, state.key)
@@ -88,7 +88,7 @@ export function observeTurns(root: string, routes = new Map<string, string>(), p
       } else if (type === 'turn/end') {
         turns.delete(id)
         const choice = applied.get(id)
-        const current = selection(root, session.header?.cwd ?? '', routes.get(id))
+        const current = selection(root, session.header?.cwd ?? '', routes.get(id), choice?.model ?? row.model)
         if (current.key !== key || current.revision !== row.revision || active(current) !== row.strategy) return
         const reason = data.reason && typeof data.reason === 'object' && 'kind' in data.reason ? data.reason.kind : null
         row.reason = reason === 'completed' || reason === 'aborted' || reason === 'error' || reason === 'max-tokens' || reason === 'blocked' ? reason : 'unknown'

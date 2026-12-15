@@ -1,3 +1,4 @@
+import type { Objective } from './objective'
 import type { Run, Strategy } from './benchmark'
 import { validationMetrics, successes } from './evaluation'
 import { documentFor, editsFor, type Choice } from './strategy'
@@ -6,11 +7,12 @@ import { measure, failureGroups } from './population'
 type Score = ReturnType<typeof validationMetrics>[number]
 
 // Offline timings are fixture overhead, not model performance.
-export function shortlist(scores: Score[], replay: boolean, limit: number) {
+export function shortlist(scores: Score[], replay: boolean, limit: number, options: Objective = {}) {
   const pool = scores.filter(a => a.passed && !scores.some(b => {
     if (b.passed < a.passed || (b.passAll ?? 0) < (a.passAll ?? 0)) return false
     const better = b.passed > a.passed || (b.passAll ?? 0) > (a.passAll ?? 0)
     if (replay) return better
+    if (options.goal === 'cost' && (b.usdPerPass === null || a.usdPerPass === null || b.usdPerPass > a.usdPerPass)) return false
     if (a.tokensPerPass === null || b.tokensPerPass === null) return false
     return b.tokensPerPass <= a.tokensPerPass && b.p95 <= a.p95 &&
       (better || b.tokensPerPass < a.tokensPerPass || b.p95 < a.p95)
@@ -23,6 +25,7 @@ export function shortlist(scores: Score[], replay: boolean, limit: number) {
   best('정확도', s => s.passed)
   best('반복 안정성', s => s.passAll)
   if (!replay) {
+    if (options.goal === 'cost') best('비용', s => s.usdPerPass === null ? null : -s.usdPerPass)
     best('성공당 토큰', s => s.tokensPerPass === null ? null : -s.tokensPerPass)
     best('지연 시간', s => -s.p95)
     // Equal weight for each objective, using ranks to avoid mixing units.
@@ -34,18 +37,18 @@ export function shortlist(scores: Score[], replay: boolean, limit: number) {
   return { leaders, ids: ids.slice(0, limit) }
 }
 
-export function screenIds(steps: {run: Run; candidate: Choice}[], replay: boolean) {
+export function screenIds(steps: {run: Run; candidate: Choice}[], replay: boolean, options: Objective = {}) {
   const scores = new Map<Strategy, Score>()
   for (const {run, candidate} of steps) {
     if (run.pruned || scores.has(candidate.id)) continue
-    const [score] = validationMetrics(run, candidate.id)
+    const [score] = validationMetrics(run, candidate.id, options.prices)
     if (score) scores.set(candidate.id, score)
   }
-  return shortlist([...scores.values()], replay, 8).ids
+  return shortlist([...scores.values()], replay, 8, options).ids
 }
 
-export function finalists(screen: Run, replay: boolean) {
-  return shortlist(validationMetrics(screen, screen.config.strategies[0]), replay, 5)
+export function finalists(screen: Run, replay: boolean, options: Objective = {}) {
+  return shortlist(validationMetrics(screen, screen.config.strategies[0],options.prices), replay, 5, options)
 }
 
 export function removals(id: Strategy) {

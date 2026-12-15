@@ -15,6 +15,11 @@ test('review package excludes private fields and is never local approval evidenc
   expect(Object.keys(bundle)).toHaveLength(6)
   expect(summary(bundle).meta.version).toBe('1.9.0')
   expect(summary(bundle).rows[0].tokens).toBeNull()
+  const altered = structuredClone(bundle)
+  altered['evaluation-summary.json'][0].passed++
+  expect(() => summary(altered)).toThrow()
+  altered['manifest.json'].format = 'breeder-review-v1'
+  expect(summary(altered).meta.format).toBe('breeder-review-v1')
   expect(JSON.stringify(bundle)).not.toContain('private-')
   expect(() => review(tmpdir(),digest('test'),true,JSON.stringify(bundle))).toThrow()
   const other = experimentBundle({...record,version:'1.8.0'})!

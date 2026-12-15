@@ -64,8 +64,13 @@ export function apply(ctx: Context & Parameters<typeof applyTrial>[0], trial?: P
       const cwd = session?.header?.cwd
       if (!cwd || !isAbsolute(cwd)) return ''
       try {
-        const state = pinned.get(session.id) ?? selection(root, cwd, routes.get(session.id))
         const model = modelKey(modelSelection?.model, modelSelection?.provider)
+        const start = starts.get(session.id)
+        if (model && start && !applied.has(session.id)) {
+          const resolved = selection(root,cwd,routes.get(session.id),model)
+          if (resolved.key !== pinned.get(session.id)?.key) observe(session,{...start,data:{...start.data,model}})
+        }
+        const state = pinned.get(session.id) ?? selection(root, cwd, routes.get(session.id),model)
         const prior = applied.get(session.id)
         if (prior && prior.model !== model) return ''
         if (prior) return strategies[prior.strategy]

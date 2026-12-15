@@ -20,7 +20,8 @@ type ReportData = Evolution & {
 export function evolutionReport(result: ReportData, offline: boolean) {
   const { options, guided, random, validation, initial } = result
   const { discovery, holdout } = suiteFor(options.suite)
-  const { outcome, recommended, search } = assessEvolution(result)
+  const assessment = assessEvolution({...result, options:{...options,replay:offline}})
+  const { outcome, recommended, search, confidence } = assessment
   const skipped = random?.generations.filter(step => step.reused).reduce((sum, step) => sum + step.run.records.length, 0) ?? 0
   const cached = [initial, ...[guided,random].flatMap(arm => arm?.generations.filter(g => !g.reused).map(g => g.run) ?? [])]
     .reduce((n,run) => n + run.records.filter(row => row.cached).length, 0)
@@ -81,7 +82,8 @@ export function evolutionReport(result: ReportData, offline: boolean) {
     }
     lines.push('')
   }
-  const decision = {
+  lines.push('검증 상태: ' + confidence)
+  const decision = 'provisional' in assessment ? '추가 검증 필요: ' + assessment.provisional + ' · 표준 세트 2회 이상 권장' : {
     pending: '판정 보류', recommend: '예비 추천: ' + recommended, current: '우위 없음 · 현재 프로젝트 전략 유지',
     fixed: '우위 없음 · 고정 조합 유지', baseline: '기본 전략 유지',
   }[outcome]
@@ -96,7 +98,7 @@ export function evolutionReport(result: ReportData, offline: boolean) {
   if (failures.length) lines.push('평가 오류: ' + failures.join(', '))
   if (outcome !== 'pending' && validation) {
     if (result.screen) {
-      const { leaders, ids } = finalists(result.screen, offline)
+      const { leaders, ids } = finalists(result.screen, offline, options)
       lines.push('## 다목적 탐색 · 중간 검증', '', '후보 ' + result.screen.config.strategies.length + '개 · 2회 반복 · 선발: ' + (ids.join(', ') || '없음'))
       for (const [goal, id] of Object.entries(leaders)) lines.push('- ' + goal + ': ' + id)
     }
@@ -125,7 +127,7 @@ export function evolutionReport(result: ReportData, offline: boolean) {
       const count = validation.records.filter(row => row.strategy === id && row.status === 'pass').length
       lines.push('- ' + id + ': ' + count + '/' + total + ' (' + (count / total * 100).toFixed(1) + '%)')
     }
-    const candidate = recommended ?? guided!.best
+    const candidate = recommended ?? ('provisional' in assessment ? assessment.provisional : undefined) ?? guided!.best
     const reference = options.current ?? 'baseline'
     const alternatives = frontier(validation, reference, offline)
     lines.push('', '회귀 없는 파레토 후보 (비교용): ' + (alternatives.map(m => m.strategy).join(', ') || '없음'))
@@ -152,7 +154,7 @@ export function evolutionReport(result: ReportData, offline: boolean) {
     lines.push('', candidate + ' − ' + reference + ': ' + pp(stats.delta) + ' · 개선 ' + stats.wins + '개 · 퇴보 ' + stats.losses + '개',
       '과제 단위 95% 부트스트랩 구간: ' + pp(stats.lower) + ' ~ ' + pp(stats.upper))
     if (offline) lines.push('고정 응답으로 실제 모델의 신뢰도를 추정할 수 없습니다.')
-    if (repeats < 2 || stats.tasks.size < 8 || stats.lower <= 0) lines.push('추가 검증 필요: 표본 부족 또는 개선 불확실')
+    if (confidence === 'promising' || confidence === 'insufficient') lines.push('추가 검증 필요: 표본 부족 또는 개선 불확실')
     lines.push('', '| 과제 | ' + reference + ' | ' + candidate + ' |', '|---|---:|---:|')
     for (const [id, t] of stats.tasks) lines.push('| ' + id + ' | ' + t.reference + '/' + repeats + ' | ' + t.candidate + '/' + repeats + ' |')
   }

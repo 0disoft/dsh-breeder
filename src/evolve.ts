@@ -9,10 +9,12 @@ import { editsFor, compose, actions, baseOf, conditions, ruleChoice, choicesFor,
 export type { Choice } from './strategy'
 import { selectParents, measure, failureGroups } from './population'
 const fixed = 'combined'
-export type Goal = 'accuracy' | 'balanced' | 'economy'
+import { benefit, type Objective, type Goal } from './objective'
+import { validationMetrics } from './evaluation'
+export type { Goal } from './objective'
 export type Feedback = { previousAttempts?: ReturnType<typeof attempt>[]; rules?: { conditions: typeof conditions; actions: typeof actions }; goal?: Goal; projectTasks?: string[]; current: Strategy; failures: Record<string, number>; categories?: Record<string, number>; choices: Choice[] }
 export type Propose = (input: Feedback) => Promise<{ id: unknown; steps?: unknown; when?: unknown; action?: unknown; usage: Usage | null }>
-export type Settings = { portfolio?: boolean; adaptive?: boolean; concurrency?: number; goal?: Goal; rules?: boolean; replay?: boolean; projectSpec?: ProjectSpec; seed: number; budget: number; timeoutMs: number; current?: Strategy; suite?: Suite; retryReserve?: number; validationRepeats?: number }
+export type Settings = Objective & { portfolio?: boolean; adaptive?: boolean; concurrency?: number; goal?: Goal; rules?: boolean; replay?: boolean; projectSpec?: ProjectSpec; seed: number; budget: number; timeoutMs: number; current?: Strategy; suite?: Suite; retryReserve?: number; validationRepeats?: number }
 
 type Generation = {
   effect?: ReturnType<typeof attempt>
@@ -161,14 +163,15 @@ export async function evolve(options: Settings, execute: TrialDriver, propose: P
       tried.add(baseOf(candidate.id))
       const score = measure(run, candidate.id)
       const prior = measure(bestRun, arm.best)
-      const cheaper = score.tokens !== null && prior.tokens !== null && prior.tokens > 0 && score.tokens <= prior.tokens * 0.9
-      if (options.goal && options.goal !== 'accuracy' && cheaper && passed.size > 0 && passed.size === previous.size && covers(passed, previous) &&
-          (options.goal === 'economy' || score.elapsed <= prior.elapsed * 1.1)) step.improved = true
+      const nextMetric = validationMetrics(run,candidate.id,options.prices)[0]
+      const priorMetric = validationMetrics(bestRun,arm.best,options.prices).find(m => m.strategy === arm.best)!
+      if (options.goal !== 'stability' && passed.size === previous.size && covers(passed,previous) &&
+          benefit(nextMetric,priorMetric,options)) step.improved = true
       scores.push(score)
       step.parents = selectParents(scores, step.improved ? candidate.id : arm.best)
       step.tokens = score.tokens === null || prior.tokens === null ? null : score.tokens - prior.tokens
       step.elapsed = score.elapsed - prior.elapsed
-      step.reason = step.improved ? (passed.size > previous.size ? '성공 증가' : '동일 성공 · 토큰 절감') : !covers(passed, previous) ? '기존 성공 손실' : '추가 성공 없음'
+      step.reason = step.improved ? (passed.size > previous.size ? '성공 증가' : '동일 성공 · 목표 개선') : !covers(passed, previous) ? '기존 성공 손실' : '추가 성공 없음'
       if (step.improved) {
         arm.best = candidate.id
         bestRun = run
@@ -196,11 +199,11 @@ export async function evolve(options: Settings, execute: TrialDriver, propose: P
       phase, strategies, concurrency: options.concurrency, seed, timeoutMs, repeats: 2,
       maxRuns: strategies.length * discovery.length * 2 + (options.retryReserve ?? 1),
     }, execute, progress)
-    const shortlist = screenIds([...result.guided.generations, ...result.random.generations], !!options.replay)
+    const shortlist = screenIds([...result.guided.generations, ...result.random.generations], !!options.replay, options)
     if (shortlist.length) {
       result.screen = await repeat('screen', shortlist)
       if (groupTrials(result.screen).incomplete) return result
-      for (const id of screened(result.screen, !!options.replay).ids) finalists.add(id)
+      for (const id of screened(result.screen, !!options.replay, options).ids) finalists.add(id)
     }
     const subject = result.guided.best
     const variants = removals(subject)

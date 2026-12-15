@@ -6,10 +6,10 @@ async function respond(job, options, turn) {
   if (job.approved !== true || !job.key) throw Error('Paid run not approved')
   const messages = options.messages.map(m => ({ role: m.role, content: m.content.map(b => b.text).join(' ') }))
   if (job.inputLimit && Buffer.byteLength(JSON.stringify(messages)) + 256 > job.inputLimit) throw Error('Harness input budget exceeded')
-  const response = await fetch('https://api.deepseek.com/chat/completions', {
+  const response = await fetch(job.relay || 'https://api.deepseek.com/chat/completions', {
     method: 'POST', redirect: 'error', signal: AbortSignal.any([options.signal, AbortSignal.timeout(30000)]),
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + job.key },
-    body: JSON.stringify({ model: job.model, messages, max_tokens: 1024, thinking: { type: 'disabled' }, response_format: { type: 'json_object' } }),
+    body: JSON.stringify(job.relay ? {turn,messages} : { model: job.model, messages, max_tokens: 1024, thinking: { type: 'disabled' }, response_format: { type: 'json_object' } }),
   })
   if (!response.ok) throw Error('Provider failure: ' + response.status)
   const data = await response.json()

@@ -2,13 +2,33 @@ export function summary(bundle) {
   const meta = bundle?.['manifest.json']
   const rows = bundle?.['evaluation-summary.json']
   const number = n => n === null || (Number.isFinite(n) && n >= 0)
-  if (meta?.format !== 'breeder-review-v1' || typeof meta.version !== 'string' || meta.version.length > 32 ||
+  if (!['breeder-review-v1','breeder-review-v2'].includes(meta?.format) || typeof meta.version !== 'string' || meta.version.length > 32 ||
       !['smoke','standard','repair'].includes(meta.suite) || !/^[a-f0-9]{64}$/.test(meta.conditions) ||
       !Array.isArray(rows) || !rows.length || rows.length > 32 || rows.some(row => !row ||
         typeof row.strategy !== 'string' || row.strategy.length > 160 || !Number.isSafeInteger(row.total) || row.total < 1 ||
         !Number.isSafeInteger(row.passed) || row.passed < 0 || row.passed > row.total ||
         ![row.tokens,row.p95,row.regression].every(number) || row.regression > 1)) {
     throw Error('유효한 Breeder 비교 패키지를 선택하세요.')
+  }
+  if (meta.format === 'breeder-review-v2') {
+    const results = bundle['results.jsonl'].split('\n').map(line => JSON.parse(line))
+    const fail = () => { throw Error('개별 결과와 요약이 일치하지 않습니다.') }
+    const ids = new Set(rows.map(row => row.strategy))
+    if (ids.size !== rows.length || !ids.has(meta.reference) || results.some(r => !ids.has(r.strategy))) fail()
+    const key = r => r.task + ':' + r.repeat
+    const prior = new Set(results.filter(r => r.strategy === meta.reference && !r.retry && r.passed).map(key))
+    for (const row of rows) {
+      const trials = results.filter(r => r.strategy === row.strategy)
+      const final = trials.filter(r => !r.retry)
+      const losses = final.filter(r => prior.has(key(r)) && !r.passed).length
+      const times = new Map()
+      for (const trial of trials) times.set(key(trial),(times.get(key(trial)) ?? 0) + trial.elapsedMs)
+      const p95 = trials.every(t => Number.isFinite(t.elapsedMs)) ? [...times.values()].sort((a,b) => a-b)[Math.ceil(times.size * .95)-1] : null
+      const tokens = row.passed && trials.every(t => Number.isFinite(t.tokens)) ? trials.reduce((n,t) => n+t.tokens,0)/row.passed : null
+      if (final.length !== row.total || new Set(final.map(key)).size !== row.total || times.size !== row.total ||
+          final.filter(r => r.passed).length !== row.passed || row.tokens !== tokens || row.p95 !== p95 ||
+          row.regression !== (prior.size ? losses / prior.size : null)) fail()
+    }
   }
   return { meta, rows }
 }
@@ -23,8 +43,8 @@ export function comparison({ $, api, bind, download }) {
     $('compatibility').textContent = ''
     if (!local) return
     const base = summary(local)
-    if (other) $('compatibility').textContent = other.meta.conditions === base.meta.conditions ?
-      '검증 조건 일치 · 비교 실험은 참고용입니다.' : '검증 조건이 다릅니다. 성능 차이를 버전 변경의 효과로 볼 수 없습니다.'
+    if (other) $('compatibility').textContent = other.meta.format === 'breeder-review-v2' && base.meta.format === other.meta.format && other.meta.conditions === base.meta.conditions ?
+      '검증 조건 일치 · 비교 실험은 참고용입니다.' : '검증 조건이 다르거나 이전 형식입니다. 성능 차이를 버전 변경의 효과로 볼 수 없습니다.'
     for (const [name,data] of [['기준',base],['비교',other]]) {
       if (!data) continue
       for (const row of data.rows) {

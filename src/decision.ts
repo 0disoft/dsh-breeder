@@ -4,15 +4,16 @@ import type { Strategy } from './benchmark'
 import { compare, consistentHashes, groupTrials, matchesSuite, successes, covers } from './evaluation'
 import { verified } from './project-validation'
 import { suiteFor } from './suite'
-import { measure } from './population'
+import { benefit, evidence, goals } from './objective'
+import { validationMetrics } from './evaluation'
 import { strategies } from './strategy'
 const fixed = 'combined'
 
 export function assessEvolution(result: Evolution) {
   const { options, guided, random, validation, initial } = result
   const { discovery, holdout } = suiteFor(options.suite)
-  const pending = { outcome: 'pending', recommended: null, search: 'inconclusive' } as const
-  if (!validation || validation.pruned || initial.pruned || !guided || !random || !['accuracy','balanced','economy'].includes(options.goal ?? 'accuracy')) return pending
+  const pending = { confidence:'inconclusive', outcome: 'pending', recommended: null, search: 'inconclusive' } as const
+  if (!validation || validation.pruned || initial.pruned || !guided || !random || !goals.includes(options.goal ?? 'accuracy')) return pending
   const runs = [initial, ...guided.generations.map(g => g.run), ...random.generations.map(g => g.run), validation]
   const { screen, ablation } = result
   if (screen) runs.push(screen)
@@ -28,12 +29,12 @@ export function assessEvolution(result: Evolution) {
   if (options.portfolio) {
     const steps = [...guided.generations, ...random.generations]
     if (steps.some(step => step.run.pruned) || !Object.hasOwn(strategies, guided.best)) return pending
-    const shortlist = screenIds(steps, !!options.replay)
+    const shortlist = screenIds(steps, !!options.replay, options)
     const variants = removals(guided.best)
     if (!!shortlist.length !== !!screen || !!variants.length !== !!ablation) return pending
     if (screen) {
       if (screen.pruned || screen.config.phase !== 'screen' || !matchesSuite(screen, ids, shortlist)) return pending
-      for (const id of finalists(screen, !!options.replay).ids) {
+      for (const id of finalists(screen, !!options.replay, options).ids) {
         required.add(id)
         contenders.add(id)
       }
@@ -73,30 +74,27 @@ export function assessEvolution(result: Evolution) {
     guided.spent < random.spent ? 'guided' : 'random'
   // Neither arm owns the recommendation. Require no lost pass against any reference.
   const references = new Set<Strategy>([current, 'baseline', fixed])
-  const goal = options.goal ?? 'accuracy'
-  const costEffective = (candidate: Strategy, reference: Strategy) => {
-    const a = measure(validation, candidate)
-    const b = measure(validation, reference)
-    return a.passed > 0 && a.tokens !== null && b.tokens !== null && b.tokens > 0 && a.tokens <= b.tokens * 0.9 &&
-      (goal === 'economy' || a.elapsed <= b.elapsed * 1.1)
-  }
+  const metrics = validationMetrics(validation,current,options.prices)
+  const metric = (id:Strategy) => metrics.find(m => m.strategy === id)!
+  let regression = false
   const candidates = [...contenders].filter(candidate => {
     if (candidate === current) return false
     const comparisons = [...references].map(id => compare(pairs, candidate, id))
-    if (comparisons.some(delta => delta.losses > 0)) return false
-    if (comparisons.every(delta => delta.wins > 0)) return true
-    return goal !== 'accuracy' && !options.replay && compare(pairs, candidate, current).wins === 0 && costEffective(candidate, current)
+    if (comparisons.some(delta => delta.losses > 0)) { regression = true; return false }
+    if (!benefit(metric(candidate),metric(current),options)) return false
+    return options.goal && !['accuracy','balanced'].includes(options.goal) ||
+      comparisons.every(delta => delta.wins > 0) || (options.goal === 'balanced' && !compare(pairs,candidate,current).wins)
   })
-  // A tie without a measured cost advantage is not evidence for switching.
-  const winners = candidates.filter(a => candidates.every(b => {
-    if (a === b) return true
-    const delta = compare(pairs, a, b)
-    return delta.wins > delta.losses || (!delta.wins && !delta.losses && goal !== 'accuracy' && !options.replay && costEffective(a,b))
-  }))
+  const winners = candidates.filter(a => candidates.every(b => a === b || benefit(metric(a),metric(b),options)))
   const recommended = winners.length === 1 ? winners[0] : null
+  const confidence = recommended ? evidence(validation,recommended,current,options,contenders.size) :
+    !candidates.length && regression ? 'regression' : 'inconclusive'
+  if (recommended && options.replay === false && confidence !== 'verified') {
+    return { outcome:'current' as const, confidence, recommended:null, provisional:recommended, search }
+  }
   if (recommended && options.projectSpec && !verified(options.projectSpec, result.projectCheck, current, recommended)) return pending
-  if (recommended) return { outcome: 'recommend' as const, recommended, search }
-  if (options.current) return { outcome: 'current' as const, recommended: null, search }
+  if (recommended) return { confidence, outcome: 'recommend' as const, recommended, search }
+  if (options.current) return { confidence, outcome: 'current' as const, recommended: null, search }
   const fallback = compare(pairs, fixed, 'baseline')
-  return { outcome: fallback.losses ? 'baseline' as const : 'fixed' as const, recommended: null, search }
+  return { confidence, outcome: fallback.losses ? 'baseline' as const : 'fixed' as const, recommended: null, search }
 }

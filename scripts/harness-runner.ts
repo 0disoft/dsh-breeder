@@ -1,3 +1,4 @@
+import { harnessRelay } from './harness-relay'
 import type { Spending } from '../src/spending'
 import { execFile } from 'node:child_process'
 import { join } from 'node:path'
@@ -40,17 +41,17 @@ export async function runHarness(tasks: typeof codeTasks, ids: string[], model?:
     }
     async function trial(id: string) {
       const start = Date.now()
-      const inputLimit = spending ? 65536 : undefined
-      const job = { lab: true, inputLimit, strategy: id, files: task.files, example: task.example,
+      const key = process.env.DEEPSEEK_API_KEY
+      if (model && !key) throw Error('Missing API key')
+      const relay = model && spending ? harnessRelay(model,key!,spending) : undefined
+      const job = { lab: true, relay:relay?.url, strategy: id, files: task.files, example: task.example,
         task: JSON.stringify({ prompt: task.prompt, files: names, example: task.example,
           instructions: 'Edit TypeScript function solve(x) according to the specified input and output. Files share scope in list order, no imports. Up to 8 turns. Return one JSON object per turn: {"op":"read","file":"solution.ts"}, {"op":"test"}, {"op":"write","file":"solution.ts","source":"full file"} or {"op":"done"}.' }),
-        ...(model ? { model, approved: true, key: process.env.DEEPSEEK_API_KEY } : { actions: [
+        ...(model ? { model, approved: true, key: relay?.token ?? key } : { actions: [
           ...names.map(file => ({ op: 'read', file })), { op: 'test' },
           ...names.filter(file => task.answer[file] !== task.files[file]).map(file => ({ op: 'write', file, source: task.answer[file] })), { op: 'test' }, { op: 'done' },
         ] }) }
-      const settle = spending?.reserve(8 * 65536, 8 * 1024, 'harness', 8)
-      const result = await child(hostScript, job, model ? 250000 : 20000)
-      settle?.(result.measured?.count === result.requests ? result.measured : null, result.requests)
+      const result = await child(hostScript, job, model ? 250000 : 20000).finally(() => relay?.close())
       const identity = result.host + '/' + result.model
       if (version && version !== identity) throw Error('Host or model changed')
       version = identity

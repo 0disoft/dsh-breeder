@@ -28,7 +28,8 @@ export function review(root: string, key: string, demo: boolean, source: string)
   const spec = validationPlan(root, key)?.spec
   if (JSON.stringify(spec) !== JSON.stringify(run.options.projectSpec)) throw Error('프로젝트 사례가 다릅니다. 다시 실험하세요.')
   const { discovery, holdout } = suiteFor(run.options.suite)
-  const { recommended, outcome } = assessEvolution(run)
+  const { recommended, outcome, confidence } = assessEvolution({...run,options:{...run.options,replay:demo}})
+  if (!demo && confidence !== 'verified') throw Error('적용 불가: ' + confidence)
   const validation = run.validation
   if (!run.guided || !run.random || !validation || !recommended) throw new Error('적용 불가: ' + outcome)
   if (run.initial.pruned || validation.pruned) throw Error('Incomplete validation')

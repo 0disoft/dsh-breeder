@@ -1,3 +1,4 @@
+import { goals, type Goal } from './objective'
 import { requestPlan, type Settings } from './evolve'
 import { Spending } from './spending'
 import { suiteFor } from './suite'
@@ -33,11 +34,16 @@ export function experimentPlan(input: Input, current?: Settings['current'], proj
     throw Error('프로젝트 하네스 검증은 기본 DeepSeek 작업 모델만 지원합니다.')
   }
   const goal = input.goal ?? 'accuracy'
-  if (goal !== 'accuracy' && goal !== 'balanced' && goal !== 'economy') throw Error('최적화 목표를 확인하세요.')
+  if (!goals.includes(goal as Goal)) throw Error('최적화 목표를 확인하세요.')
   if (input.rules !== undefined && !['on', 'off'].includes(input.rules)) throw Error('규칙 생성 설정을 확인하세요.')
   if (input.adaptive !== undefined && !['on','off'].includes(input.adaptive)) throw Error('Invalid search mode')
   if (input.portfolio !== undefined && !['on','off'].includes(input.portfolio)) throw Error('Invalid portfolio mode')
-  const options: Settings = { portfolio: input.portfolio === 'on', adaptive: input.adaptive === 'on', concurrency: number('concurrency') ?? 1, goal, rules: input.rules === 'on', replay: offline, projectSpec, suite, current, timeoutMs: offline ? 10000 : 30000, seed: number('seed') ?? 42,
+  const inputPrice = number('input-price'), outputPrice = number('output-price')
+  const prices = inputPrice && outputPrice ? {inputPrice,outputPrice} : undefined
+  if (goal === 'cost' && !prices) throw Error('비용 목표에는 작업 모델의 입력·출력 단가가 필요합니다.')
+  if (offline && ['speed','cost'].includes(goal)) throw Error('속도·비용 목표는 실제 모델에서만 사용할 수 있습니다.')
+  if (goal === 'stability' && (number('validation-repeats') ?? 1) < 2) throw Error('안정성 목표는 검증을 2회 이상 반복하세요.')
+  const options: Settings = { prices, portfolio: input.portfolio === 'on', adaptive: input.adaptive === 'on', concurrency: number('concurrency') ?? 1, goal:goal as Goal, rules: input.rules === 'on', replay: offline, projectSpec, suite, current, timeoutMs: offline ? 10000 : 30000, seed: number('seed') ?? 42,
     budget: number('budget') ?? (suiteFor(suite).discovery.length + 1) * 3,
     retryReserve: number('retry-reserve') ?? 1, validationRepeats: number('validation-repeats') ?? 1 }
   if (!Number.isSafeInteger(options.seed)) throw Error('시드는 정수여야 합니다.')
