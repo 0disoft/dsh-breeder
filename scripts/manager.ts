@@ -8,13 +8,15 @@ import { join, isAbsolute } from 'node:path'
 import { version } from '../package.json'
 import { digest, active, deployment, projectKey, readState, storage } from '../src/project-state'
 import { approve, review, rollback, rollbackPlan } from '../src/project'
-import { preferences, updatePreferences, trend, addOutcome, confirmOutcome, enabled } from '../src/management'
+import { preferences, updatePreferences, trend, addOutcome, recordConfirmation, appendOutcome, enabled } from '../src/management'
 import { strategies } from '../src/index'
+import { outcomeIndex } from './outcome-index'
 import { catalog, runDir } from './catalog'
 import { experimentPlan, numberFlags, modelFlags } from '../src/experiment-plan'
 import { evolutionReport } from '../src/evolve'
 
 const base = join(import.meta.dir, '..')
+const outcomes = outcomeIndex()
 const index = catalog()
 index.rebuild()
 const secret = randomUUID()
@@ -45,6 +47,8 @@ function source(id: string, key: string, demo: boolean) {
 }
 
 function api(data: Record<string, any>) {
+  if (!data || typeof data.action !== 'string' || ['id','type','model','approval','category'].some(field =>
+    data[field] !== undefined && typeof data[field] !== 'string')) throw Error('잘못된 관리 요청입니다.')
   if (data.api !== 1) throw Error('관리 화면을 새로고침하세요.')
   const { action, demo, model, type, suite, id, approval } = data
   if (action === 'recent') return { paths: index.recent() }
@@ -59,9 +63,7 @@ function api(data: Record<string, any>) {
   if (action === 'progress') return { running: job.running, status: job.scope === scope ? job.status : job.running ? '다른 프로젝트 실험 중' : '대기 중' }
   if (action === 'status') {
     if (data.remember === true) index.remember(path)
-    const pref = preferences(root, key)
-    const models = [...new Set(pref.outcomes.map(row => row.model).reverse())]
-    const selected = model || models[0] || ''
+    const { pref, models, selected } = outcomes.load(root,key,model)
     const pending = pref.outcomes.filter(row => row.source === 'session' && row.status === 'unknown' && row.model === selected).reverse()
     let strategy
     try { strategy = active(state) } catch { /* keep rollback accessible */ }
@@ -139,9 +141,9 @@ function api(data: Record<string, any>) {
     }
   } else if (action === 'outcome') {
     if (data.revision !== state.revision) throw Error('전략이 변경됐습니다. 새로고침하세요.')
-    updatePreferences(root, key, value => addOutcome(value, state, model, data.passed))
+    appendOutcome(root, key, value => addOutcome(value, state, model, data.passed))
   } else if (action === 'confirm') {
-    updatePreferences(root, key, value => confirmOutcome(value, id, data.status, data.category))
+    recordConfirmation(root, key, id, data.status, data.category)
   } else if (action === 'export') {
     const pref = preferences(root,key)
     for (const test of pref.comparisons ?? []) delete test.secret

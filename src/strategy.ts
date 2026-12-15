@@ -135,7 +135,7 @@ export function compose(base: Choice, steps: unknown): Choice | undefined {
     const tokens = doc.steps.map(s => s.when ? s.when + '.' + s.action : s.action)
     const id = (base.id.startsWith('doc:') ? 'doc:' + baseOf(base.id) + ':~' + tokens.join('-') :
       'doc:' + base.id + ':' + changes.join(':')) as Id
-    if (strategies[id] === instruction) return { ...base, id, instruction, changes: [...base.changes, ...changes] }
+    if (strategies[id] === instruction) return { ...base, operation: 'compose', id, instruction, changes: [...base.changes, ...changes] }
   } catch { return }
 }
 export function ruleChoice(base: Choice, when: unknown, action: unknown): Choice | undefined {
@@ -143,14 +143,15 @@ export function ruleChoice(base: Choice, when: unknown, action: unknown): Choice
   if (base.id.startsWith('doc:')) return compose(base, [{ phase: 'after-edit', when, action }])
   const id: Id = `rule:${base.id}:${when}:${action}`
   if (!Object.hasOwn(strategies, id)) return
-  return { ...base, id, instruction: strategies[id], changes: [...base.changes, when + ' → ' + action] }
+  return { ...base, operation: 'compose', id, instruction: strategies[id], changes: [...base.changes, when + ' → ' + action] }
 }
 
 export function strategyDefinition(id: Id) {
   return JSON.stringify([documentFor(id), strategies[id]])
 }
 
-export type Choice = { id: Id; parents: Id[]; instruction: string; changes: string[] }
+export type Operation = 'add' | 'remove' | 'swap' | 'crossover' | 'compose' | 'mutate'
+export type Choice = { operation?: Operation; id: Id; parents: Id[]; instruction: string; changes: string[] }
 
 export function choicesFor(parents: Id[], tried: Set<Id>) {
   const choices: Choice[] = []
@@ -174,7 +175,7 @@ export function choicesFor(parents: Id[], tried: Set<Id>) {
     }
     const base = strategySpecs[sources[0]]
     const changes = fields.filter(field => child[field] !== base[field]).map(field => field + ':' + base[field] + '→' + child[field])
-    choices.push({ id, parents: sources, changes, instruction: strategies[id] })
+    choices.push({ operation: sources.length > 1 ? 'crossover' : 'mutate', id, parents: sources, changes, instruction: strategies[id] })
     used.add(strategies[id])
   }
   return choices
@@ -185,7 +186,7 @@ export function editsFor(parent: Id, partners: Id[], tried: Set<Id>) {
   const steps = documentFor(parent).steps
   const seen = new Set([...tried, parent].map(id => strategies[id]))
   const choices: Choice[] = []
-  function offer(next: Step[], change: string, other?: Id) {
+  function offer(operation: Operation, next: Step[], change: string, other?: Id) {
     const instruction = compileDocument({ schema: 3, steps: next })
     if (seen.has(instruction)) return
     const code = fields.map(field => next.find(s => clauses.get(s.action)?.field === field)?.action.slice(-1) ?? '0').join('')
@@ -193,25 +194,25 @@ export function editsFor(parent: Id, partners: Id[], tried: Set<Id>) {
     const tokens = next.map(s => s.when ? s.when + '.' + s.action : s.action)
     const id: Id = strategies[base] === instruction ? base : ('doc:' + base + ':~' + tokens.join('-')) as Id
     if (strategies[id] !== instruction) return
-    choices.push({ id, instruction, changes: [change], parents: other ? [parent,other] : [parent] })
+    choices.push({ operation, id, instruction, changes: [change], parents: other ? [parent,other] : [parent] })
     seen.add(instruction)
   }
   for (const [i, step] of steps.entries()) {
-    offer(steps.filter((_, j) => i !== j), '제거: ' + step.action)
+    offer('remove', steps.filter((_, j) => i !== j), '제거: ' + step.action)
     if (i && steps[i-1].phase === step.phase) {
       const swapped = steps.slice()
       swapped.splice(i-1, 2, step, steps[i-1])
-      offer(swapped, '순서 변경: ' + step.action)
+      offer('swap', swapped, '순서 변경: ' + step.action)
     }
   }
   const key = (s: Step) => s.when ? 'when:' + s.when : clauses.get(s.action)!.field
   const used = new Set(steps.map(key))
   for (const other of partners) {
     const extra = documentFor(other).steps.filter(step => !used.has(key(step)))
-    if (extra.length) offer([...steps, ...extra], '교차: ' + other, other)
+    if (extra.length) offer('crossover', [...steps, ...extra], '교차: ' + other, other)
   }
   for (const [action, clause] of clauses) {
-    if (!used.has(clause.field)) offer([...steps,{phase: clause.phase,action}], '추가: ' + action)
+    if (!used.has(clause.field)) offer('add', [...steps,{phase: clause.phase,action}], '추가: ' + action)
   }
   return choices
 }

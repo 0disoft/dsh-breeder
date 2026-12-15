@@ -2,7 +2,7 @@ import { assignment } from './live'
 import { randomUUID } from 'node:crypto'
 import { isAbsolute } from 'node:path'
 import { active, deployment, type State, digest, projectKey, readState, workTypes } from './project-state'
-import { enabled, preferences, updatePreferences, type Outcome } from './management'
+import { enabled, settings, appendOutcome, type Outcome } from './management'
 import { strategies, type Usage } from './index'
 
 export function classify(text: string) {
@@ -48,7 +48,7 @@ export function observeTurns(root: string, routes = new Map<string, string>(), p
         const state = selection(root, cwd, routes.get(id))
         active(state)
         pinned.set(id, state)
-        const pref = preferences(root, state.key)
+        const pref = settings(root, state.key)
         if (!enabled(pref)) return
         const strategy = active(state)
         const row: Outcome = { id: randomUUID(), deployment: deployment(state), at: Date.now(), revision: state.revision, strategy,
@@ -83,7 +83,7 @@ export function observeTurns(root: string, routes = new Map<string, string>(), p
         if (!entry.messages) row.tokens = null
         row.model ||= '(unknown)'
         row.durationMs = Math.max(0, Date.now() - row.at)
-        updatePreferences(root, key, value => {
+        appendOutcome(root, key, value => {
           if (!enabled(value) || value.consentId !== entry.consentId) throw Error('Observation disabled')
           if (choice) {
             const live = assignment(value,current,id,choice.model)

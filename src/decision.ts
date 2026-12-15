@@ -1,0 +1,80 @@
+import type { Evolution } from './evolve'
+import type { Strategy } from './benchmark'
+import { compare, consistentHashes, groupTrials, matchesSuite, successes, covers } from './evaluation'
+import { verified } from './project-validation'
+import { suiteFor } from './suite'
+import { measure } from './population'
+import { strategies } from './strategy'
+const fixed = 'combined'
+
+export function assessEvolution(result: Evolution) {
+  const { options, guided, random, validation, initial } = result
+  const { discovery, holdout } = suiteFor(options.suite)
+  const pending = { outcome: 'pending', recommended: null, search: 'inconclusive' } as const
+  if (!validation || validation.pruned || initial.pruned || !guided || !random || !['accuracy','balanced','economy'].includes(options.goal ?? 'accuracy')) return pending
+  const runs = [initial, ...guided.generations.map(g => g.run), ...random.generations.map(g => g.run), validation]
+  const hosts = new Set(runs.flatMap(run => run.records.map(row => row.host)).filter(Boolean))
+  const required = new Set<Strategy>(['baseline', fixed, guided.best, random.best])
+  if (options.current) required.add(options.current)
+  const ids = discovery.map(t => t.id)
+  const repeats = options.validationRepeats ?? 1
+  if (!Number.isInteger(repeats) || repeats < 1 || repeats > 10) return pending
+  if (hosts.size !== 1 || !consistentHashes(runs) || runs.some(run => groupTrials(run).incomplete || run.config.seed !== options.seed || run.config.timeoutMs !== options.timeoutMs ||
+        run.config.repeats !== (run === validation ? (options.validationRepeats ?? 1) : 1)) ||
+      !matchesSuite(initial, ids, ['baseline', fixed]) ||
+      !matchesSuite(validation, holdout.map(t => t.id), [...required])) return pending
+  for (const arm of [guided, random]) {
+    if (arm.stop === 'invalid' || arm.stop === 'incomplete' || arm.spent > options.budget) return pending
+    const counted = arm.generations.reduce((sum, g) => sum + g.run.records.length + Number(arm === guided), 0)
+    if (arm.spent !== counted + (arm.proposalRetries ?? 0)) return pending
+    const base = successes(initial, 'baseline')
+    const combined = successes(initial, fixed)
+    let protectedIds = covers(combined, base) ? combined : base
+    for (const step of arm.generations) {
+      if (step.run.pruned) {
+        if (!options.adaptive || step.improved || step.candidate.id === arm.best || step.run.planned >= ids.length ||
+            !step.run.records.some(row => protectedIds.has(row.id) && row.status !== 'pass' && row.status !== 'error') ||
+            !matchesSuite(step.run, ids.slice(0,step.run.planned), [step.candidate.id])) return pending
+      } else if (!matchesSuite(step.run, ids, [step.candidate.id])) return pending
+      if (step.improved) protectedIds = successes(step.run, step.candidate.id)
+      if ((step.candidate.id.startsWith('doc:') || step.candidate.id.startsWith('rule:')) && ((!options.rules && !(options.adaptive && step.candidate.id.includes(':~') && !step.candidate.id.includes('.'))) || arm !== guided ||
+          !Object.hasOwn(strategies, step.candidate.id) || strategies[step.candidate.id] !== step.candidate.instruction)) return pending
+    }
+  }
+  const { pairs } = groupTrials(validation)
+  const current = options.current ?? 'baseline'
+  const control = compare(pairs, guided.best, random.best)
+  const search = guided.best === random.best ? 'tie' : control.wins > control.losses ? 'guided' :
+    control.wins < control.losses ? 'random' : guided.spent === random.spent ? 'tie' :
+    guided.spent < random.spent ? 'guided' : 'random'
+  // Neither arm owns the recommendation. Require no lost pass against any reference.
+  const references = new Set<Strategy>([current, 'baseline', fixed])
+  const goal = options.goal ?? 'accuracy'
+  const costEffective = (candidate: Strategy, reference: Strategy) => {
+    const a = measure(validation, candidate)
+    const b = measure(validation, reference)
+    return a.passed > 0 && a.tokens !== null && b.tokens !== null && b.tokens > 0 && a.tokens <= b.tokens * 0.9 &&
+      (goal === 'economy' || a.elapsed <= b.elapsed * 1.1)
+  }
+  const candidates = [...new Set([guided.best, random.best])].filter(candidate => {
+    if (candidate === current) return false
+    const comparisons = [...references].map(id => compare(pairs, candidate, id))
+    if (comparisons.some(delta => delta.losses > 0)) return false
+    if (comparisons.every(delta => delta.wins > 0)) return true
+    return goal !== 'accuracy' && !options.replay && compare(pairs, candidate, current).wins === 0 && costEffective(candidate, current)
+  })
+  let recommended: Strategy | null = candidates.length === 1 ? candidates[0] : null
+  if (candidates.length === 2) {
+    const [a, b] = candidates
+    if (control.wins !== control.losses) recommended = control.wins > control.losses ? a : b
+    else if (goal !== 'accuracy' && !options.replay && !control.losses) {
+      if (costEffective(a,b)) recommended = a
+      else if (costEffective(b,a)) recommended = b
+    }
+  }
+  if (recommended && options.projectSpec && !verified(options.projectSpec, result.projectCheck, current, recommended)) return pending
+  if (recommended) return { outcome: 'recommend' as const, recommended, search }
+  if (options.current) return { outcome: 'current' as const, recommended: null, search }
+  const fallback = compare(pairs, fixed, 'baseline')
+  return { outcome: fallback.losses ? 'baseline' as const : 'fixed' as const, recommended: null, search }
+}

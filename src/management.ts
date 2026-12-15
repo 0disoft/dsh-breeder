@@ -16,12 +16,41 @@ export type Outcome = {
 }
 export type Preferences = { consentId?: string; comparisons?: Comparison[]; routing?: boolean; scheduledHash?: string; auto?: boolean; mode: Mode; retention: number; outcomes: Outcome[] }
 
+export function settings(root: string, key: string): Preferences {
+  return readPreferences(root,key,false)
+}
+
 export function preferences(root: string, key: string): Preferences {
+  return readPreferences(root,key,true)
+}
+
+export type Confirmation = { confirm: string; status: Status; category?: string }
+export function readEvents(text: string, add: (row: Outcome) => void, confirm: (event: Confirmation) => void) {
+  for (const line of text.split('\n')) {
+    if (!line) continue
+    const event = JSON.parse(line)
+    if ('confirm' in event) confirm(event)
+    else add(event)
+  }
+}
+
+function readPreferences(root: string, key: string, includeLog: boolean): Preferences {
   const file = join(root, 'manager', key + '.json')
   if (!existsSync(file)) return { mode: 'manual', retention: 90, outcomes: [] }
   const value = JSON.parse(readFileSync(file, 'utf8'))
   const log = join(root,'manager',key + '.jsonl')
-  if (existsSync(log)) value.outcomes = readFileSync(log,'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line))
+  if (includeLog && existsSync(log)) {
+    value.outcomes = []
+    const byId = new Map<string,Outcome>()
+    readEvents(readFileSync(log,'utf8'), row => {
+      value.outcomes.push(row)
+      if (row.id) byId.set(row.id,row)
+    }, event => {
+      const row = byId.get(event.confirm)
+      if (!row) throw Error('Missing observation')
+      confirmOutcome({ ...value, outcomes: [row] },event.confirm,event.status,event.category)
+    })
+  }
   value.outcomes ??= []
   if (!modes.includes(value.mode) || ![7, 30, 90, 365].includes(value.retention) || !Array.isArray(value.outcomes)) throw Error('관리 설정 오류')
   return value
@@ -49,13 +78,42 @@ export function savePreferences(root: string, key: string, value: Preferences) {
   renameSync(temp, join(dir, key + '.json'))
 }
 
-// Both the desktop plugin and the manager can write to the same scope.
-export function updatePreferences(root: string, key: string, change: (value: Preferences) => void) {
+// Serialize appends, confirmations and compaction with the same cross-process lock.
+function locked<T>(root: string, key: string, action: (log: string) => T) {
   const dir = join(root, 'manager')
   mkdirSync(dir, { recursive: true, mode: 0o700 })
   const lock = join(dir, key + '.lock')
   writeFileSync(lock, '', { flag: 'wx' })
-  try {
+  try { return action(join(dir,key + '.jsonl')) }
+  finally { unlinkSync(lock) }
+}
+
+export function appendOutcome(root: string, key: string, change: (value: Preferences) => void) {
+  locked(root,key,log => {
+    const value = routingSettings(root,key)
+    const count = value.outcomes.length
+    change(value)
+    if (value.outcomes.length === count + 1) {
+      appendFileSync(log, JSON.stringify(value.outcomes.at(-1)) + '\n', { mode: 0o600 })
+    }
+  })
+}
+
+export function routingSettings(root: string, key: string) {
+  const pref = settings(root,key)
+  // Routed decisions must still verify the complete evidence, including late confirmations.
+  return pref.comparisons?.some(test => test.mode === 'route') ? preferences(root,key) : pref
+}
+
+export function recordConfirmation(root: string, key: string, id: string, status: Status, category?: string) {
+  locked(root,key,log => {
+    confirmOutcome(preferences(root,key),id,status,category)
+    appendFileSync(log, JSON.stringify({ confirm:id, status, category }) + '\n', { mode: 0o600 })
+  })
+}
+
+export function updatePreferences(root: string, key: string, change: (value: Preferences) => void) {
+  return locked(root,key,() => {
     const value = preferences(root, key)
     const prior = enabled(value)
     change(value)
@@ -63,7 +121,7 @@ export function updatePreferences(root: string, key: string, change: (value: Pre
     if (!enabled(value)) for (const test of value.comparisons ?? []) stop(test, '관찰 동의 해제')
     savePreferences(root, key, value)
     return value
-  } finally { unlinkSync(lock) }
+  })
 }
 
 export function enabled(value: Preferences) {

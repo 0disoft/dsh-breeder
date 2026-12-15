@@ -1,5 +1,5 @@
 import { Database } from 'bun:sqlite'
-import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
@@ -18,20 +18,39 @@ export function catalog(root = experiments, old = legacy) {
   db.exec('CREATE TABLE IF NOT EXISTS recent(path TEXT PRIMARY KEY)')
   const put = db.prepare('INSERT OR REPLACE INTO runs VALUES(?,?,?)')
   const list = db.prepare('SELECT id FROM runs WHERE project=? AND demo=? ORDER BY id DESC LIMIT 51 OFFSET ?')
-  function rebuild() {
+  db.exec('CREATE TABLE IF NOT EXISTS stamps(id TEXT PRIMARY KEY, stamp TEXT)')
+  function rebuild(force = false) {
+    let parsed = 0
     db.transaction(() => {
-      db.exec('DELETE FROM runs')
-      for (const folder of [old, root]) {
+      const previous = new Map((db.query('SELECT runs.id,stamp FROM runs LEFT JOIN stamps USING(id)').all() as
+        {id:string;stamp:string}[]).map(row => [row.id,row.stamp]))
+      const paths = new Map<string,string>()
+      for (const folder of [old,root]) {
         if (!existsSync(folder)) continue
         for (const id of readdirSync(folder)) {
-          if (!/^[a-zA-Z0-9_-]+[.][a-zA-Z0-9_-]+$/.test(id)) continue
-          try {
-            const run = JSON.parse(readFileSync(join(folder, id, 'records.json'), 'utf8'))
-            if (run.kind === 'evolution' && run.project) put.run(id, run.project, Number(run.model === 'offline-replay'))
-          } catch { /* incomplete records cannot enter the index */ }
+          if (/^[a-zA-Z0-9_-]+[.][a-zA-Z0-9_-]+$/.test(id)) paths.set(id,join(folder,id,'records.json'))
         }
       }
+      for (const [id,path] of paths) {
+        const stat = statSync(path,{throwIfNoEntry:false})
+        if (!stat?.isFile()) continue
+        const stamp = JSON.stringify([path,stat.size,stat.mtimeMs,stat.ctimeMs])
+        if (force || previous.get(id) !== stamp) {
+          let run
+          try { run = JSON.parse(readFileSync(path,'utf8')) } catch { continue }
+          parsed++
+          if (run?.kind !== 'evolution' || typeof run.project !== 'string') continue
+          put.run(id,run.project,Number(run.model === 'offline-replay'))
+          db.query('INSERT OR REPLACE INTO stamps VALUES(?,?)').run(id,stamp)
+        }
+        previous.delete(id)
+      }
+      for (const id of previous.keys()) {
+        db.query('DELETE FROM runs WHERE id=?').run(id)
+        db.query('DELETE FROM stamps WHERE id=?').run(id)
+      }
     })()
+    return parsed
   }
   return { rebuild, close() { put.finalize(); list.finalize(); db.close() },
     recent() {

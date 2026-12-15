@@ -162,3 +162,11 @@ export function frontier(run: Run, reference: Strategy, replay = false) {
       (better || b.p95 < a.p95 || b.tokensPerPass < a.tokensPerPass)
   }))
 }
+
+export function successes(run: Run, id: Strategy) {
+  return new Set(run.records.filter(r => r.strategy === id && r.status === 'pass').map(r => r.id))
+}
+
+export function covers(candidate: Set<string>, previous: Set<string>) {
+  return [...previous].every(id => candidate.has(id))
+}

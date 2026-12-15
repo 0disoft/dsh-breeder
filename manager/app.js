@@ -215,7 +215,7 @@ async function refresh(settings = false) {
       state.mode === 'scheduled' ? '예약 중단됨 · 다시 저장하면 시작합니다.' : ''
   }
   renderTrend(state)
-  $('runs').replaceChildren(...state.ids.map(id => new Option(id, id)))
+  $('runs').replaceChildren(new Option('실험 기록 선택', ''), ...state.ids.map(id => new Option(id, id)))
   $('runs').disabled = !state.ids.length
   $('workspace').hidden = false
   await report()

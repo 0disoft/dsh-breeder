@@ -2,7 +2,7 @@ import { isAbsolute } from 'node:path'
 import { apply as applyTrial, strategies } from './index'
 export { strategies, parentIds } from './index'
 import { assignment } from './live'
-import { preferences } from './management'
+import { settings, routingSettings } from './management'
 import { classify, observeTurns, selection } from './turns'
 import { active, storage, projectKey, type State } from './project-state'
 
@@ -39,7 +39,7 @@ export function apply(ctx: Context & Parameters<typeof applyTrial>[0], trial?: P
       if (data.target !== 'next-turn' || !cwd || !isAbsolute(cwd) || process.env.BREEDER_TASK_TYPE) return
       try {
         const key = projectKey(cwd)
-        if (!preferences(root, key).routing) { queues.delete(id); return }
+        if (!settings(root, key).routing) { queues.delete(id); return }
         const queue = queues.get(id) ?? []
         const added = (data.inserted ?? []).map(message => message.source?.kind === 'user' ?
           classify(message.content?.map(block => block.text ?? '').join(' ') ?? '') : undefined)
@@ -65,7 +65,7 @@ export function apply(ctx: Context & Parameters<typeof applyTrial>[0], trial?: P
       try {
         const state = pinned.get(session.id) ?? selection(root, cwd, routes.get(session.id))
         if (pinned.has(session.id) && !applied.has(session.id)) {
-          const pref = preferences(root,state.key)
+          const pref = routingSettings(root,state.key)
           applied.set(session.id, assignment(pref,state,session.id,modelSelection?.model))
         }
         return strategies[applied.get(session.id)?.strategy ?? active(state)]
