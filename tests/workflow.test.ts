@@ -28,3 +28,11 @@ test('independent candidates see only public input; private tests run after sele
   expect(run.artifact).toEqual(task.answer)
   expect(run.passed).toBeFalse()
 })
+
+import { searchFlows } from '../src/workflow-search'
+test('evolution measures review removal and avoids duplicate plans',async ()=>{
+  const {history,winner,effects} = await searchFlows(async flow=>({passed:Number(flow.nodes.some(n=>n.kind==='review')),cost:flow.nodes.length}))
+  expect(winner.genome.review).toBeTrue()
+  expect(effects[0].passes).toBe(1)
+  expect(new Set(history.map(r=>r.hash)).size).toBe(history.length)
+})
