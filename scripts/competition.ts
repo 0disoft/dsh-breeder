@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { writeFileSync,appendFileSync } from 'node:fs'
+import { mkdirSync,writeFileSync,appendFileSync } from 'node:fs'
+import { loadReport } from './rollout'
 import { version } from '../package.json'
 import { validationPlan } from '../src/project-validation'
 import { storage } from '../src/project-state'
@@ -12,7 +13,7 @@ import { fingerprint,single,type Workflow,type Task } from '../src/workflow'
 import { searchFlows } from '../src/workflow-search'
 import { grade,checkIsolation } from './harness-runner'
 
-type Config = {worker:Model; frontier:Model; requests:number; cost:number; candidates:number}
+type Config = {seed?:{key:string;id:string}; final?:boolean; worker:Model; frontier:Model; requests:number; cost:number; candidates:number}
 export async function compete(root:string,key:string,legacy:Workflow,config?:Config,approval?:string,sources=false) {
   const data=validationPlan(storage(!config),key)
   if (data && !data.discovery.length) throw Error('Register discovery and screen tasks too')
@@ -21,7 +22,16 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   const holdout=data?.holdout ?? projects.slice(1)
   const candidates=config?.candidates ?? 3
   if (!Number.isInteger(candidates)||candidates<2||candidates>64) throw Error('Use 2..64 candidates')
-  const plan={api:2,version,key,legacy,config,adaptive:true,candidates,repeats:2,dataset:fingerprint([discovery,screen,holdout]),custom:!!data}
+  const source=config?.seed
+  if (source && !/^[a-f0-9]{64}$/.test(source.key)) throw Error('Invalid seed project')
+  const prior=source && loadReport(join(root,'..',source.key),source.id,source.key)
+  const seed=prior?.search.winner.genome
+  const identities=(tasks:Task[])=>tasks.map(t=>fingerprint([t.prompt,t.files,t.example]))
+  const lineage=[...new Set<string>([...(prior?.lineage??[]),...identities(discovery),...identities(screen)])]
+  const holdoutIds=identities(holdout)
+  if (holdoutIds.some(id=>lineage.includes(id))) throw Error('Overlapping evaluation tasks')
+  if (config?.final && (!data || holdout.length<8)) throw Error('Use at least eight new custom tasks')
+  const plan={api:2,version,key,legacy,config,seed,adaptive:true,candidates,repeats:2,dataset:fingerprint([discovery,screen,holdout]),custom:!!data}
   const signature=fingerprint(plan)
   if (config && !approval) return {plan,signature}
   if (config && (signature!==approval || (data && !sources))) throw Error('Recheck plan and --approve-sources')
@@ -67,7 +77,7 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
     if (tasks===discovery) best=Math.max(best,passed)
     return {passed,cost}
   }
-  const search=await searchFlows(flow=>score(flow,discovery),candidates)
+  const search=await searchFlows(flow=>score(flow,discovery),candidates,seed)
   const {prompts,review}=search.winner.genome
   const winner=branches(prompts,review)
   const screening=await score(winner,screen)
@@ -75,10 +85,20 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   const baseline=single('baseline')
   const variants=[baseline,legacy,branches([prompts[0]]),branches(prompts.map(()=>''),review),winner,baseline,winner]
   const arms=variants.map((flow,i)=>({...i>=5?frontier:worker,id:'ABCDEFG'[i],flow,adaptive:true}))
+  if (config) {
+    const dir=join(root,'..','used')
+    mkdirSync(dir,{recursive:true,mode:0o700})
+    for (const task of holdoutIds) {
+      try { writeFileSync(join(dir,task),id,{flag:'wx',mode:0o600}) }
+      catch (error) {
+        if ((error as NodeJS.ErrnoException).code!=='EEXIST' || config.final) throw Error('Final evaluation requires unused tasks')
+      }
+    }
+  }
   const result=await arena(holdout,arms,grade)
   const rates=result.scores.map(s=>s.rate)
   const summary={id,offline:!config,scores:result.scores,gap:config?gap(rates[0],rates[4],rates[5]):null}
-  const report={format:'breeder-review-v3',plan,signature,summary,search,screening,rows:result.rows,
+  const report={lineage:[...lineage,...holdoutIds],at:new Date().toISOString(),format:'breeder-review-v3',plan,signature,summary,search,screening,rows:result.rows,
     spending:[worker.spending,frontier.spending]}
   writeFileSync(join(root,id+'.json'),JSON.stringify(report),{flag:'wx',mode:0o600})
   log({completed:true,hash:fingerprint(report)})

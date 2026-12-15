@@ -5,6 +5,8 @@ import { branches, trial } from '../src/workflow-run'
 import { client } from '../src/arena'
 import { Spending } from '../src/spending'
 import { grade,checkIsolation } from './harness-runner'
+import { validationPlan } from '../src/project-validation'
+import { storage } from '../src/project-state'
 import { version } from '../package.json'
 import { virtualTask } from '../src/virtual'
 
@@ -54,6 +56,8 @@ export async function rollout(root:string,key:string,legacy:Workflow,action:stri
     }
     const id=action==='deploy'?arg:state.id
     const report=loadReport(root,id,key)
+    const dataset=validationPlan(storage(false),key)
+    if (!dataset || fingerprint([dataset.discovery,dataset.screen,dataset.holdout])!==report.plan.dataset) throw Error('Dataset changed')
     if (compile(legacy)!==compile(report.plan.legacy)) throw Error('Baseline changed')
     const {prompts,review}=report.search.winner.genome
     const flow=branches(prompts,review)

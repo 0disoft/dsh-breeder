@@ -14,7 +14,7 @@ export function mutations(parent:Genome,partner:Genome) {
   if (prompts.length>1) prompts.forEach((_,i)=>edits.push({prompts:prompts.filter((_,j)=>j!==i),review}))
   return edits
 }
-export type Score = {passed:number; cost:number}
+export type Score = {pruned?:boolean; passed:number; cost:number}
 export async function searchFlows(score:(flow:Workflow)=>Promise<Score>,limit=10,seed:Genome={prompts:[''],review:false}) {
   const history:{genome:Genome; hash:string; score:Score; parent?:string}[] = []
   const ranked = () => [...history].sort((a,b)=>b.score.passed-a.score.passed || a.score.cost-b.score.cost)
@@ -40,6 +40,7 @@ export async function searchFlows(score:(flow:Workflow)=>Promise<Score>,limit=10
     const variant = branches(edit.prompts,edit.review)
     const hash = compile(variant)
     const other = history.find(item=>item.hash===hash)?.score ?? await score(variant)
+    if (other.pruned) continue
     effects.push({hash,passes:winner.score.passed-other.passed,cost:winner.score.cost-other.cost})
   }
   return {history,winner,effects}

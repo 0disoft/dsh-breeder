@@ -1,6 +1,32 @@
 # dsh-breeder
 
 DeepSeek Harness에서 작업 전략을 바꿔가며 같은 과제를 비교하는 실험용 플러그인입니다.
+## 2.9.0 공정 실험 CLI
+
+기존 관리 화면과 데스크톱 플러그인은 v1 지침을 계속 사용합니다. 다단계 실행은 별도 CLI에서 처리합니다. 실험은 데스크톱 하네스의 Node 실행 환경과 QuickJS를 사용합니다.
+
+- `bun run workflow demo .`는 한 과제를, `bun run workflow race .`는 7개 실험군을 고정 정답으로 검사합니다. 실제 성능은 측정하지 않습니다.
+- `bun run workflow migrate .`로 기존 활성 지침의 변환 계획을 확인하고 뒤에 출력된 서명을 붙이면 비활성 사본을 저장합니다. v1 정책과 진행 중인 실험은 옮기지 않습니다.
+- `bun run workflow race . models.json`은 유료 계획을 표시합니다. 실제 실행하려면 뒤에 서명을 붙이고 사용자 과제는 추가로 `--approve-sources`를 명시하세요. 공개 예시와 파일을 각 공급자에 보냅니다. 키는 환경 변수 DEEPSEEK_API_KEY, OPENAI_API_KEY에서만 읽습니다.
+- models.json은 아래 형식입니다. 예시 단가와 모델명을 실제 값으로 바꾸세요. requests와 cost(USD)는 역할별 상한으로 전체는 각각 최대 두 배입니다. 단가는 백만 토큰당 USD입니다. 중단 후 자동 재개하지 않습니다.
+
+~~~json
+{
+  "worker":{"provider":"deepseek","model":"worker-id","inputPrice":1,"outputPrice":2},
+  "frontier":{"provider":"openai","model":"reference-id","inputPrice":2,"outputPrice":4},
+  "requests":200,"cost":2,"candidates":6
+}
+~~~
+
+A~E는 작업 모델의 기본·기존 지침·선발 지침·공정만·전체 조합이며 F와 G는 비교 모델의 기본·전체 조합입니다. 기본군은 직접 API 호출입니다. 중간 검증에 실패하면 중단합니다. 실험 기록은 홈의 .dsh-breeder/v2/프로젝트키에 저장합니다. BREEDER_TASK_TYPE으로 프로젝트 범위를 지정합니다.
+
+- 관리 화면에서 discovery, screen, holdout을 등록하세요. 별도 과제가 없으면 내장 과제로 연습할 수 있습니다. final을 true로 설정하면 새로운 사용자 독립 과제 8개 이상을 요구합니다. 평가가 시작된 과제는 중단돼도 소진됩니다. seed에 key와 id를 주면 이전에 통과한 동일 버전의 유료 기록에서 지침과 분기 구성만 가져옵니다.
+- `bun run workflow deploy . 실험ID`에서 계획을 검토하고 서명을 뒤에 추가합니다. A와 B 각각에 대해 독립 과제 8개 이상에서 회귀 없이 6개 이상을 개선해야 합니다. 5%, 20%, 50%, 100% 순으로 단계마다 후보 성공 5건과 재승인이 필요합니다.
+- `bun run workflow run . task.json`은 schema 4 단일 과제의 계획을 출력합니다. 실행 시 서명과 --approve-sources를 추가합니다. 결과 파일 내용을 출력하며 원본을 수정하지 않습니다. 후보 최근 5건 중 2건 실패 또는 실행 오류 시 중지합니다. `bun run workflow rollback .`으로 배포를 끕니다.
+- `bun run workflow sandbox patch.json`은 로컬 Docker의 신뢰하는 고정 이미지 전용입니다. JSON의 image에는 이름@sha256:다이제스트, files에는 상대 경로별 파일 내용을 지정합니다. 이미지의 /verify가 표준 입력 JSON을 받아 /tmp에서 복제본을 검사하고 성공 0, 실패 1로 종료해야 합니다. 자동으로 이미지를 내려받지 않습니다.
+
+## 기존 지침 실험
+
 1.11.0은 프로젝트별로 검증한 전략을 비교하고 승인 후 적용하거나 한 단계씩 복구합니다. 기본 실험은 고정 응답을 사용하는 오프라인 실행입니다. 사용자 저장소에서 생성 코드를 실행하지 않습니다.
 
 ## 1.4 기록 관리
