@@ -19,7 +19,7 @@ function child(script: string, payload: object, timeout: number): Promise<any> {
   })
 }
 const isolate = join(import.meta.dir, 'isolate.cjs')
-function grade(files: Record<string,string>, inputs: unknown[]) {
+export function grade(files: Record<string,string>, inputs: unknown[]) {
   return child(isolate, { files, inputs, detailed:true }, 10000) as Promise<Result[]>
 }
 export async function checkIsolation() {

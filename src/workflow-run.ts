@@ -1,0 +1,40 @@
+import { executeFlow, type Task, type Files, type Workflow, type Output, type Step } from './workflow'
+import { matches, type Result, type Check } from './graders'
+
+export type Challenge = Pick<Task,'prompt'|'files'|'example'>
+export type Solve = (task:Challenge,instruction:string,index:number) => Promise<Output>
+export type Grade = (files:Files, inputs:unknown[]) => Promise<Result[]>
+export function branches(instructions:string[],review=false):Workflow {
+  const nodes:Workflow['nodes'] = []
+  const tested = instructions.map(instruction => {
+    nodes.push({kind:'solve',from:[],instruction})
+    if (review) nodes.push({kind:'review',from:[nodes.length-1],instruction:'Find a counterexample and correct any defect. Preserve valid behavior.'})
+    nodes.push({kind:'test',from:[nodes.length-1]})
+    return nodes.length-1
+  })
+  nodes.push({kind:'select',from:tested})
+  return {schema:1,nodes}
+}
+
+export async function trial(flow:Workflow, task:Task, solve:Solve, grade:Grade, log?:(step:Step)=>void) {
+  const {prompt,files,example} = task
+  const events = (result:Files) => Object.keys(files).filter(name=>files[name]!==result[name]).map(file=>({op:'write',file}))
+  async function test(result:Files, checks:Check[]) {
+    const outputs = await grade(result,checks.map(c=>c[0]))
+    return checks.every((check,i)=>matches(check,outputs[i] ?? {kind:'invalid'},events(result)))
+  }
+  const run = await executeFlow(flow,async (node,inputs,index)=>{
+    if (node.kind==='test') return {files:inputs[0].files,pass:await test(inputs[0].files,[example])}
+    if (node.kind==='select') {
+      const selected = inputs.find(i=>i.pass) ?? inputs[0]
+      return {files:selected.files,pass:selected.pass}
+    }
+    const out = await solve(structuredClone({prompt,files:inputs[0]?.files ?? files,example}),node.instruction ?? '',index)
+    const names = Object.keys(files)
+    if (Object.keys(out.files).length !== names.length || names.some(k=>typeof out.files[k]!=='string' || out.files[k].length>4096)) throw Error('Invalid files')
+    return {...out,files:Object.fromEntries(names.map(k=>[k,out.files[k]]))}
+  },log)
+  // Hidden checks never participate in branch selection.
+  const passed = await test(run.output.files,[example,...task.checks])
+  return {hash:run.hash,steps:run.steps,passed,artifact:run.output.files}
+}

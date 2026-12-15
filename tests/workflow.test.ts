@@ -11,3 +11,20 @@ test('workflow import preserves instructions and rejects cycles or disconnected 
   flow.nodes[1]={kind:'solve',from:[]}
   expect(()=>compile(flow)).toThrow()
 })
+
+import { branches,trial } from '../src/workflow-run'
+import { projects } from '../src/code-tasks'
+test('independent candidates see only public input; private tests run after selection',async ()=>{
+  const task = projects[0]
+  const checks:number[] = []
+  const run = await trial(branches(['a','b']),task,async (input,id)=>{
+    expect(Object.keys(input).sort()).toEqual(['example','files','prompt'])
+    return {files:id==='b'?task.answer:task.files}
+  }, async (files,inputs)=>{
+    checks.push(inputs.length)
+    return inputs.map(()=>({kind:'value',value:files['solution.ts']===task.answer['solution.ts']?0:1}))
+  })
+  expect(checks).toEqual([1,1,task.checks.length+1])
+  expect(run.artifact).toEqual(task.answer)
+  expect(run.passed).toBeFalse()
+})
