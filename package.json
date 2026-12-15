@@ -1,6 +1,6 @@
 {
   "name": "dsh-breeder",
-  "version": "1.11.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "main": "./dist/project-plugin.js",
@@ -17,7 +17,8 @@
     "probe:project": "bun run build && bun scripts/project-probe.ts",
     "ui": "bun run build && bun scripts/manager.ts",
     "check:release": "bun scripts/release-check.ts",
-    "pack:plugin": "bun run build && bun pm pack --destination .cache"
+    "pack:plugin": "bun run build && bun pm pack --destination .cache",
+    "workflow": "bun scripts/workflow.ts"
   },
   "dsh": {
     "bundle": {
