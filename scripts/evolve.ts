@@ -105,7 +105,7 @@ const review = roles && judge && run.validation && !evolutionReport(run, offline
       results: run.validation!.config.strategies.map(strategy => ({ strategy, passed: run.validation!.records.filter(r => r.strategy === strategy && r.status === 'pass').length })),
       problems: run.validation!.planned / run.validation!.config.strategies.length })) : undefined
 
-const records = { runId: basename(dir), deployment: metadata.deployment, revision: metadata.revision, signature, spending, roles, review, versions, kind: 'evolution', project: project?.key, model: values.model ?? 'offline-replay', version, ...run }
+const records = { verifiedAt: new Date().toISOString(), runId: basename(dir), deployment: metadata.deployment, revision: metadata.revision, signature, spending, roles, review, versions, kind: 'evolution', project: project?.key, model: values.model ?? 'offline-replay', version, ...run }
 const output = evolutionReport(records, offline)
 const evidence = JSON.stringify(records, null, 2)
 writeFileSync(join(dir, 'records.json'), evidence)

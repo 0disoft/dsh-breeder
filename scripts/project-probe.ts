@@ -34,7 +34,7 @@ try {
   savePreferences(root, key, { mode: 'observe', auto: true, retention: 30, outcomes: [] })
   check(project, active(state))
   const [turn] = preferences(root, key).outcomes
-  if (turn?.strategy !== 'full' || turn.status !== 'unknown' || turn.model !== 'fixture' || turn.tokens !== 13) {
+  if (turn?.strategy !== 'full' || turn.status !== 'unknown' || turn.model !== 'offline@fixture' || turn.tokens !== 13) {
     throw Error('Unexpected offline observation: ' + JSON.stringify(turn))
   }
   check(other, 'baseline')
@@ -55,21 +55,21 @@ try {
   if (preferences(root, scoped).outcomes[0]?.strategy !== 'full') throw Error('Missing scoped observation')
   const latest = commitState(root, generated, [...generated.stack, ...state.stack])
   const pref = preferences(root,key)
-  configure(pref,latest,'fixture','start',undefined,10)
+  configure(pref,latest,'offline@fixture','start',undefined,10)
   const test = pref.comparisons![0]
   for (const strategy of [test.control,test.candidate]) {
     for (let i = 0; i < 30; i++) {
       const passed = strategy === test.candidate || i < 7
-      pref.outcomes.push({ group:strategy + i, comparison:test.id, deployment:test.deployment, model:'fixture', strategy,
+      pref.outcomes.push({ group:strategy + i, comparison:test.id, deployment:test.deployment, model:'offline@fixture', strategy,
         source:'confirmed', status: passed ? 'success' : 'failure', passed, at:Date.now(),revision:latest.revision })
     }
   }
-  configure(pref,latest,'fixture','route',test.id)
+  configure(pref,latest,'offline@fixture','route',test.id)
   savePreferences(root,key,pref)
   check(project,active(generated))
   const after = preferences(root,key)
   if (after.outcomes.at(-1)?.routed !== test.id) throw Error('Model route not recorded')
-  configure(after,latest,'fixture','stop',test.id)
+  configure(after,latest,'offline@fixture','stop',test.id)
   savePreferences(root,key,after)
   check(project,active(latest))
 } finally {

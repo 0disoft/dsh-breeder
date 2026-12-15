@@ -1,3 +1,8 @@
+import { available, modelKey, policyFor, updateLibrary } from '../src/library'
+import { alternative, assignment, configure } from '../src/live'
+import type { Preferences } from '../src/management'
+import { classify } from '../src/turns'
+
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -137,4 +142,50 @@ test('every validation repeat is required and bound to the presented task', asyn
   expect(() => review(root, key, true, JSON.stringify(run))).toThrow()
   rows.pop()
   expect(() => review(root, key, true, JSON.stringify(run))).toThrow()
+})
+
+test('library survives rollback, requires explicit reuse and checks scope, provider, goal, cases and revocation', async () => {
+  const source = JSON.stringify(await experiment())
+  const applied = approve(root,key,true,source,review(root,key,true,source).approval)
+  const restored = rollback(root,key,true,rollbackPlan(applied,true).approval)
+  const [item] = available(root,restored)
+  expect(item.id).toBe('full')
+  expect(policyFor(root,restored,item.model)).toBeUndefined()
+  expect(available(root,{...restored,key:digest('other')})).toHaveLength(0)
+  const chosen = updateLibrary(root,restored,item.evidence,'assign')
+  expect(policyFor(root,chosen,item.model,'accuracy')?.id).toBe('full')
+  expect(policyFor(root,chosen,item.model,'economy')).toBeUndefined()
+  expect(policyFor(root,chosen,modelKey('offline-replay','different'))).toBeUndefined()
+  expect(() => updateLibrary(root,restored,item.evidence,'assign')).toThrow()
+  const pref: Preferences = { mode:'observe',auto:true,retention:30,outcomes:[{model:item.model,source:'session',at:1,revision:chosen.revision,strategy:'baseline'}] }
+  configure(pref,chosen,item.model,'start',undefined,50,root,item.evidence)
+  expect(assignment(pref,chosen,'s',item.model,root)).toBeDefined()
+  const rows = [{task:'pages',input:37,expected:4}]
+  importCases(root,key,rows,importCases(root,key,rows).approval)
+  expect(assignment(pref,chosen,'s',item.model,root)).toBeUndefined()
+  expect(policyFor(root,chosen,item.model,'accuracy')).toBeUndefined()
+  const revoked = updateLibrary(root,chosen,item.evidence,'revoke')
+  expect(revoked.policies).toHaveLength(0)
+  expect(revoked.library?.[0].revokedAt).toBeDefined()
+  expect(() => updateLibrary(root,revoked,item.evidence,'assign')).toThrow()
+})
+
+test('active revocation removes the approval from rollback and comparison', async () => {
+  const source = JSON.stringify(await experiment())
+  const state = approve(root,key,true,source,review(root,key,true,source).approval)
+  const [item] = available(root,state)
+  const revoked = updateLibrary(root,state,item.evidence,'revoke')
+  expect(active(revoked)).toBe('baseline')
+  expect(available(root,revoked)).toHaveLength(0)
+  expect(alternative(revoked,root,item.model,item.evidence)).toBeUndefined()
+  expect(() => rollbackPlan(revoked,true)).toThrow()
+})
+
+test('local routing distinguishes a final edit from review, negation and mixed tasks', () => {
+  expect(classify('로그인 오류의 원인을 분석하고\n수정해 줘.')).toBe('bugfix')
+  expect(classify('Analyze and fix the login bug')).toBe('bugfix')
+  expect(classify('오류 수정 방안만 검토해 줘')).toBeUndefined()
+  expect(classify('오류 수정하지 말고 문서 작성해 줘')).toBeUndefined()
+  expect(classify('Fix login and update README')).toBeUndefined()
+  expect(classify('x'.repeat(4001) + ' 오류 수정')).toBeUndefined()
 })

@@ -1,3 +1,4 @@
+import { available, updateLibrary } from '../src/library'
 import { alternative, categories, configure, summarize, monitor, stop } from '../src/live'
 import { validationPlan } from '../src/project-validation'
 import { deepSeek } from '../src/deepseek'
@@ -74,8 +75,12 @@ async function api(data: Record<string, any>) {
     const failures = pref.outcomes.filter(row => row.model === selected && row.status === 'failure' && row.category)
     const reasons = categories.map(category => ({ category, count: failures.filter(row => row.category === category).length }))
     let candidate
-    try { candidate = alternative(state) } catch { /* incompatible previous approval */ }
-    return { candidate, categories, reasons, live: live && { id: live.id, control: live.control, candidate: live.candidate,
+    const eligible = available(root,state)
+    const library = (state.library ?? []).map(item => ({ ...item, valid:eligible.includes(item),
+      assigned:state.policies?.some(p => p.evidence === item.evidence) }))
+    const latest = pref.outcomes.slice().reverse().find(row => row.selectionReason && row.model === selected)
+    try { candidate = alternative(state,root,selected) } catch { /* incompatible previous approval */ }
+    return { candidate, library, latest, categories, reasons, live: live && { id: live.id, control: live.control, candidate: live.candidate,
         mode: live.mode, percent: live.percent, stopReason: live.stopReason, ...summarize(pref,live),
         health: live.mode === 'route' ? monitor(pref,live) : undefined }, version, routing: pref.routing === true, desktop: !!executable, ...index.page(key, demo, data.offset), revision: state.revision, strategy,
       prompt: strategy ? strategies[strategy] : '승인 지시문이 바뀌었습니다. 이전 전략을 복구하세요.',
@@ -83,9 +88,14 @@ async function api(data: Record<string, any>) {
       pending: pending.slice(0, 50).map(({group,...row}) => row), trend: trend(pref, state, selected),
       hours: schedules.get(scope)?.hours, running: job.running, status: job.scope === scope ? job.status : job.running ? '다른 프로젝트 실험 중' : '대기 중' }
   }
+  if (action === 'library') {
+    if (data.consent !== true || state.revision !== data.revision || !id) throw Error('승인 상태를 다시 확인하세요.')
+    updateLibrary(root,state,id,data.operation)
+    return { ok:true }
+  }
   if (action === 'live') {
     if (demo || data.consent !== true || state.revision !== data.revision) throw Error('실제 범위와 승인 상태를 확인하세요.')
-    updatePreferences(root,key,value => configure(value,state,model,data.operation,id,data.percent))
+    updatePreferences(root,key,value => configure(value,state,model,data.operation,id,data.percent,root,data.evidence))
     return { ok: true }
   }
   if (action === 'cases') return { cases: caseList(root, key) }

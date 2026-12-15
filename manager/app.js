@@ -130,21 +130,51 @@ bind('addDraft', async () => {
   toast('검증 사례를 등록했습니다.')
 })
 let liveView
+function showApproval() {
+  const item = liveView.library.find(a => a.evidence === $('library').value)
+  $('libraryInfo').textContent = item ? [item.revokedAt ? '승인 철회됨' : !item.valid ? '재검증 필요' : item.assigned ? '정책 지정됨' : '승인됨',
+    '검증: ' + (item.verifiedAt || '시각 미기록') + ' · 과제 버전 ' + item.versions.tasks,
+    '근거: ' + item.evidence, item.instruction].join('\n') : '이 범위에서 새로 승인한 전략이 없습니다.'
+  $('assignPolicy').disabled = !item?.valid || item.assigned || !item.model.includes('@')
+  $('unsetPolicy').disabled = !item?.assigned
+  $('revokePolicy').disabled = !item || !!item.revokedAt
+}
+$('library').onchange = showApproval
+for (const operation of ['assign','unset','revoke']) bind(operation + 'Policy', async () => {
+  const id = $('library').value
+  const label = $('library').selectedOptions[0].textContent
+  const warning = operation === 'revoke' ? '이 승인을 철회하고 복구 목록에서도 제외할까요?' :
+    operation === 'assign' ? '이 모델과 목표에 전략을 지정할까요?' : '선택 정책을 해제할까요?'
+  if (!confirm(label + '\n' + warning + ' 진행 중인 실사용 비교는 종료됩니다.')) return
+  await api('library', { id, operation, consent:true, revision:liveView.revision })
+  await refresh()
+  toast('승인 전략 설정을 반영했습니다.')
+})
 for (const operation of ['start','stop','route']) bind(operation + 'Live', async () => {
-  const { selected, revision, candidate, live } = liveView
+  const { selected, revision, live } = liveView
+  const evidence = $('liveCandidate').value || undefined
+  const candidate = operation === 'start' ? liveView.library.find(a => a.evidence === evidence)?.id ?? liveView.candidate : live?.candidate
   const percent = Number($('percent').value)
   const prompt = operation === 'start' ? '실제 세션의 약 ' + percent + '%에 ' + candidate + ' 전략을 사용할까요?' :
     operation === 'route' ? candidate + ' 전략을 이 모델에 사용할까요?' : '중단하고 기본 전략으로 돌아갈까요?'
   if (!confirm(selected + ' · ' + prompt)) return
-  await api('live', { operation, model: selected, revision, percent, id: live?.id, consent: true })
+  await api('live', { operation, evidence, model: selected, revision, percent, id: live?.id, consent: true })
   await refresh()
   toast('전략 선택 설정을 반영했습니다.')
 })
 function renderTrend(result) {
   liveView = result
-  const { live, candidate } = result
+  const { live, library, latest } = result
+  $('selectionInfo').textContent = latest ? ['최근 선택', latest.taskType || '기본', latest.selectionReason, latest.model, latest.strategy].join(' · ') : ''
+  $('library').replaceChildren(...library.slice().reverse().map(item => new Option([item.id,item.model,item.goal].join(' · '),item.evidence)))
+  showApproval()
+  const options = library.filter(a => a.valid && a.model === result.selected && a.id !== result.strategy)
+  $('liveCandidate').replaceChildren(...options.map(a => new Option(a.id + ' · ' + a.goal,a.evidence)))
+  if (result.candidate && !options.some(a => a.id === result.candidate)) $('liveCandidate').add(new Option(result.candidate,''))
+  const candidate = options[0]?.id ?? result.candidate
   const running = live && live.mode !== 'stopped'
   $('livePanel').hidden = scope.demo
+  $('liveCandidate').parentElement.hidden = !!running
   $('startLive').hidden = $('share').hidden = !!running
   $('startLive').disabled = !candidate || !result.auto || !result.selected || result.selected.startsWith('(')
   $('stopLive').hidden = !running
@@ -162,12 +192,12 @@ function renderTrend(result) {
   }
   function percentRate(rate) { return rate == null ? '—' : (rate * 100).toFixed(1) + '%' }
   if (!live) {
-    $('liveStats').textContent = candidate && result.auto ? result.strategy + ' ↔ ' + candidate + ' · 실제 관찰 모델을 선택하세요.' : '자동 관찰 동의와 서로 다른 승인 전략 두 개가 필요합니다.'
+    $('liveStats').textContent = candidate && result.auto ? result.strategy + ' 전략과 비교할 후보를 선택하세요.' : '자동 관찰 동의와 서로 다른 승인 전략 두 개가 필요합니다.'
   } else if (live.legacy) {
     $('liveStats').textContent = '이전 버전 비교는 적용되지 않습니다. ' + (running ? '중단 후 다시 시작하세요.' : '새 비교를 시작하세요.')
   } else {
     const status = !running ? '중단됨 · ' + (live.stopReason ?? '') : live.mode === 'route' ?
-      (live.eligible ? '이전 전략 사용 중' : '근거 부족 · 기본 전략 사용 중') : '비교 중 · 후보 ' + live.percent + '%'
+      (live.eligible ? '후보 전략 사용 중' : '근거 부족 · 기본 전략 사용 중') : '비교 중 · 후보 ' + live.percent + '%'
     const verdict = !live.ready ? '표본 수집 중' : !live.balanced ? '확인 부족 또는 취소 편차로 판단 보류' :
       live.eligible ? '전환 기준 충족' : '우위 불확실 또는 전환 기준 미달'
     const interval = live.interval ? '후보 − 현재 성공률 차이의 95% 신뢰구간: ' + points(live.interval.lower) + ' ~ ' + points(live.interval.upper) : ''

@@ -25,8 +25,13 @@ export function storage(demo: boolean) {
 }
 
 export type Selection = { instruction?: string; id: Strategy; hash: string; evidence: string; approvedAt: string }
-type Deployment = { deployment: string; kind: 'apply' | 'rollback' | 'import'; id: Strategy; approvedAt: string; document: StrategyDocument; evidence?: string }
-export type State = { history?: Deployment[]; key: string; revision: number; stack: Selection[] }
+export type Approval = Selection & {
+  scope: string; model: string; goal: string; versions: typeof import('./versions').versions
+  verifiedAt: string; cases: string; revokedAt?: string
+}
+export type Policy = { model: string; goal: string; evidence: string }
+type Deployment = { deployment: string; kind: 'apply' | 'rollback' | 'import' | 'policy' | 'revoke'; id: Strategy; approvedAt: string; document: StrategyDocument; evidence?: string }
+export type State = { library?: Approval[]; policies?: Policy[]; history?: Deployment[]; key: string; revision: number; stack: Selection[] }
 
 export function deployment(state: State) {
   return state.history?.at(-1)?.deployment ?? digest(state.key + ':initial')
@@ -37,7 +42,7 @@ function snapshot(item: Selection | undefined, kind: Deployment['kind']): Deploy
   const document = documentFor(id)
   if (compileDocument(document) !== strategies[id] || (item && digest(strategies[id]) !== item.hash)) throw Error('Invalid deployment')
   return { deployment: randomUUID(), kind, id, document, evidence: item?.evidence,
-    approvedAt: kind === 'rollback' ? new Date().toISOString() : item?.approvedAt ?? new Date().toISOString() }
+    approvedAt: kind === 'rollback' || kind === 'policy' || kind === 'revoke' ? new Date().toISOString() : item?.approvedAt ?? new Date().toISOString() }
 }
 
 export function readState(root: string, key: string): State {
@@ -64,7 +69,7 @@ export function active(state: State): Strategy {
   return entry.id
 }
 
-export function commitState(root: string, before: State, stack: Selection[], migrate = false) {
+export function commitState(root: string, before: State, stack: Selection[], migrate = false, change?: { library: Approval[]; policies: Policy[]; kind: 'policy' | 'revoke' | 'apply' | 'rollback' }) {
   mkdirSync(root, { recursive: true, mode: 0o700 })
   const path = join(root, before.key + '.json')
   const lock = path + '.lock'
@@ -76,8 +81,8 @@ export function commitState(root: string, before: State, stack: Selection[], mig
     }
     if (migrate && before.revision) throw Error('Already migrated')
     const history = migrate && stack.length ? stack.map(item => snapshot(item, 'import')) :
-      [...before.history ?? [], snapshot(stack.at(-1), stack.length < before.stack.length ? 'rollback' : 'apply')]
-    const next = { key: before.key, revision: before.revision + 1, stack, history }
+      [...before.history ?? [], snapshot(stack.at(-1), change?.kind ?? (stack.length < before.stack.length ? 'rollback' : 'apply'))]
+    const next = { library: change?.library ?? before.library, policies: change?.policies ?? before.policies, key: before.key, revision: before.revision + 1, stack, history }
     active(next)
     writeFileSync(temp, JSON.stringify(next, null, 2), { flag: 'wx', mode: 0o600 })
     renameSync(temp, path)

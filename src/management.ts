@@ -8,6 +8,7 @@ export const modes = ['manual', 'observe', 'suggest', 'scheduled'] as const
 export type Mode = typeof modes[number]
 export type Status = 'success' | 'failure' | 'partial' | 'unknown' | 'cancelled'
 export type Outcome = {
+  taskType?: string; selectionReason?: string; policy?: string
   group?: string; comparison?: string; routed?: string; category?: string
   deployment?: string; revision: number; strategy: string; model: string; passed?: boolean; at: number
   id?: string; status?: Status; source?: 'manual' | 'session' | 'confirmed'
@@ -143,7 +144,7 @@ export function confirmOutcome(value: Preferences, id: string, status: Status, c
 }
 
 export function addOutcome(value: Preferences, state: State, model: string, passed: boolean) {
-  if (value.mode === 'manual' || typeof model !== 'string' || !/^[a-zA-Z0-9._:/-]{1,160}$/.test(model) || typeof passed !== 'boolean') {
+  if (value.mode === 'manual' || typeof model !== 'string' || !/^(?:[a-zA-Z0-9._-]{1,80}@)?[a-zA-Z0-9._:/-]{1,160}$/.test(model) || typeof passed !== 'boolean') {
     throw Error('관찰 모드와 모델 ID를 확인하세요.')
   }
   value.outcomes.push({ source: 'manual', deployment: deployment(state), status: passed ? 'success' : 'failure', revision: state.revision, strategy: active(state), model, passed, at: Date.now() })
@@ -153,7 +154,7 @@ export function addOutcome(value: Preferences, state: State, model: string, pass
 export function trend(value: Preferences, state: State, model: string) {
   function sample(revision: number) {
     const expected = revision === state.revision ? deployment(state) : state.history?.at(-2)?.deployment ?? deployment({ key: state.key, revision: 0, stack: [] })
-    const rows = value.outcomes.filter(row => !row.comparison && !row.routed && row.model === model && row.revision === revision && (!state.history || row.deployment === expected))
+    const rows = value.outcomes.filter(row => !row.policy && !row.comparison && !row.routed && row.model === model && row.revision === revision && (!state.history || row.deployment === expected))
     const known = rows.filter(row => typeof row.passed === 'boolean')
     const passed = known.filter(row => row.passed).length
     const turns = rows.filter(row => row.source === 'session' || row.source === 'confirmed')
@@ -180,7 +181,7 @@ export function trend(value: Preferences, state: State, model: string) {
   const tokenSpike = current.tokenSamples >= 5 && prior.tokenSamples >= 5 && prior.tokens! > 0 && current.tokens! >= prior.tokens! * 1.3
   const target = state.stack.at(-2)?.id ?? 'baseline'
   const comparable = model && !model.startsWith('(') && state.stack.length > 0 &&
-    value.outcomes.filter(row => !row.comparison && !row.routed && row.model === model && row.revision === state.revision - 1 && typeof row.passed === 'boolean').every(row => row.strategy === target)
+    value.outcomes.filter(row => !row.policy && !row.comparison && !row.routed && row.model === model && row.revision === state.revision - 1 && typeof row.passed === 'boolean').every(row => row.strategy === target)
   const restore = decline && comparable ? target : null
   return { current, prior, decline, tokenSpike, restore, suggest: value.mode === 'suggest' && (decline || tokenSpike || current.total - current.passed >= 3 || Object.values(current.signals).some(count => count >= 3)) }
 }

@@ -1,3 +1,5 @@
+import { caseDigest, modelKey } from './library'
+import { nativeEndpoint } from './experiment-plan'
 import { validationPlan } from './project-validation'
 import { verifyRun } from './run-validation'
 import { existsSync } from 'node:fs'
@@ -7,7 +9,7 @@ import { assessEvolution, type Evolution } from './evolve'
 import { active, commitState, deployment, digest, readState, type State } from './project-state'
 import { suiteFor } from './suite'
 
-type Evidence = Evolution & { runId: string; deployment: string; revision: number; kind: string; model: string; project?: string }
+type Evidence = Evolution & { verifiedAt?: string; roles?: {worker:{endpoint:string}}; runId: string; deployment: string; revision: number; kind: string; model: string; project?: string }
 
 export function review(root: string, key: string, demo: boolean, source: string) {
   const before = readState(root, key)
@@ -43,14 +45,20 @@ export function review(root: string, key: string, demo: boolean, source: string)
     validation.records.filter(row => row.strategy === id && row.status === 'pass').length)
   const hash = digest(strategies[recommended])
   const approval = digest(JSON.stringify(['apply-v1', demo, before, evidence, recommended, hash]))
-  return { before, current, recommended, counts, total: holdout.length * validation.config.repeats, hash, evidence, approval }
+  const endpoint = run.roles?.worker.endpoint
+  const provider = demo ? 'offline' : endpoint === nativeEndpoint ? 'deepseek' : endpoint ? 'api-' + digest(endpoint).slice(0,16) : undefined
+  const model = modelKey(run.model, provider) ?? 'unknown'
+  const metadata = { model, scope:key, goal:run.options.goal ?? 'accuracy', versions:validation.versions,
+    verifiedAt:run.verifiedAt ?? '', cases:caseDigest(root,key) }
+  return { before, current, recommended, metadata, counts, total: holdout.length * validation.config.repeats, hash, evidence, approval }
 }
 
 export function approve(root: string, key: string, demo: boolean, source: string, approval: string) {
   const plan = review(root, key, demo, source)
   if (approval !== plan.approval) throw new Error('승인 코드가 일치하지 않습니다. 다시 비교하세요.')
   const next = { instruction: strategies[plan.recommended], id: plan.recommended, hash: plan.hash, evidence: plan.evidence, approvedAt: new Date().toISOString() }
-  return commitState(root, plan.before, [...plan.before.stack, next])
+  const library = [...plan.before.library ?? [], {...next,...plan.metadata}]
+  return commitState(root, plan.before, [...plan.before.stack, next], false, {library, policies:plan.before.policies ?? [], kind:'apply'})
 }
 
 export function rollbackPlan(before: State, demo: boolean) {
@@ -64,5 +72,5 @@ export function rollback(root: string, key: string, demo: boolean, approval: str
   const before = readState(root, key)
   const plan = rollbackPlan(before, demo)
   if (approval !== plan.approval) throw new Error('복구 승인 코드가 일치하지 않습니다.')
-  return commitState(root, before, plan.stack)
+  return commitState(root, before, plan.stack, false, {library:before.library ?? [], policies:[], kind:'rollback'})
 }

@@ -1,9 +1,10 @@
 import { isAbsolute } from 'node:path'
 import { apply as applyTrial, strategies } from './index'
 export { strategies, parentIds } from './index'
+import { modelKey, policyFor } from './library'
 import { assignment } from './live'
 import { settings, routingSettings } from './management'
-import { classify, observeTurns, selection } from './turns'
+import { classify, observeTurns, selection, type Decision } from './turns'
 import { active, storage, projectKey, type State } from './project-state'
 
 export const name = 'dsh-breeder-project'
@@ -15,7 +16,7 @@ type Context = {
       name: string
       order: number
       interpolate: boolean
-      text(input: { modelSelection?: { model?: string }; session: { id: string; header: { cwd?: string } } }): string
+      text(input: { modelSelection?: { model?: string; provider?: string }; session: { id: string; header: { cwd?: string } } }): string
     }): void
   }
 }
@@ -27,7 +28,7 @@ export function apply(ctx: Context & Parameters<typeof applyTrial>[0], trial?: P
   const starts = new Map<string, Parameters<typeof observe>[1]>()
   const queues = new Map<string, (string | undefined)[]>()
   const pinned = new Map<string, State>()
-  const applied = new Map<string, ReturnType<typeof assignment>>()
+  const applied = new Map<string, Decision>()
   const observe = observeTurns(root, routes, pinned, applied)
   ctx.on('session/event', (session, event) => {
     const { id } = session
@@ -64,11 +65,15 @@ export function apply(ctx: Context & Parameters<typeof applyTrial>[0], trial?: P
       if (!cwd || !isAbsolute(cwd)) return ''
       try {
         const state = pinned.get(session.id) ?? selection(root, cwd, routes.get(session.id))
-        if (pinned.has(session.id) && !applied.has(session.id)) {
-          const pref = routingSettings(root,state.key)
-          applied.set(session.id, assignment(pref,state,session.id,modelSelection?.model))
-        }
-        return strategies[applied.get(session.id)?.strategy ?? active(state)]
+        const model = modelKey(modelSelection?.model, modelSelection?.provider)
+        const prior = applied.get(session.id)
+        if (prior && prior.model !== model) return ''
+        if (prior) return strategies[prior.strategy]
+        const live = pinned.has(session.id) ? assignment(routingSettings(root,state.key),state,session.id,model,root) : undefined
+        const policy = live ? undefined : policyFor(root,state,model)
+        const choice: Decision = live ?? (policy && {mode:'policy', id:policy.evidence, model:policy.model, strategy:policy.id})
+        if (pinned.has(session.id)) applied.set(session.id, choice)
+        return strategies[choice?.strategy ?? active(state)]
       } catch {
         // A missing directory or stale approval must never inject an unverified instruction.
         return ''

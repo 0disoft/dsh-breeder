@@ -1,18 +1,28 @@
+import { available } from './library'
 import { createHmac, randomUUID } from 'node:crypto'
 import { active, deployment, digest, type State } from './project-state'
 import type { Outcome, Preferences } from './management'
 
 export type Comparison = {
-  secret?: string; stoppedAt?: number; stopReason?: string
+  evidence?: string; secret?: string; stoppedAt?: number; stopReason?: string
   id: string; deployment: string; model: string; percent: number
   control: string; candidate: string; mode: 'compare' | 'route' | 'stopped'
 }
 export const categories = ['요구사항 누락','기존 동작 변경','예외 처리 누락','출력 형식 오류','검증 미실행','도구 반복','토큰 과다','기타']
 
 // Only surviving approvals in this scope are eligible. A rollback invalidates all assignments.
-export function alternative(state: State) {
+export function alternative(state: State, root?: string, model?: string, evidence?: string) {
+  if (evidence) {
+    if (!root) return
+    const item = available(root,state).find(a => a.evidence === evidence && a.model === model)
+    return item && item.id !== active(state) ? item.id : undefined
+  }
   if (state.stack.length < 2) return
   const candidate = active({ ...state, stack: state.stack.slice(0,-1) })
+  const prior = state.stack.at(-2)!
+  if (state.library?.some(item => item.evidence === prior.evidence)) {
+    if (!root || !available(root,state).some(item => item.evidence === prior.evidence && item.model === model)) return
+  }
   if (candidate !== active(state)) return candidate
 }
 export const target = 30
@@ -92,7 +102,7 @@ export function monitor(pref: Preferences, test: Comparison) {
   }
   return { before, current, alerts }
 }
-export function configure(pref: Preferences, state: State, model: string, action: string, id?: string, percent?: number) {
+export function configure(pref: Preferences, state: State, model: string, action: string, id?: string, percent?: number, root?: string, evidence?: string) {
   const tests = pref.comparisons ??= []
   const prior = tests.find(t => t.model === model && t.mode !== 'stopped' && t.deployment === deployment(state))
   if (action === 'stop') {
@@ -100,9 +110,9 @@ export function configure(pref: Preferences, state: State, model: string, action
     stop(prior, '사용자 중단')
     return
   }
-  const candidate = alternative(state)
+  const candidate = alternative(state,root,model,action === 'route' ? prior?.evidence : evidence)
   if (!candidate || !pref.auto || !['observe','suggest'].includes(pref.mode) || typeof model !== 'string' ||
-      !/^[a-zA-Z0-9._:/-]{1,160}$/.test(model) || !pref.outcomes.some(row => row.model === model && row.source !== 'manual')) {
+      !/^[a-zA-Z0-9._:@/-]{1,241}$/.test(model) || !pref.outcomes.some(row => row.model === model && row.source !== 'manual')) {
     throw Error('실제 관찰 모델과 서로 다른 승인 전략 두 개가 필요합니다.')
   }
   if (action === 'route') {
@@ -111,16 +121,18 @@ export function configure(pref: Preferences, state: State, model: string, action
     return
   }
   if (action !== 'start' || prior || !percent || ![10,25,50].includes(percent)) throw Error('비교 조건을 확인하세요.')
-  tests.push({ secret: randomUUID(), id: randomUUID(), model, percent, deployment: deployment(state), mode: 'compare', control: active(state), candidate })
+  tests.push({ evidence, secret: randomUUID(), id: randomUUID(), model, percent, deployment: deployment(state), mode: 'compare', control: active(state), candidate })
 }
 
-export function assignment(pref: Preferences, state: State, session: string, model?: string) {
+export function assignment(pref: Preferences, state: State, session: string, model?: string, root?: string) {
   if (!model || !pref.auto || !['observe','suggest'].includes(pref.mode)) return
   const test = pref.comparisons?.find(t => t.model === model && t.deployment === deployment(state) && t.mode !== 'stopped')
-  if (!test || test.control !== active(state) || test.candidate !== alternative(state)) return
+  if (!test || test.control !== active(state)) return
+  const candidate = alternative(state,root,model,test.evidence)
+  if (!candidate || candidate !== test.candidate) return
   if (!test.secret || (test.mode === 'route' && !summarize(pref,test).eligible)) return
   const group = createHmac('sha256', test.secret).update(session).digest('hex')
   const bucket = parseInt(digest(test.id + ':' + session).slice(0,8),16) / 0x100000000
   const useCandidate = test.mode === 'route' || bucket < test.percent / 100
-  return { group, id: test.id, model, mode: test.mode, strategy: useCandidate ? alternative(state)! : active(state) }
+  return { group, id: test.id, model, mode: test.mode, strategy: useCandidate ? candidate : active(state) }
 }

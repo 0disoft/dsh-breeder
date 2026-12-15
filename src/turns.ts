@@ -1,3 +1,4 @@
+import { modelKey, policyFor } from './library'
 import { assignment } from './live'
 import { randomUUID } from 'node:crypto'
 import { isAbsolute } from 'node:path'
@@ -6,14 +7,18 @@ import { enabled, settings, appendOutcome, type Outcome } from './management'
 import { strategies, type Usage } from './index'
 
 export function classify(text: string) {
-  if (text.length > 500 || /[?？\n`]|하지\s*마|하지\s*말|금지|분석|검토|설명|진단|only|don't|do not|review|explain|analy[sz]e/i.test(text)) return
+  if (text.length > 4000 || /[?？`]|하지\s*마|하지\s*말|말고|금지|없이|않고|하지\s*않|only|don't|do not|never/i.test(text)) return
+  if (/\b(?:review|analy[sz]e|diagnose)\b/i.test(text) && !/\b(?:and|then)\s+(?:fix|implement|add|refactor)\b/i.test(text)) return
+  const request = text.trim().replace(/\s+/g, ' ')
+  if (/분석|검토|설명|진단|explain/i.test(request) &&
+      !/(?:분석|검토|설명|진단)(?:하(?:고|여)|한 뒤|해서| 후).{0,80}(?:수정|고쳐|해결|추가|구현|리팩터링|작성)(?:해|해줘|해 줘|해 주세요|해주세요)?[.!]*$/i.test(request)) return
   const matches = [
-    ['bugfix', /(?:버그|오류|에러|결함).{0,30}(?:수정|고쳐|해결)|^(?:please )?fix /i],
-    ['feature', /기능.{0,20}(?:추가|구현)|^(?:please )?(?:implement|add) /i],
-    ['refactor', /리팩터링|리팩토링|^refactor /i],
-    ['docs', /(?:문서|readme).{0,20}(?:작성|수정|갱신|퇴고)|^(?:write|update) (?:the )?(?:docs|readme)/i],
+    ['bugfix', /(?:버그|오류|에러|결함).{0,30}(?:수정|고쳐|해결)|\bfix /i],
+    ['feature', /기능.{0,20}(?:추가|구현)|\b(?:implement|add) /i],
+    ['refactor', /리팩터링|리팩토링|\brefactor /i],
+    ['docs', /(?:문서|readme).{0,20}(?:작성|수정|갱신|퇴고)|\b(?:write|update) (?:the )?(?:docs|readme)/i],
   ] as const
-  const hits = matches.filter(([, pattern]) => pattern.test(text.trim()))
+  const hits = matches.filter(([, pattern]) => pattern.test(request))
   return hits.length === 1 ? hits[0][0] : undefined
 }
 
@@ -21,19 +26,20 @@ export function selection(root: string, cwd: string, inferred?: string) {
   const type = process.env.BREEDER_TASK_TYPE || inferred
   if (type && workTypes.includes(type)) {
     const scoped = readState(root, projectKey(cwd, type))
-    if (scoped.stack.length) return scoped
+    if (scoped.stack.length || scoped.policies?.length) return scoped
   }
   return readState(root, projectKey(cwd))
 }
 
 type Event = { type: string; data: {
-  turn?: number; reason?: unknown; usage?: Usage; message?: { source?: { model?: string }; isError?: boolean }
+  turn?: number; reason?: unknown; usage?: Usage; message?: { source?: { model?: string; provider?: string }; isError?: boolean }
   isError?: boolean; result?: { isError?: boolean }
 } }
 type Session = { id: string; header?: { cwd?: string } }
 type Turn = { consentId?: string; row: Outcome; key: string; turn?: number; messages: number }
 
-export function observeTurns(root: string, routes = new Map<string, string>(), pinned = new Map<string, State>(), applied = new Map<string, ReturnType<typeof assignment>>()) {
+export type Decision = ReturnType<typeof assignment> | {mode:'policy'; id:string; model:string; strategy:ReturnType<typeof active>}
+export function observeTurns(root: string, routes = new Map<string, string>(), pinned = new Map<string, State>(), applied = new Map<string, Decision>()) {
   const turns = new Map<string, Turn>()
   return (session: Session, event: Event) => {
     const { id } = session
@@ -51,7 +57,11 @@ export function observeTurns(root: string, routes = new Map<string, string>(), p
         const pref = settings(root, state.key)
         if (!enabled(pref)) return
         const strategy = active(state)
-        const row: Outcome = { id: randomUUID(), deployment: deployment(state), at: Date.now(), revision: state.revision, strategy,
+        const taskType = process.env.BREEDER_TASK_TYPE || routes.get(id)
+        const scoped = state.key !== projectKey(cwd)
+        const selectionReason = scoped ? (process.env.BREEDER_TASK_TYPE ? '직접 지정' : '작업 유형 일치') :
+          strategy === 'baseline' ? '추가 지시 없음' : '프로젝트 기본값'
+        const row: Outcome = { taskType:taskType && workTypes.includes(taskType) ? taskType : undefined, selectionReason, id: randomUUID(), deployment: deployment(state), at: Date.now(), revision: state.revision, strategy,
           hash: digest(strategies[strategy]), source: 'session', model: '', status: 'unknown', tokens: 0, tools: 0, toolErrors: 0 }
         turns.set(id, { consentId: pref.consentId, row, key: state.key, turn: data.turn, messages: 0 })
         return
@@ -61,8 +71,11 @@ export function observeTurns(root: string, routes = new Map<string, string>(), p
       if (!entry || (data.turn !== undefined && entry.turn !== data.turn)) return
       const { row, key } = entry
       if (type === 'assistant/message' || type === 'assistant/attempt') {
-        const model = data.message?.source?.model
-        if (typeof model === 'string' && /^[a-zA-Z0-9._:/-]{1,160}$/.test(model)) {
+        const source = data.message?.source
+        const choice = applied.get(id)
+        const provider = source?.provider ?? (choice?.model.includes('@') ? choice.model.split('@')[0] : undefined)
+        const model = modelKey(source?.model, provider)
+        if (model) {
           row.model = row.model && row.model !== model ? '(mixed)' : model
         } else if (applied.get(id)) row.model = '(unknown)'
         entry.messages++
@@ -86,13 +99,22 @@ export function observeTurns(root: string, routes = new Map<string, string>(), p
         appendOutcome(root, key, value => {
           if (!enabled(value) || value.consentId !== entry.consentId) throw Error('Observation disabled')
           if (choice) {
-            const live = assignment(value,current,id,choice.model)
-            if (live?.id !== choice.id || live.mode !== choice.mode || row.model !== choice.model) return
-            row.group = choice.group
+            if (row.model !== choice.model) return
+            if (choice.mode === 'policy') {
+              const item = policyFor(root,current,choice.model)
+              if (!item || item.evidence !== choice.id) return
+              row.policy = choice.id
+              row.selectionReason = '모델 정책 · ' + item.goal
+            } else {
+              const live = assignment(value,current,id,choice.model,root)
+              if (live?.id !== choice.id || live.mode !== choice.mode) return
+              row.group = choice.group
+              row.selectionReason = choice.mode === 'compare' ? '실사용 비교' : '비교 결과 적용'
+              if (choice.mode === 'compare') row.comparison = choice.id
+              else row.routed = choice.id
+            }
             row.strategy = choice.strategy
             row.hash = digest(strategies[choice.strategy])
-            if (choice.mode === 'compare') row.comparison = choice.id
-            else row.routed = choice.id
           }
           value.outcomes.push(row)
         })
