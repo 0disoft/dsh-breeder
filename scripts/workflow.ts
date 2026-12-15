@@ -8,6 +8,7 @@ import { branches,trial } from '../src/workflow-run'
 import { grade } from './harness-runner'
 import { projects } from '../src/code-tasks'
 import { sandbox } from './project-sandbox'
+import { rollout } from './rollout'
 import { compete } from './competition'
 import { version } from '../package.json'
 
@@ -19,7 +20,9 @@ const flow = action==='demo' ? branches(['Solve','Check boundaries'],true) : leg
 const plan = {api:2,version,key,action,flow:compile(flow),model:'fixture',permissions:['virtual'],requests:0}
 const signature = fingerprint(plan)
 mkdirSync(root,{recursive:true,mode:0o700})
-if (action==='race') {
+if (['deploy','rollback','run'].includes(action)) {
+  console.log(await rollout(root,key,legacy,action,approval,signatureArg,consent))
+} else if (action==='race') {
   console.log(await compete(root,key,legacy,approval?await Bun.file(approval).json():undefined,signatureArg,consent==='--approve-sources'))
 } else if (action==='sandbox') {
   const {image,files}=await Bun.file(path).json()

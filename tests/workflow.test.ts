@@ -66,3 +66,13 @@ test('only identical discovery checks share computation',async ()=>{
   await Promise.all([check({},[1]),check({},[1]),check({},[2])])
   expect(calls).toBe(2)
 })
+
+import {qualifies} from '../scripts/rollout'
+test('deployment counts task wins, rejects regression and incomplete repetitions',()=>{
+  const rows=Array.from({length:8},(_,i)=>[0,1].flatMap(repeat=>['A','B','E'].map(arm=>({arm,task:String(i),repeat,passed:arm==='E'})))).flat()
+  expect(qualifies(rows)).toBeTrue()
+  rows[0].passed=true
+  rows[2].passed=false
+  expect(qualifies(rows)).toBeFalse()
+  expect(qualifies(rows.slice(1))).toBeFalse()
+})

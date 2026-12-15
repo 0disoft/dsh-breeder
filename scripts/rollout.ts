@@ -1,0 +1,96 @@
+import { join } from 'node:path'
+import { existsSync,readFileSync,writeFileSync,renameSync,unlinkSync } from 'node:fs'
+import { fingerprint,compile,type Workflow } from '../src/workflow'
+import { branches, trial } from '../src/workflow-run'
+import { client } from '../src/arena'
+import { Spending } from '../src/spending'
+import { grade,checkIsolation } from './harness-runner'
+import { version } from '../package.json'
+import { virtualTask } from '../src/virtual'
+
+type Row={task:string;repeat:number;arm:string;passed:boolean}
+export function qualifies(rows:Row[]) {
+  const tasks=new Set(rows.map(r=>r.task))
+  if (tasks.size<8) return false
+  for (const arm of ['A','B']) {
+    let wins=0
+    for (const task of tasks) {
+      let gain=false
+      for (const repeat of [0,1]) {
+        const pair=rows.filter(r=>r.task===task && r.repeat===repeat)
+        const a=pair.filter(r=>r.arm===arm)
+        const b=pair.filter(r=>r.arm==='E')
+        if (a.length!==1 || b.length!==1 || (a[0].passed && !b[0].passed)) return false
+        if (!a[0].passed && b[0].passed) gain=true
+      }
+      if (gain) wins++
+    }
+    if (wins<6) return false
+  }
+  return true
+}
+
+export function loadReport(root:string,id:string,key:string) {
+  if (!/^[a-f0-9-]{36}$/.test(id)) throw Error('Invalid run')
+  const report=JSON.parse(readFileSync(join(root,id+'.json'),'utf8'))
+  const receipt=JSON.parse(readFileSync(join(root,id+'.jsonl'),'utf8').trim().split('\n').at(-1)!)
+  if (!receipt.completed || receipt.hash!==fingerprint(report) || report.plan.version!==version ||
+      report.plan.key!==key || report.summary.offline || !report.plan.config || !qualifies(report.rows)) throw Error('Unverified workflow')
+  return report
+}
+
+export async function rollout(root:string,key:string,legacy:Workflow,action:string,arg:string,confirmation?:string,consent?:string) {
+  const path=join(root,'deployment.json')
+  writeFileSync(path+'.lock','',{flag:'wx'})
+  try {
+    const state=existsSync(path)?JSON.parse(readFileSync(path,'utf8')):{percent:0,history:[]}
+    const save=(value:object)=>{
+      writeFileSync(path+'.tmp',JSON.stringify(value),{mode:0o600})
+      renameSync(path+'.tmp',path)
+    }
+    if (action==='rollback') {
+      save({...state,percent:0})
+      return 'Restored legacy workflow'
+    }
+    const id=action==='deploy'?arg:state.id
+    const report=loadReport(root,id,key)
+    if (compile(legacy)!==compile(report.plan.legacy)) throw Error('Baseline changed')
+    const {prompts,review}=report.search.winner.genome
+    const flow=branches(prompts,review)
+    if (compile(flow)!==report.search.winner.hash) throw Error('Changed workflow')
+    const config=report.plan.config
+    if (action==='deploy') {
+      const percent=state.id===id?({0:5,5:20,20:50,50:100} as Record<number,number>)[state.percent]:5
+      if (!percent || (percent>5 && state.history.filter((v:boolean)=>v).length<5)) throw Error('Need five successful candidate tasks or already at 100%')
+      const plan={id,percent,flow,config,revision:fingerprint(state),evidence:fingerprint(report)}
+      const signature=fingerprint(plan)
+      if (!confirmation) return {plan,signature}
+      if (signature!==confirmation) throw Error('Review deployment again')
+      save({id,percent,history:[],evidence:plan.evidence})
+      return {percent}
+    }
+    if (!state.percent || state.evidence!==fingerprint(report)) throw Error('No active workflow')
+    const task=virtualTask(JSON.parse(readFileSync(arg,'utf8')))
+    const candidate=parseInt(fingerprint([id,task.id]).slice(0,8),16)%100<state.percent
+    const selected=candidate?flow:legacy
+    const model=config.worker
+    const plan={key,id,percent:state.percent,model,flow:compile(selected),task:fingerprint(task),cost:config.cost,requests:config.requests}
+    const signature=fingerprint(plan)
+    if (!confirmation) return {plan,signature}
+    if (signature!==confirmation || consent!=='--approve-sources') throw Error('Confirm task and sources')
+    await checkIsolation()
+    const spending=new Spending({cost:config.cost,requests:config.requests,inputPrice:model.inputPrice,outputPrice:model.outputPrice})
+    try {
+      const result=await trial(selected,task,client(model,spending),grade,undefined,true)
+      if (candidate) {
+        state.history.push(result.passed)
+        if (state.history.slice(-5).filter((v:boolean)=>!v).length>=2) state.percent=0
+        save(state)
+      }
+      return {candidate,percent:state.percent,spending,...result}
+    } catch(error) {
+      if (candidate) save({...state,percent:0})
+      throw error
+    }
+  } finally {unlinkSync(path+'.lock')}
+}
