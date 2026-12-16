@@ -8,7 +8,7 @@ function routes(g:Genome):Route[] {
   return g.routes??g.prompts.map(()=>({start:'solve',steps:g.review?['review']:[]}))
 }
 export function materialize(g:Genome):Workflow {
-  if (!g.routes) return branches(g.prompts,g.review)
+  if (g.routes===undefined) return branches(g.prompts,g.review)
   if (!Array.isArray(g.routes)||g.routes.length!==g.prompts.length) throw Error('Invalid routes')
   const nodes:Workflow['nodes']=[]
   const from=g.routes.map(({start,steps},i)=>{

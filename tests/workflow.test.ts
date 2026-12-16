@@ -262,3 +262,12 @@ test('new deployments retain prior suspension ids and merge subsequent failures'
   const stopped={recheck:{id:'b',reason:'failure',at:2}}
   expect(blockedRuns(deployed,stopped,old)).toEqual(['a','b'])
 })
+
+test('invalid non-array optimizer routes fall back to local mutations',async()=>{
+  for(const routes of [false,0,'',null]){
+    const result=await searchFlows(async()=>({passed:1,cost:1}),2,undefined,
+      async()=>({prompts:['invalid proposal'],review:false,routes}))
+    expect(result.history.length).toBe(2)
+    expect(result.history[1].genome.prompts).not.toContain('invalid proposal')
+  }
+})
