@@ -84,3 +84,13 @@ test('permutation grading requires an array of finite numbers at submission',()=
       input:1,expected:true,grader:'sortedPermutation@1'}])).toThrow()
   } finally {rmSync(root,{recursive:true,force:true})}
 })
+
+test('session verification requires numeric schema 4 for JSON input',()=>{
+  for(const schema of [3,'4',null,5]) {
+    const input=JSON.parse(JSON.stringify({...docs,schema}))
+    expect(()=>sessionTask(input)).toThrow('Invalid virtual project')
+    delete input.answer
+    expect(()=>sessionTask(input)).toThrow('Invalid virtual project')
+  }
+  expect(sessionTask(docs).id).toBe('manual')
+})

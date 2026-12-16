@@ -9,7 +9,7 @@ export type Virtual = {
 
 export function virtualTask(row:Virtual, live=false) {
   const invalid = () => { throw Error('Invalid virtual project: ' + row.task) }
-  if (Object.keys(row).sort().join() !== 'answer,checks,example,family,files,prompt,schema,split,task' ||
+  if (row.schema!==4 || Object.keys(row).sort().join() !== 'answer,checks,example,family,files,prompt,schema,split,task' ||
       ![row.task,row.family].every(id => typeof id === 'string' && /^[a-z][a-z0-9-]{0,47}$/.test(id)) ||
       harnessTasks.some(t => t.id === row.task) || !['discovery','screen','holdout'].includes(row.split) ||
       typeof row.prompt !== 'string' || !row.prompt.trim() || row.prompt.length > 1000 || JSON.stringify(row).length > 12000) invalid()
