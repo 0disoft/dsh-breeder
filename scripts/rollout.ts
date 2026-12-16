@@ -1,3 +1,4 @@
+import {workflowContract} from '../src/versions'
 import {signEvidence} from '../src/objective'
 import { sandbox } from './project-sandbox'
 import { join } from 'node:path'
@@ -42,7 +43,7 @@ export function loadReport(root:string,id:string,key:string,seedOnly=false) {
   const expected = new Set(report.rows.map((r:Row)=>r.task))
   if (report.rows.length!==expected.size*14 || !Array.from('ABCDEFG').every(arm=>
     [...expected].every(task=>[0,1].every(repeat=>report.rows.filter((r:Row)=>r.arm===arm && r.task===task && r.repeat===repeat).length===1)))) throw Error('Incomplete experiment')
-  if (!receipt.completed || receipt.hash!==fingerprint(report) || (report.plan.version!==version &&
+  if (!receipt.completed || receipt.hash!==fingerprint(report) || (report.plan.version!==version && fingerprint(report.plan.contract??null)!==fingerprint(workflowContract) &&
       !(seedOnly && report.format==='breeder-review-v3' && /^2[.](?:1[0-9])[.][0-9]+$/.test(report.plan.version))) ||
       report.plan.key!==key || report.summary.offline || !report.plan.config || !qualifies(report.rows)) throw Error('Unverified workflow')
   return report

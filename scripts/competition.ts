@@ -1,8 +1,9 @@
+import {workflowContract} from '../src/versions'
 import { sandbox } from './project-sandbox'
 import { recovery } from './recovery'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { unlinkSync,existsSync,mkdirSync,writeFileSync,appendFileSync } from 'node:fs'
+import { readFileSync,unlinkSync,existsSync,mkdirSync,writeFileSync,appendFileSync } from 'node:fs'
 import { loadReport } from './rollout'
 import { version } from '../package.json'
 import { validationPlan } from '../src/project-validation'
@@ -41,7 +42,7 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   const estimate={minimum,maximum,outputLimit:2048,holdout:holdout.length,
     warning:holdout.length<8?'독립 과제 8개 미만 · 배포 불가':null}
   if (config && (!Number.isSafeInteger(config.requests) || config.requests<minimum.worker)) throw Error('최소 요청 수 미달 · 역할별 '+minimum.worker+'회 이상 필요')
-  const plan={api:2,simulate,estimate,version,key,legacy,config,seed,adaptive:true,candidates,repeats:2,dataset:fingerprint([discovery,screen,holdout]),custom:!!data}
+  const plan={api:2,contract:workflowContract,simulate,estimate,version,key,legacy,config,seed,adaptive:true,candidates,repeats:2,dataset:fingerprint([discovery,screen,holdout]),custom:!!data}
   const signature=fingerprint(plan)
   if (config && !approval) return {plan,signature}
   if (config && (signature!==approval || (data && !sources))) throw Error('Recheck plan and --approve-sources')
@@ -50,6 +51,9 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   const id=resume||randomUUID()
   const path=join(root,id+'.resume')
   if (resume && (!existsSync(path)||existsSync(join(root,id+'.json')))) throw Error('No pending run')
+  const lock=path+'.lock'
+  writeFileSync(lock,String(process.pid),{flag:'wx',mode:0o600})
+  try {
   const recover=config?.checkpoint?recovery(path,signature):undefined
   const journal=join(root,id+'.jsonl')
   const log=(event:unknown)=>appendFileSync(journal,JSON.stringify(event)+'\n',{mode:0o600})
@@ -119,7 +123,7 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
     for (const task of holdoutIds) {
       try { writeFileSync(join(dir,task),id,{flag:'wx',mode:0o600}) }
       catch (error) {
-        if ((error as NodeJS.ErrnoException).code!=='EEXIST' || config.final) throw Error('Final evaluation requires unused tasks')
+        if ((error as NodeJS.ErrnoException).code!=='EEXIST' || (config.final && (!resume || readFileSync(join(dir,task),'utf8')!==id))) throw Error('Final evaluation requires unused tasks')
       }
     }
   }
@@ -134,4 +138,5 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   log({completed:true,hash:fingerprint(report)})
   if (recover) unlinkSync(path)
   return summary
+  } finally {unlinkSync(lock)}
 }
