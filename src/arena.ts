@@ -27,19 +27,27 @@ export function client(config:Model, spending:Spending, send=fetch,optimizer=fal
     resolved=result.model
     let files = {}
     try { files=JSON.parse(result.choices[0].message.content) } catch {}
-    return {files,usage,model:resolved}
+    return {files,usage,model:resolved,usd:(usage.inputTokens*config.inputPrice+usage.outputTokens*config.outputPrice)/1e6}
   }
 }
 
 export type Arm = {id:string; model:string; flow:Workflow; solve:Solve; reviewer?:Solve; cost:()=>number; adaptive?:boolean}
-export async function arena(tasks:Task[],arms:Arm[],grade:Grade,repeats=2) {
+export async function arena(tasks:Task[],arms:Arm[],grade:Grade,repeats=2,parallel=1) {
   const rows:{arm:string;model:string;task:string;repeat:number;ms:number;passed:boolean;hash:string;steps:import('./workflow').Step[];cost:number}[] = []
   for (let repeat=0;repeat<repeats;repeat++) for (const task of tasks) {
-    for (const arm of repeat%2?[...arms].reverse():arms) {
+    const order=repeat%2?[...arms].reverse():arms
+    if (![1,2,3,4].includes(parallel)) throw Error('Invalid concurrency')
+    for (let offset=0;offset<order.length;offset+=parallel) {
+      const batch=await Promise.allSettled(order.slice(offset,offset+parallel).map(async arm=>{
       const start=performance.now()
-      const before=arm.cost()
+
       const {passed,hash,steps}=await trial(arm.flow,task,arm.solve,grade,undefined,arm.adaptive,arm.reviewer)
-      rows.push({ms:performance.now()-start,arm:arm.id,model:arm.model,task:task.id,repeat,passed,hash,steps,cost:arm.cost()-before})
+      return {ms:performance.now()-start,arm:arm.id,model:arm.model,task:task.id,repeat,passed,hash,steps,cost:steps.reduce((sum,s)=>sum+(s.usd??0),0)}
+      }))
+      for (const entry of batch) {
+        if (entry.status==='rejected') throw entry.reason
+        rows.push(entry.value)
+      }
     }
   }
   const scores = arms.map(({id})=>{
@@ -54,7 +62,24 @@ export async function arena(tasks:Task[],arms:Arm[],grade:Grade,repeats=2) {
       latency:latency(subset.map(r=>r.ms)),regression:control.length?lost.length/control.length:null,
       tokensPerPass:wins && usage.length?tokens/wins:null,perSuccess:wins?subset.reduce((sum,r)=>sum+r.cost,0)/wins:null}
   })
-  return {rows,scores}
+  const budgets=arms.map(arm=>{
+    const trials=rows.filter(row=>row.arm===arm.id)
+    return {trials,cost:trials.reduce((a,r)=>a+r.cost,0),ms:trials.reduce((a,r)=>a+r.ms,0),
+      calls:trials.reduce((a,r)=>a+r.steps.filter(s=>s.usage).length,0)}
+  })
+  const matched=(metric:'cost'|'ms'|'calls')=>{
+    const cap=Math.min(...budgets.map(b=>b[metric]))
+    return {cap,wins:budgets.map(({trials})=>{
+      let spent=0,wins=0
+      for (const row of trials) {
+        spent+=metric==='calls'?row.steps.filter(s=>s.usage).length:row[metric]
+        if (spent>cap) break
+        wins+=Number(row.passed)
+      }
+      return wins
+    })}
+  }
+  return {rows,scores,matched:{cost:matched('cost'),ms:matched('ms'),calls:matched('calls')}}
 }
 export function gap(base:number,candidate:number,frontier:number) {
   return {difference:candidate-frontier,relative:frontier?candidate/frontier:null,

@@ -39,7 +39,7 @@ export async function trial(flow:Workflow, task:Task, solve:Solve, grade:Grade, 
     }
     if (adaptive && node.kind==='review') {
       const passed = await test(inputs[0].files,[example])
-      if (passed && prompt.length<180 && Object.keys(files).length===1) return {files:inputs[0].files,pass:true}
+      if (passed && Object.keys(files).length===1 && events(inputs[0].files).length===0) return {files:inputs[0].files,pass:true}
       if (!passed) node = {...node,instruction:'The public example failed. Trace the mismatch and fix the cause. '+node.instruction}
     }
     const out = await (node.kind==='review'?reviewer:solve)(structuredClone({prompt,files:inputs[0]?.files ?? files,example}),node.instruction ?? '',index)

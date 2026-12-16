@@ -14,7 +14,7 @@ import { fingerprint,single,type Workflow,type Task } from '../src/workflow'
 import { searchFlows } from '../src/workflow-search'
 import { grade,checkIsolation } from './harness-runner'
 
-type Config = {optimizer?:Model;reviewer?:Model;checkpoint?:boolean;seed?:{key:string;id:string}; final?:boolean; worker:Model; frontier:Model; requests:number; cost:number; candidates:number}
+type Config = {parallel?:number;optimizer?:Model;reviewer?:Model;checkpoint?:boolean;seed?:{key:string;id:string}; final?:boolean; worker:Model; frontier:Model; requests:number; cost:number; candidates:number}
 export async function compete(root:string,key:string,legacy:Workflow,config?:Config,approval?:string,sources=false,simulate=false,resume?:string) {
   const data=validationPlan(storage(!config),key)
   if (data && !data.discovery.length) throw Error('Register discovery and screen tasks too')
@@ -78,14 +78,14 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
     const failures={public:0,private:0}
     let passed=0,cost=0
     for (const task of tasks) {
-      const before=worker.cost()
+
       const result=await trial(flow,task,worker.solve,tasks===discovery?reuse:grade,undefined,true,reviewer?.solve)
       if (!result.passed) {
         if (result.steps.some(step=>step.kind==='test' && step.pass)) failures.private++
         else failures.public++
       }
       passed+=Number(result.passed)
-      cost+=config?worker.cost()-before:result.steps.length
+      cost+=config?result.steps.reduce((sum,s)=>sum+(s.usd??0),0):result.steps.length
       log({task:task.id,flow:result.hash,passed:result.passed,steps:result.steps})
       if (tasks===discovery && passed+tasks.length-tasks.indexOf(task)-1<best) {
         log({pruned:result.hash,passed})
@@ -116,9 +116,9 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
       }
     }
   }
-  const result=await arena(holdout,arms,grade)
+  const result=await arena(holdout,arms,grade,2,config?.parallel??1)
   const rates=result.scores.map(s=>s.rate)
-  const summary={id,offline:!config,scores:result.scores,gap:config?gap(rates[0],rates[4],rates[5]):null}
+  const summary={matched:config?result.matched:null,id,offline:!config,scores:result.scores,gap:config?gap(rates[0],rates[4],rates[5]):null}
   const report={lineage:[...lineage,...holdoutIds],at:new Date().toISOString(),format:'breeder-review-v3',plan,signature,summary,search,screening,rows:result.rows,
     spending:[worker.spending,frontier.spending,reviewer?.spending,optimizer?.spending]}
   writeFileSync(join(root,id+'.json'),JSON.stringify(report),{flag:'wx',mode:0o600})

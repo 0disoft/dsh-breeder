@@ -117,3 +117,11 @@ test('constrained proposer contributes to the cost frontier',async()=>{
   expect(run.frontier).toEqual([run.winner.hash])
   expect(run.winner.genome.prompts).toEqual(['fix'])
 })
+
+import {arena} from '../src/arena'
+test('concurrent arms use their own usage and matched budget',async()=>{
+  const arms=[1,2].map(usd=>({id:String(usd),model:'test',flow:single('full'),cost:()=>77,solve:async()=>({files:projects[0].answer,usd})}))
+  const result=await arena([projects[0]],arms,async()=>[],1,2)
+  expect(result.rows.map(r=>r.cost)).toEqual([1,2])
+  expect(result.matched.cost.cap).toBe(1)
+})
