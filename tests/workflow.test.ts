@@ -76,3 +76,10 @@ test('deployment counts task wins, rejects regression and incomplete repetitions
   expect(qualifies(rows)).toBeFalse()
   expect(qualifies(rows.slice(1))).toBeFalse()
 })
+
+import {interval,latency} from '../src/evaluation'
+test('independent task interval and latency',()=>{
+  expect(interval(0,0)).toBeNull()
+  expect(interval(8,8)![0]).toBeCloseTo(.676,2)
+  expect(latency([3,1,2])).toEqual({mean:2,median:2,p95:3})
+})

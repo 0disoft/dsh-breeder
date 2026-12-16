@@ -31,7 +31,12 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   const holdoutIds=identities(holdout)
   if (holdoutIds.some(id=>lineage.includes(id))) throw Error('Overlapping evaluation tasks')
   if (config?.final && (!data || holdout.length<8)) throw Error('Use at least eight new custom tasks')
-  const plan={api:2,version,key,legacy,config,seed,adaptive:true,candidates,repeats:2,dataset:fingerprint([discovery,screen,holdout]),custom:!!data}
+  const minimum={worker:discovery.length+screen.length+10*holdout.length,frontier:4*holdout.length}
+  const maximum={worker:(candidates+5)*8*discovery.length+8*screen.length+46*holdout.length,frontier:18*holdout.length}
+  const estimate={minimum,maximum,outputLimit:2048,holdout:holdout.length,
+    warning:holdout.length<8?'독립 과제 8개 미만 · 배포 불가':null}
+  if (config && (!Number.isSafeInteger(config.requests) || config.requests<minimum.worker)) throw Error('최소 요청 수 미달 · 역할별 '+minimum.worker+'회 이상 필요')
+  const plan={api:2,estimate,version,key,legacy,config,seed,adaptive:true,candidates,repeats:2,dataset:fingerprint([discovery,screen,holdout]),custom:!!data}
   const signature=fingerprint(plan)
   if (config && !approval) return {plan,signature}
   if (config && (signature!==approval || (data && !sources))) throw Error('Recheck plan and --approve-sources')

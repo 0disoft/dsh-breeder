@@ -1,3 +1,4 @@
+import {signEvidence} from '../src/objective'
 import { join } from 'node:path'
 import { existsSync,readFileSync,writeFileSync,renameSync,unlinkSync } from 'node:fs'
 import { fingerprint,compile,type Workflow } from '../src/workflow'
@@ -12,6 +13,7 @@ import { virtualTask } from '../src/virtual'
 
 type Row={task:string;repeat:number;arm:string;passed:boolean}
 export function qualifies(rows:Row[]) {
+  if (!rows.every(r=>typeof r.passed==='boolean' && [0,1].includes(r.repeat))) return false
   const tasks=new Set(rows.map(r=>r.task))
   if (tasks.size<8) return false
   for (const arm of ['A','B']) {
@@ -27,7 +29,7 @@ export function qualifies(rows:Row[]) {
       }
       if (gain) wins++
     }
-    if (wins<6) return false
+    if (wins<6 || signEvidence(wins,0,2)!=="verified") return false
   }
   return true
 }
@@ -36,6 +38,9 @@ export function loadReport(root:string,id:string,key:string) {
   if (!/^[a-f0-9-]{36}$/.test(id)) throw Error('Invalid run')
   const report=JSON.parse(readFileSync(join(root,id+'.json'),'utf8'))
   const receipt=JSON.parse(readFileSync(join(root,id+'.jsonl'),'utf8').trim().split('\n').at(-1)!)
+  const expected = new Set(report.rows.map((r:Row)=>r.task))
+  if (report.rows.length!==expected.size*14 || !Array.from('ABCDEFG').every(arm=>
+    [...expected].every(task=>[0,1].every(repeat=>report.rows.filter((r:Row)=>r.arm===arm && r.task===task && r.repeat===repeat).length===1)))) throw Error('Incomplete experiment')
   if (!receipt.completed || receipt.hash!==fingerprint(report) || report.plan.version!==version ||
       report.plan.key!==key || report.summary.offline || !report.plan.config || !qualifies(report.rows)) throw Error('Unverified workflow')
   return report

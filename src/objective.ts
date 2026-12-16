@@ -34,6 +34,10 @@ export function evidence(run: Run, candidate: Strategy, reference: Strategy, opt
     if (benefit(a,b,objective)) wins++
     else if (benefit(b,a,objective)) losses++
   }
+  return signEvidence(wins,losses,comparisons)
+}
+
+export function signEvidence(wins:number, losses:number, comparisons:number) {
   const n = wins + losses
   let probability = 0, combinations = 1
   for (let k = 0; k <= losses; k++) {

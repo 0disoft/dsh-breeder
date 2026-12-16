@@ -31,9 +31,23 @@ export function validationMetrics(run: Run, reference: Strategy, prices?: { inpu
     const measured = passed.length > 0 && rows.every(row => row.usage)
     return { strategy, passed: passed.length, passAll, firstPass: passed.filter(row => row.attempt === 1).length / pairs.size,
       regression: priorPasses ? compare(pairs, strategy, reference).losses / priorPasses : null,
-      p95: times[Math.ceil(times.length * 0.95) - 1], tokensPerPass: measured ? tokens / passed.length : null,
+      p95: latency(times).p95, tokensPerPass: measured ? tokens / passed.length : null,
       usdPerPass: measured && prices?.inputPrice && prices.outputPrice ? cost / passed.length : null }
   })
+}
+
+export function latency(values:number[]) {
+  const times=[...values].sort((a,b)=>a-b)
+  return {mean:times.reduce((a,b)=>a+b,0)/times.length,median:median(times),p95:times[Math.ceil(times.length*.95)-1]}
+}
+
+// Wilson interval uses independent tasks, not repeated calls.
+export function interval(passed:number,total:number) {
+  if (!total) return null
+  const z=1.96, rate=passed/total
+  const center=rate+z*z/(2*total)
+  const margin=z*Math.sqrt((rate*(1-rate)+z*z/(4*total))/total)
+  return [Math.max(0,(center-margin)/(1+z*z/total)),Math.min(1,(center+margin)/(1+z*z/total))]
 }
 
 export function median(values: number[]) {

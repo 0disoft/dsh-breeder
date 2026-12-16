@@ -1,3 +1,4 @@
+import { latency,interval } from './evaluation'
 import { Spending } from './spending'
 import { trial,type Grade,type Solve } from './workflow-run'
 import type { Task,Workflow } from './workflow'
@@ -32,18 +33,26 @@ export function client(config:Model, spending:Spending, send=fetch):Solve {
 
 export type Arm = {id:string; model:string; flow:Workflow; solve:Solve; cost:()=>number; adaptive?:boolean}
 export async function arena(tasks:Task[],arms:Arm[],grade:Grade,repeats=2) {
-  const rows:{arm:string;model:string;task:string;repeat:number;passed:boolean;hash:string;steps:import('./workflow').Step[];cost:number}[] = []
+  const rows:{arm:string;model:string;task:string;repeat:number;ms:number;passed:boolean;hash:string;steps:import('./workflow').Step[];cost:number}[] = []
   for (let repeat=0;repeat<repeats;repeat++) for (const task of tasks) {
     for (const arm of repeat%2?[...arms].reverse():arms) {
+      const start=performance.now()
       const before=arm.cost()
       const {passed,hash,steps}=await trial(arm.flow,task,arm.solve,grade,undefined,arm.adaptive)
-      rows.push({arm:arm.id,model:arm.model,task:task.id,repeat,passed,hash,steps,cost:arm.cost()-before})
+      rows.push({ms:performance.now()-start,arm:arm.id,model:arm.model,task:task.id,repeat,passed,hash,steps,cost:arm.cost()-before})
     }
   }
   const scores = arms.map(({id})=>{
     const subset=rows.filter(row=>row.arm===id)
     const wins=subset.filter(row=>row.passed).length
-    return {id,rate:wins/subset.length,perSuccess:wins?subset.reduce((sum,r)=>sum+r.cost,0)/wins:null}
+    const control=rows.filter(row=>row.arm===arms[0].id && row.passed)
+    const lost=control.filter(r=>subset.some(v=>r.task===v.task && r.repeat===v.repeat && !v.passed))
+    const stable=tasks.filter(t=>subset.filter(row=>row.task===t.id).every(row=>row.passed)).length
+    const usage=subset.flatMap(r=>r.steps.flatMap(s=>s.usage?[s.usage]:[]))
+    const tokens=usage.reduce((sum,v)=>sum+v.inputTokens+v.outputTokens,0)
+    return {id,rate:wins/subset.length,passAll:stable/tasks.length,stable95:interval(stable,tasks.length),
+      latency:latency(subset.map(r=>r.ms)),regression:control.length?lost.length/control.length:null,
+      tokensPerPass:wins && usage.length?tokens/wins:null,perSuccess:wins?subset.reduce((sum,r)=>sum+r.cost,0)/wins:null}
   })
   return {rows,scores}
 }
