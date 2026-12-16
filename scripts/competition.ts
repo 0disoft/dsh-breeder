@@ -4,7 +4,7 @@ import { sandbox } from './project-sandbox'
 import { recovery } from './recovery'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { readFileSync,unlinkSync,existsSync,mkdirSync,writeFileSync,appendFileSync } from 'node:fs'
+import { renameSync,readFileSync,unlinkSync,existsSync,mkdirSync,writeFileSync,appendFileSync } from 'node:fs'
 import { loadReport } from './rollout'
 import { version } from '../package.json'
 import { validationPlan } from '../src/project-validation'
@@ -155,9 +155,22 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
     previousRate:prior.summary.scores[4].rate,currentRate:rates[4],changedModel:prior.plan.config.worker.model!==config?.worker.model || prior.resolved?.worker!==resolved.worker}:null
   const report={resolved,transfer,lineage:[...lineage,...holdoutIds],at:new Date().toISOString(),format:'breeder-review-v3',plan,signature,summary,search,screening,rows:result.rows,
     spending:[worker.spending,frontier.spending,reviewer?.spending,optimizer?.spending]}
-  writeFileSync(join(root,id+'.json'),JSON.stringify(report),{flag:'wx',mode:0o600})
-  log({completed:true,hash:fingerprint(report)})
+  publishReport(join(root,id+'.json'),report,log)
   if (recover) unlinkSync(path)
   return summary
   } finally {unlinkSync(lock)}
+}
+
+// The caller holds the run lock. Only a report with a completed receipt is visible.
+export function publishReport(file:string,report:object,log:(event:unknown)=>void) {
+  if (existsSync(file)) throw Error('Report already exists')
+  const temp=file+'.'+randomUUID()+'.tmp'
+  try {
+    writeFileSync(temp,JSON.stringify(report),{flag:'wx',mode:0o600})
+    log({completed:true,hash:fingerprint(report)})
+    renameSync(temp,file)
+  } catch(error) {
+    if (existsSync(temp)) unlinkSync(temp)
+    throw error
+  }
 }

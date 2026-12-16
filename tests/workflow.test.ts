@@ -287,3 +287,22 @@ test('branch removal effects retain the surviving instruction and route',async()
     ['inspect a','probe','repair','test','select']
   ])
 })
+
+import {publishReport} from '../scripts/competition'
+import {existsSync,readFileSync,readdirSync} from 'node:fs'
+import {fingerprint} from '../src/workflow'
+test('receipt failure leaves no published or partial report and allows another attempt',()=>{
+  const root=mkdtempSync(join(tmpdir(),'report-'))
+  try {
+    const path=join(root,'run.json')
+    const report={id:'run'}
+    expect(()=>publishReport(path,report,()=>{throw Error('disk full')})).toThrow('disk full')
+    expect(readdirSync(root)).toEqual([])
+    publishReport(path,report,event=>{
+      expect(existsSync(path)).toBeFalse()
+      expect(event).toEqual({completed:true,hash:fingerprint(report)})
+    })
+    expect(()=>publishReport(path,{id:'other'},()=>{})).toThrow('already exists')
+    expect(JSON.parse(readFileSync(path,'utf8'))).toEqual(report)
+  } finally {rmSync(root,{recursive:true,force:true})}
+})
