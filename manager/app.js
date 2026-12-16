@@ -347,9 +347,14 @@ async function openProject(tab='overview') {
   await recentProjects()
 }
 bind('open',()=>openProject())
-api('launch').then(({path})=>{
+api('launch').then(({path,type,request,mode})=>{
   if (path && !scope) {
     $('path').value=path
+    if (type) $('type').value=type
+    if (request) {
+      $('wfRequest').value=request
+      $('env').value=mode==='compare'?'demo':'live'
+    }
     perform(()=>openProject('workflow'))
   }
 }).catch(error=>toast(error.message,'error'))

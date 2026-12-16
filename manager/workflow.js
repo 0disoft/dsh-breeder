@@ -76,7 +76,11 @@ export function workflowPanel({ $, api, bind, toast, download }) {
   bind('wfExport',async ()=>download(await call('report',{id:runs.value}),runs.value+'.json'))
   bind('wfDeploy',()=>execute('deploy',{id:runs.value}))
   bind('wfRollback',()=>confirm('공정 적용을 중지할까요?') && execute('rollback'))
-  bind('wfRun',async ()=>execute('run',{task:await file('wfTask')}))
+  bind('wfRun',async ()=>{
+    const task=await file('wfTask')
+    if ($('wfRequest').value.trim()) task.prompt=$('wfRequest').value.trim()
+    await execute('run',{task})
+  })
   bind('wfSandbox',async ()=>{
     const patch = await file('wfPatch')
     if (confirm('로컬 Docker 이미지에서 평가할까요?\n'+patch.image)) await execute('sandbox',patch)

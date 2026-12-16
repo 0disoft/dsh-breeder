@@ -58,7 +58,7 @@ async function api(data: Record<string, any>) {
     data[field] !== undefined && typeof data[field] !== 'string')) throw Error('잘못된 관리 요청입니다.')
   if (data.api !== 1) throw Error('관리 화면을 새로고침하세요.')
   const { action, demo, model, type, suite, id, approval } = data
-  if (action === 'launch') return {path:process.env.BREEDER_OPEN_PROJECT}
+  if (action === 'launch') return {path:process.env.BREEDER_OPEN_PROJECT,request:process.env.BREEDER_REQUEST,mode:process.env.BREEDER_MODE,type:process.env.BREEDER_SCOPE}
   if (action === 'recent') return { paths: index.recent() }
   if (!isAbsolute(data.path) || typeof demo !== 'boolean') throw Error('프로젝트의 절대 경로를 입력하세요.')
   const path = realpathSync.native(data.path)

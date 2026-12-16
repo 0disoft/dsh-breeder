@@ -1,3 +1,4 @@
+import { classify } from './turns'
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -17,7 +18,7 @@ export function registerWorkflow(commands:Commands) {
   const servers=new Map<string,ChildProcess>()
   commands.register({
     definitionId:'dsh-breeder/workflow',name:'breeder',recordInput:false,
-    description:'Breeder 공정 관리 · 오프라인 검증',input:{hint:'[demo | race | status | stop]'},
+    description:'Breeder 공정 관리 · 오프라인 검증',input:{hint:'[demo | race | status | run | compare | verify | stop]'},
     async handler({agent,rawInput}) {
       const cwd=agent.session.header?.cwd
       if (!cwd || !isAbsolute(cwd)) return {kind:'error',text:'프로젝트를 먼저 여세요.'}
@@ -34,10 +35,11 @@ export function registerWorkflow(commands:Commands) {
           const result=await promisify(execFile)(bun,[join(base,'scripts/workflow.ts'),action,cwd],{...options,timeout:300000})
           return {kind:'success',text:result.stdout.slice(0,8000)}
         }
-        if (action) return {kind:'error',text:'/breeder [demo | race | status | stop]'}
+        const request=/^(run|compare|verify) +(.{1,1000})$/.exec(action)
+        if (action && !request) return {kind:'error',text:'/breeder [demo | race | status | run | compare | verify | stop]'}
         if (servers.has(cwd)) return {kind:'success',text:'관리 서버가 이미 실행 중입니다. /breeder stop 으로 종료할 수 있습니다.'}
         const proc=spawn(bun,[join(base,'scripts/manager.ts')],{...options,stdio:['ignore','pipe','ignore'],
-          env:{...process.env,BREEDER_OPEN_PROJECT:cwd}})
+          env:{...process.env,BREEDER_OPEN_PROJECT:cwd,BREEDER_REQUEST:request?.[2],BREEDER_MODE:request?.[1],BREEDER_SCOPE:request && classify(request[2])}})
         servers.set(cwd,proc)
         proc.once('close',()=>servers.delete(cwd))
         await new Promise<void>((resolve,reject)=>{
