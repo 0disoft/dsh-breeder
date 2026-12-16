@@ -5,7 +5,7 @@ import { validateGrader, type Grader } from './graders'
 import { projects, codeTasks, harnessTasks } from './code-tasks'
 import { digest } from './project-state'
 
-import { virtualTask, checkPartitions, type Virtual } from './virtual'
+import { validateNewChecks, virtualTask, checkPartitions, type Virtual } from './virtual'
 type Scenario = Case | Virtual
 type Legacy = { task: string; input: number; expected: number }
 export type Case = { schema: 3; kind: string; split: 'holdout'; grader: Grader; task: string; input: unknown; expected: unknown }
@@ -69,6 +69,7 @@ export function projectCases(root: string, key: string, split: Virtual['split'] 
 export function importCases(root: string, key: string, source: (Legacy | Scenario)[], approve?: string) {
   if (!Array.isArray(source) || !source.length || source.length > 256) throw Error('1~256개 사례를 입력하세요.')
   const rows = source.map(normalize)
+  for (const row of rows) if (row.schema===4) validateNewChecks(row)
   const dir = join(root, 'cases')
   const file = join(dir, key + '.jsonl')
   const before = caseList(root, key)

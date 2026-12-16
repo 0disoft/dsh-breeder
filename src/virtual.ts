@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import { harnessTasks } from './code-tasks'
 import { validateGrader, type Check } from './graders'
 
@@ -47,7 +48,20 @@ export function checkPartitions(rows: Virtual[]) {
   }
 }
 
+export function validateNewChecks(row:Virtual) {
+  const exact:Check[]=[]
+  for(const check of [row.example,...row.checks]) {
+    const [input,expected,grader='equals@1']=check
+    if(grader!=='equals@1' && grader!=='preserves@1') continue
+    if(exact.some(([prior,value])=>isDeepStrictEqual(prior,input) && !isDeepStrictEqual(value,expected))) {
+      throw Error('Conflicting expectation for '+row.task)
+    }
+    exact.push(check)
+  }
+}
+
 export function sessionTask(input:Virtual) {
-  if(Object.hasOwn(input,'answer')) return virtualTask(input)
-  return virtualTask({...input,answer:input.files},true)
+  const task=Object.hasOwn(input,'answer')?virtualTask(input):virtualTask({...input,answer:input.files},true)
+  validateNewChecks(input)
+  return task
 }

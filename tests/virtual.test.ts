@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { importCases, projectCases } from '../src/observations'
 import { validationPlan } from '../src/project-validation'
-import { virtualTask, type Virtual } from '../src/virtual'
+import { sessionTask, virtualTask, type Virtual } from '../src/virtual'
 import { classify, selection } from '../src/turns'
 import { projectKey } from '../src/project-state'
 import { trend, type Preferences } from '../src/management'
@@ -55,4 +55,15 @@ test('investment excludes demo and partial usage cannot produce comparable avera
     delete pref.outcomes[0].inputTokens
     expect(trend(pref,state,'m').current.usage).toBeNull()
   } finally { db.close(); rmSync(root,{recursive:true,force:true}) }
+})
+
+test('incoming exact checks cannot disagree on the same document',()=>{
+  const root=mkdtempSync(join(tmpdir(),'exact-'))
+  try {
+    const conflict:Virtual={...docs,checks:[['guide.md','old','equals@1']]}
+    expect(()=>importCases(root,'test',[conflict])).toThrow('Conflicting expectation')
+    expect(()=>sessionTask(conflict)).toThrow('Conflicting expectation')
+    expect(()=>sessionTask({...docs,checks:[['guide.md','old','preserves@1']]})).toThrow()
+    expect(sessionTask({...docs,checks:[...docs.checks,['guide.md','new']]}).id).toBe('manual')
+  } finally {rmSync(root,{recursive:true,force:true})}
 })
