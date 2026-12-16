@@ -178,3 +178,10 @@ test('session drafts do not need reference solutions',()=>{
   expect(sessionTask(draft as any).id).toBe('session-test')
   expect(()=>sessionTask({...draft,files:{'../a.js':'bad'}} as any)).toThrow()
 })
+
+import {harbor} from '../scripts/evaluators'
+test('external rewards never authorize deployment',async()=>{
+  expect(await harbor({reward:1})).toMatchObject({deployable:false,passed:true})
+  expect((await harbor({accuracy:0.8})).passed).toBeNull()
+  await expect(harbor({reward:'1'})).rejects.toThrow()
+})

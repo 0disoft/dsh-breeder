@@ -111,6 +111,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     if ($('wfRequest').value.trim()) task.prompt=$('wfRequest').value.trim()
     await execute($('wfAction').value,{task})
   })
+  bind('wfHarbor',async()=>render(await call('harbor',await file('wfReward'))))
   bind('wfSandbox',async ()=>{
     const patch = await file('wfPatch')
     if (confirm('로컬 Docker 이미지에서 평가할까요?\n'+patch.image)) await execute('sandbox',patch)

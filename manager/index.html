@@ -49,7 +49,7 @@
 <label>공개 예시 [입력, 기대값]<input id="wfExample" placeholder="[1,2]"></label>
 <label>비공개 검사 목록<input id="wfChecks" placeholder="[[2,3],[3,4]]"></label></div>
 <div class="row"><button id="wfRun">과제 실행 검토</button><button id="wfFailure" hidden>실패 과제를 탐색 사례로 등록</button></div></section>
-<section><h2>격리 평가</h2><div class="row"><label>Docker 이미지와 파일 JSON<input id="wfPatch" type="file" accept=".json"></label><button id="wfSandbox">격리 실행</button></div></section></div>
+<section><h2>외부 평가</h2><div class="row"><label>Harbor reward.json<input type="file" id="wfReward" accept=".json"></label><button id="wfHarbor">외부 점수 확인</button></div><div class="row"><label>Docker 이미지와 파일 JSON<input id="wfPatch" type="file" accept=".json"></label><button id="wfSandbox">격리 실행</button></div></section></div>
 <div class="tab" id="overview"><section><div class="row"><div class="grow"><h2>현재 전략</h2><strong id="overviewStrategy"></strong></div><button data-go="strategies">전략 비교</button><button class="primary" data-go="experiment">실험 구성</button></div><p id="overviewAction"></p><p id="selectionInfo"></p></section>
 <section><h2>모델별 성과</h2><div class="row"><label>모델 ID<input list="models" id="trackedModel" placeholder="작업에 사용한 모델"></label><datalist id="models"></datalist><button id="reload">새로고침</button><button id="pass">성공 추가</button><button id="fail">실패 추가</button></div><p id="trend"></p><p id="investment"></p><div class="split"><p id="currentStats"></p><p id="priorStats"></p></div><p id="advice"></p><p id="recheck" hidden></p><button id="recover" hidden>이전 전략 복구 검토</button>
 </section><section id="pending" hidden><h2>미확인 기록</h2>

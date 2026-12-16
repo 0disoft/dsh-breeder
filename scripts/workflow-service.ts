@@ -8,10 +8,9 @@ import { branches,trial } from '../src/workflow-run'
 import { executable } from './desktop'
 import { grade } from './harness-runner'
 import { projects } from '../src/code-tasks'
-import { sandbox } from './project-sandbox'
+import {quick,project,harbor} from './evaluators'
 import { rollout } from './rollout'
 import { compete } from './competition'
-import { sessionTask } from '../src/virtual'
 import { version } from '../package.json'
 
 const validId=/^[a-f0-9-]{36}$/
@@ -28,14 +27,11 @@ export async function workflow(key:string,action:string,input:any={},approval?:s
     if (typeof input.id!=='string'||!validId.test(input.id)) throw Error('Invalid report')
     return JSON.parse(readFileSync(join(root,input.id+'.json'),'utf8'))
   }
-  if (action==='sandbox') return sandbox(input.image,input.files)
+  if (action==='sandbox') return project(input)
+  if(action==='harbor') return harbor(input)
   const legacy=single(active(readState(storage(false),key)))
   if (action==='race') return compete(root,key,legacy,input.config,approval,sources,!input.config && input.simulate===true,input.resume)
-  if (action==='verify') {
-    const task=sessionTask(input.task)
-    const result=await trial(single('baseline'),task,async()=>({files:task.files}),grade)
-    return {...result,offline:true}
-  }
+  if (action==='verify') return {...await quick(input.task),offline:true}
   if (['deploy','rollback','run','compare'].includes(action)) {
     if (action==='deploy' && typeof input.id!=='string') throw Error('Select a run')
     return rollout(root,key,legacy,action,input.id,approval,sources?'--approve-sources':undefined,input.task)
