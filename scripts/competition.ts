@@ -13,7 +13,7 @@ import { arena,client,gap,type Model } from '../src/arena'
 import { Spending } from '../src/spending'
 import { cachedGrade,branches,trial,type Solve } from '../src/workflow-run'
 import { fingerprint,single,type Workflow,type Task } from '../src/workflow'
-import { materialize, searchFlows } from '../src/workflow-search'
+import { dominated, materialize, searchFlows } from '../src/workflow-search'
 import { grade,checkIsolation } from './harness-runner'
 
 type Config = {image?:string;parallel?:number;optimizer?:Model;reviewer?:Model;checkpoint?:boolean;seed?:{key:string;id:string}; final?:boolean; worker:Model; frontier:Model; requests:number; cost:number; candidates:number}
@@ -83,11 +83,11 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   const image=config?.image
   const verify=image ? async (_task:Task,files:Task['files'])=>(await sandbox(image,files)).passed : undefined
   const reuse=cachedGrade(grade)
-  let best=0
+  const completed:{passed:number;cost:number}[]=[]
   async function score(flow:Workflow,tasks:Task[]) {
     const failures:Record<string,number>={public:0,private:0}
     let passed=0,cost=0
-    for (const task of tasks) {
+    for (const [index,task] of tasks.entries()) {
 
       const result=await trial(flow,task,worker.solve,tasks===discovery?reuse:grade,undefined,true,reviewer?.solve)
       if (result.passed && verify) result.passed=await verify(task,result.artifact)
@@ -99,13 +99,13 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
       passed+=Number(result.passed)
       cost+=config?result.steps.reduce((sum,s)=>sum+(s.usd??0),0):result.steps.length
       log({task:task.id,flow:result.hash,passed:result.passed,steps:result.steps})
-      if (tasks===discovery && passed+tasks.length-tasks.indexOf(task)-1<best) {
+      if (tasks===discovery && dominated(index+1,tasks.length,passed,cost,completed)) {
         log({pruned:result.hash,passed})
-        return {passed,cost,pruned:true}
+        return {passed,cost,failures,evaluated:index+1,pruned:true}
       }
     }
-    if (tasks===discovery) best=Math.max(best,passed)
-    return {passed,cost,failures}
+    if (tasks===discovery) completed.push({passed,cost})
+    return {passed,cost,failures,evaluated:tasks.length}
   }
   const search=await searchFlows(flow=>score(flow,discovery),candidates,seed,optimizer?async (parent,score)=>{
     const proposal=await optimizer.solve({prompt:JSON.stringify({parent,score}),files:{},example:[null,null]},'',0)

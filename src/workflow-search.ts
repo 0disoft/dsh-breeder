@@ -47,14 +47,24 @@ export function mutations(parent:Genome,partner:Genome) {
     vary(routes(partner)[0])
   })
   if(prompts.length<4) edits.push({...parent,prompts:[...prompts,partner.prompts[0]],routes:[...paths,routes(partner)[0]]})
-  return edits.filter(valid)
+  const options=edits.filter(valid)
+  const probe=options.findIndex(g=>g.routes?.some(r=>r.steps.includes('repair')))
+  if(probe>1) options.splice(1,0,...options.splice(probe,1))
+  return options
 }
-export type Score = {failures?:Record<string,number>;pruned?:boolean; passed:number; cost:number}
+export type Score = {evaluated?:number; failures?:Record<string,number>;pruned?:boolean; passed:number; cost:number}
 export async function searchFlows(score:(flow:Workflow)=>Promise<Score>,limit=10,seed:Genome={prompts:[''],review:false},suggest?:(parent:Genome,score:Score)=>Promise<unknown>) {
   const history:{genome:Genome; hash:string; score:Score; parent?:string}[] = []
-  const ranked = () => [...history].sort((a,b)=>b.score.passed-a.score.passed || a.score.cost-b.score.cost)
+  const ranked = () => history.filter(h=>!h.score.pruned).sort((a,b)=>b.score.passed-a.score.passed || a.score.cost-b.score.cost)
+  function survivors() {
+    const all=ranked()
+    return all.filter(a=>!all.some(b=>b.score.passed>=a.score.passed && b.score.cost<=a.score.cost &&
+      (b.score.passed>a.score.passed || b.score.cost<a.score.cost)))
+  }
   for (let i=0;i<limit;i++) {
-    const order = ranked()
+    const pool=survivors()
+    const offset=i%Math.max(1,pool.length)
+    const order=[...pool.slice(offset),...pool.slice(0,offset),...ranked().filter(h=>!pool.includes(h))]
     let next:Genome|undefined = i===0 ? seed : undefined
     let parent:string|undefined
     if (suggest && i%2===1) {
@@ -89,8 +99,13 @@ export async function searchFlows(score:(flow:Workflow)=>Promise<Score>,limit=10
     if (other.pruned) continue
     effects.push({hash,passes:winner.score.passed-other.passed,cost:winner.score.cost-other.cost})
   }
-  const complete=history.filter(h=>!h.score.pruned)
-  const frontier=complete.filter(a=>!complete.some(b=>b.score.passed>=a.score.passed && b.score.cost<=a.score.cost &&
-    (b.score.passed>a.score.passed || b.score.cost<a.score.cost))).map(h=>h.hash)
+  const frontier=survivors().map(h=>h.hash)
   return {history,winner,effects,frontier}
+}
+
+// At each promotion boundary, give the candidate every remaining win at zero cost.
+export function dominated(evaluated:number,total:number,passed:number,cost:number,completed:Score[]) {
+  if(evaluated===total || ![Math.ceil(total/3),Math.ceil(total*2/3)].includes(evaluated)) return false
+  const ceiling=passed+total-evaluated
+  return completed.some(row=>row.passed>=ceiling && row.cost<=cost && (row.passed>ceiling || row.cost<cost))
 }

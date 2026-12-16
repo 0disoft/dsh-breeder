@@ -146,3 +146,11 @@ test('repair branches skip clean probes and reject unknown operations',async()=>
   await trial(flow,t,async()=>{calls++;return {files:t.answer}},async(_,xs)=>xs.map(()=>({kind:'value',value:t.example[1]} as any)))
   expect(calls).toBe(1)
 })
+
+import {dominated} from '../src/workflow-search'
+test('early screening keeps cheaper alternatives and possible ties',()=>{
+  const prior=[{passed:5,cost:2}]
+  expect(dominated(2,6,0,2,prior)).toBeTrue()
+  expect(dominated(2,6,0,1,prior)).toBeFalse()
+  expect(dominated(2,6,1,2,prior)).toBeFalse()
+})

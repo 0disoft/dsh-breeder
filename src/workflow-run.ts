@@ -95,6 +95,7 @@ export function cachedGrade(grade:Grade):Grade {
     if (cache.size>=128) cache.delete(cache.keys().next().value!)
     const pending=grade(files,inputs)
     cache.set(key,pending)
+    pending.catch(()=>{if(cache.get(key)===pending) cache.delete(key)})
     return pending
   }
 }
