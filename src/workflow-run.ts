@@ -18,6 +18,8 @@ export function branches(instructions:string[],review=false):Workflow {
 
 export async function trial(flow:Workflow, task:Task, solve:Solve, grade:Grade, log?:(step:Step)=>void, adaptive=false, reviewer:Solve=solve) {
   const {prompt,files,example} = task
+  const diagnostics:Record<string,number>={}
+  const record=(key:string)=>{diagnostics[key]=(diagnostics[key]??0)+1}
   const events = (result:Files) => Object.keys(files).filter(name=>files[name]!==result[name]).map(file=>({op:'write',file}))
   async function test(result:Files, checks:Check[]) {
     const outputs = await grade(result,checks.map(c=>c[0]))
@@ -37,19 +39,34 @@ export async function trial(flow:Workflow, task:Task, solve:Solve, grade:Grade, 
       const selected=ranked[0]?.item ?? inputs[0]
       return {files:selected.files,pass:selected.pass}
     }
-    if (adaptive && node.kind==='review') {
+    let before=false
+    if (node.kind==='review') {
       const passed = await test(inputs[0].files,[example])
-      if (passed && Object.keys(files).length===1 && events(inputs[0].files).length===0) return {files:inputs[0].files,pass:true}
+      before=passed
+      if (adaptive && passed && Object.keys(files).length===1 && events(inputs[0].files).length===0) return {files:inputs[0].files,pass:true}
       if (!passed) node = {...node,instruction:'The public example failed. Trace the mismatch and fix the cause. '+node.instruction}
     }
     const out = await (node.kind==='review'?reviewer:solve)(structuredClone({prompt,files:inputs[0]?.files ?? files,example}),node.instruction ?? '',index)
     const names = Object.keys(files)
     if (Object.keys(out.files).length !== names.length || names.some(k=>typeof out.files[k]!=='string' || out.files[k].length>4096)) throw Error('Invalid files')
+    if (node.kind==='review') {
+      const after=await test(out.files,[example])
+      record(before===after?'unchanged':after?'corrected':'damaged')
+      if (before && !after) return {...out,files:inputs[0].files,pass:true}
+    }
     return {...out,files:Object.fromEntries(names.map(k=>[k,out.files[k]]))}
   },log)
   // Hidden checks never participate in branch selection.
-  const passed = await test(run.output.files,[example,...task.checks])
-  return {hash:run.hash,steps:run.steps,passed,artifact:run.output.files}
+  const checks=[example,...task.checks]
+  const results=await grade(run.output.files,checks.map(c=>c[0]))
+  let passed=true
+  checks.forEach((check,i)=>{
+    const result=results[i]??{kind:'invalid'}
+    if (matches(check,result,events(run.output.files))) return
+    passed=false
+    record(result.kind==='invalid'?'invalid':check[2]??'equals@1')
+  })
+  return {diagnostics,hash:run.hash,steps:run.steps,passed,artifact:run.output.files}
 }
 
 export function cachedGrade(grade:Grade):Grade {

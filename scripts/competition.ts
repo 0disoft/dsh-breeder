@@ -85,12 +85,13 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   const reuse=cachedGrade(grade)
   let best=0
   async function score(flow:Workflow,tasks:Task[]) {
-    const failures={public:0,private:0}
+    const failures:Record<string,number>={public:0,private:0}
     let passed=0,cost=0
     for (const task of tasks) {
 
       const result=await trial(flow,task,worker.solve,tasks===discovery?reuse:grade,undefined,true,reviewer?.solve)
       if (result.passed && verify) result.passed=await verify(task,result.artifact)
+      for (const [label,count] of Object.entries(result.diagnostics)) failures[label]=(failures[label]??0)+count
       if (!result.passed) {
         if (result.steps.some(step=>step.kind==='test' && step.pass)) failures.private++
         else failures.public++

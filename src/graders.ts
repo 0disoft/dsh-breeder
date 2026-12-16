@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
 
-export const graders = ['equals@1','contains@1','notContains@1','jsonSchema@1','range@1','approximate@1',
+export const graders = ['sortedPermutation@1','equals@1','contains@1','notContains@1','jsonSchema@1','range@1','approximate@1',
   'throws@1','preserves@1','fileScope@1','maxToolCalls@1'] as const
 export type Grader = typeof graders[number]
 export type Check = [unknown, unknown, Grader?]
@@ -10,6 +10,7 @@ export type ToolEvent = { op: string; file?: string; pass?: boolean }
 // jsonSchema@1 is deliberately limited to required top-level scalar properties.
 export function validateGrader(grader: Grader, expected: unknown, files: Record<string,string>) {
   switch (grader) {
+    case 'sortedPermutation@1': return expected===true
     case 'equals@1': case 'preserves@1': return expected !== undefined
     case 'contains@1': case 'notContains@1': return typeof expected === 'string' && !!expected.length
     case 'range@1': case 'approximate@1':
@@ -25,13 +26,15 @@ export function validateGrader(grader: Grader, expected: unknown, files: Record<
   }
 }
 
-export function matches([,expected,grader = 'equals@1']: Check, result: Result, events: ToolEvent[]) {
+export function matches([input,expected,grader = 'equals@1']: Check, result: Result, events: ToolEvent[]) {
   if (grader === 'fileScope@1') return events.every(e => e.op !== 'write' || (expected as string[]).includes(e.file!))
   if (grader === 'maxToolCalls@1') return events.length <= Number(expected)
   if (grader === 'throws@1') return result.kind === 'throw'
   if (result.kind !== 'value') return false
   const actual = result.value
   switch (grader) {
+    case 'sortedPermutation@1': return Array.isArray(input) && input.every(Number.isFinite) &&
+      isDeepStrictEqual(actual,[...input].sort((a,b)=>a-b))
     case 'equals@1': case 'preserves@1': return isDeepStrictEqual(actual,expected)
     case 'contains@1': return typeof actual === 'string' && actual.includes(String(expected))
     case 'notContains@1': return typeof actual === 'string' && !actual.includes(String(expected))

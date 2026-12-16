@@ -125,3 +125,13 @@ test('concurrent arms use their own usage and matched budget',async()=>{
   expect(result.rows.map(r=>r.cost)).toEqual([1,2])
   expect(result.matched.cost.cap).toBe(1)
 })
+
+import {matches} from '../src/graders'
+test('permutation checks preserve duplicates; damaged review is reverted',async()=>{
+  expect(matches([[2,1,1],true,'sortedPermutation@1'],{kind:'value',value:[1,2]},[])).toBeFalse()
+  const task=projects[0]
+  const r=await trial(branches(['a'],true),task,async()=>({files:task.answer}),
+    async files=>[{kind:'value',value:files['solution.ts']===task.answer['solution.ts']?0:1}],undefined,false,async()=>({files:task.files}))
+  expect(r.diagnostics.damaged).toBe(1)
+  expect(r.artifact).toEqual(task.answer)
+})
