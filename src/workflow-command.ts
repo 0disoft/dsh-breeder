@@ -39,7 +39,7 @@ export function registerWorkflow(commands:Commands) {
         if (action && !request) return {kind:'error',text:'/breeder [demo | race | status | run | compare | verify | stop]'}
         if (servers.has(cwd)) return {kind:'success',text:'관리 서버가 이미 실행 중입니다. /breeder stop 으로 종료할 수 있습니다.'}
         const proc=spawn(bun,[join(base,'scripts/manager.ts')],{...options,stdio:['ignore','pipe','ignore'],
-          env:{...process.env,BREEDER_OPEN_PROJECT:cwd,BREEDER_REQUEST:request?.[2],BREEDER_MODE:request?.[1],BREEDER_SCOPE:request && classify(request[2])}})
+          env:{...process.env,BREEDER_OPEN_PROJECT:cwd,BREEDER_REQUEST:request?.[2],BREEDER_MODE:request?.[1],BREEDER_SCOPE:request ? classify(request[2]) : undefined}})
         servers.set(cwd,proc)
         proc.once('close',()=>servers.delete(cwd))
         await new Promise<void>((resolve,reject)=>{
