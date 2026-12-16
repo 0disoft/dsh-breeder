@@ -104,3 +104,10 @@ test('resume completed calls only and reject uncertain charges',async()=>{
     expect(driver).toThrow()
   } finally {rmSync(dir,{recursive:true,force:true})}
 })
+
+test('probe invalid outputs break public ties without inspecting private checks',async()=>{
+  const t=projects[0]
+  const result=await trial(branches(['bad','good']),t,async(_,p)=>({files:p==='bad'?t.files:t.answer}),
+    async(files,xs)=>xs.map(()=>xs.length===3 && files['solution.ts']===t.files['solution.ts']?{kind:'invalid'}:{kind:'value',value:0}))
+  expect(result.artifact).toEqual(t.answer)
+})

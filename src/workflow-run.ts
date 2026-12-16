@@ -16,7 +16,7 @@ export function branches(instructions:string[],review=false):Workflow {
   return {schema:1,nodes}
 }
 
-export async function trial(flow:Workflow, task:Task, solve:Solve, grade:Grade, log?:(step:Step)=>void, adaptive=false) {
+export async function trial(flow:Workflow, task:Task, solve:Solve, grade:Grade, log?:(step:Step)=>void, adaptive=false, reviewer:Solve=solve) {
   const {prompt,files,example} = task
   const events = (result:Files) => Object.keys(files).filter(name=>files[name]!==result[name]).map(file=>({op:'write',file}))
   async function test(result:Files, checks:Check[]) {
@@ -26,7 +26,15 @@ export async function trial(flow:Workflow, task:Task, solve:Solve, grade:Grade, 
   const run = await executeFlow(flow,async (node,inputs,index)=>{
     if (node.kind==='test') return {files:inputs[0].files,pass:await test(inputs[0].files,[example])}
     if (node.kind==='select') {
-      const selected = inputs.find(i=>i.pass) ?? inputs[0]
+      const valid=inputs.filter(i=>i.pass)
+      const x=example[0]
+      const probes=typeof x==='number'?[x-1,x+1,0]:typeof x==='string' && Object.keys(files).every(k=>/[.][jt]s$/.test(k))?['',x.trim(),x+' ']:[]
+      const ranked=await Promise.all(valid.map(async item=>{
+        const results=valid.length>1 && probes.length?await grade(item.files,probes):[]
+        return {item,invalid:results.filter(r=>r.kind==='invalid').length,changes:events(item.files).length}
+      }))
+      ranked.sort((a,b)=>a.invalid-b.invalid || a.changes-b.changes)
+      const selected=ranked[0]?.item ?? inputs[0]
       return {files:selected.files,pass:selected.pass}
     }
     if (adaptive && node.kind==='review') {
@@ -34,7 +42,7 @@ export async function trial(flow:Workflow, task:Task, solve:Solve, grade:Grade, 
       if (passed && prompt.length<180 && Object.keys(files).length===1) return {files:inputs[0].files,pass:true}
       if (!passed) node = {...node,instruction:'The public example failed. Trace the mismatch and fix the cause. '+node.instruction}
     }
-    const out = await solve(structuredClone({prompt,files:inputs[0]?.files ?? files,example}),node.instruction ?? '',index)
+    const out = await (node.kind==='review'?reviewer:solve)(structuredClone({prompt,files:inputs[0]?.files ?? files,example}),node.instruction ?? '',index)
     const names = Object.keys(files)
     if (Object.keys(out.files).length !== names.length || names.some(k=>typeof out.files[k]!=='string' || out.files[k].length>4096)) throw Error('Invalid files')
     return {...out,files:Object.fromEntries(names.map(k=>[k,out.files[k]]))}

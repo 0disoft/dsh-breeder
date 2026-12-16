@@ -84,20 +84,21 @@ export async function rollout(root:string,key:string,legacy:Workflow,action:stri
     const candidate=parseInt(fingerprint([id,task.id]).slice(0,8),16)%100<state.percent
     const selected=candidate?flow:legacy
     const model=config.worker
-    const plan={key,id,percent:state.percent,model,flow:compile(selected),task:fingerprint(task),cost:config.cost,requests:config.requests}
+    const plan={key,id,percent:state.percent,model,reviewer:config.reviewer,flow:compile(selected),task:fingerprint(task),cost:config.cost,requests:config.requests}
     const signature=fingerprint(plan)
     if (!confirmation) return {plan,signature}
     if (signature!==confirmation || consent!=='--approve-sources') throw Error('Confirm task and sources')
     await checkIsolation()
     const spending=new Spending({cost:config.cost,requests:config.requests,inputPrice:model.inputPrice,outputPrice:model.outputPrice})
     try {
-      const result=await trial(selected,task,client(model,spending),grade,undefined,true)
+      const reviewSpend=config.reviewer && new Spending({cost:config.cost,requests:config.requests,inputPrice:config.reviewer.inputPrice,outputPrice:config.reviewer.outputPrice})
+      const result=await trial(selected,task,client(model,spending),grade,undefined,true,reviewSpend && client(config.reviewer,reviewSpend))
       if (candidate) {
         state.history.push(result.passed)
         if (state.history.slice(-5).filter((v:boolean)=>!v).length>=2) state.percent=0
         save(state)
       }
-      return {candidate,percent:state.percent,spending,...result}
+      return {candidate,percent:state.percent,spending,reviewSpend,...result}
     } catch(error) {
       if (candidate) save({...state,percent:0})
       throw error

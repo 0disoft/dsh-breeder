@@ -14,7 +14,7 @@ import { fingerprint,single,type Workflow,type Task } from '../src/workflow'
 import { searchFlows } from '../src/workflow-search'
 import { grade,checkIsolation } from './harness-runner'
 
-type Config = {checkpoint?:boolean;seed?:{key:string;id:string}; final?:boolean; worker:Model; frontier:Model; requests:number; cost:number; candidates:number}
+type Config = {reviewer?:Model;checkpoint?:boolean;seed?:{key:string;id:string}; final?:boolean; worker:Model; frontier:Model; requests:number; cost:number; candidates:number}
 export async function compete(root:string,key:string,legacy:Workflow,config?:Config,approval?:string,sources=false,simulate=false,resume?:string) {
   const data=validationPlan(storage(!config),key)
   if (data && !data.discovery.length) throw Error('Register discovery and screen tasks too')
@@ -70,13 +70,14 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   }
   const worker=connect('worker',config?.worker)
   const frontier=connect('frontier',config?.frontier)
+  const reviewer=config?.reviewer?connect('reviewer',config.reviewer):undefined
   const reuse=cachedGrade(grade)
   let best=0
   async function score(flow:Workflow,tasks:Task[]) {
     let passed=0,cost=0
     for (const task of tasks) {
       const before=worker.cost()
-      const result=await trial(flow,task,worker.solve,tasks===discovery?reuse:grade,undefined,true)
+      const result=await trial(flow,task,worker.solve,tasks===discovery?reuse:grade,undefined,true,reviewer?.solve)
       passed+=Number(result.passed)
       cost+=config?worker.cost()-before:result.steps.length
       log({task:task.id,flow:result.hash,passed:result.passed,steps:result.steps})
@@ -95,7 +96,7 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   if (screening.passed!==screen.length) return {id,screening,stopped:true}
   const baseline=single('baseline')
   const variants=[baseline,legacy,branches([prompts[0]]),branches(prompts.map(()=>''),review),winner,baseline,winner]
-  const arms=variants.map((flow,i)=>({...i>=5?frontier:worker,id:'ABCDEFG'[i],flow,adaptive:true}))
+  const arms=variants.map((flow,i)=>({...i>=5?frontier:worker,reviewer:reviewer?.solve,id:'ABCDEFG'[i],flow,adaptive:true}))
   if (config) {
     const dir=join(root,'..','used')
     mkdirSync(dir,{recursive:true,mode:0o700})
@@ -110,7 +111,7 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   const rates=result.scores.map(s=>s.rate)
   const summary={id,offline:!config,scores:result.scores,gap:config?gap(rates[0],rates[4],rates[5]):null}
   const report={lineage:[...lineage,...holdoutIds],at:new Date().toISOString(),format:'breeder-review-v3',plan,signature,summary,search,screening,rows:result.rows,
-    spending:[worker.spending,frontier.spending]}
+    spending:[worker.spending,frontier.spending,reviewer?.spending]}
   writeFileSync(join(root,id+'.json'),JSON.stringify(report),{flag:'wx',mode:0o600})
   log({completed:true,hash:fingerprint(report)})
   if (recover) unlinkSync(path)
