@@ -1,0 +1,92 @@
+export function workflowPanel({ $, api, bind, toast, download }) {
+  const call = (operation, input, approval, sources) => api('workflow', { operation, input, approval, sources })
+  const runs = $('wfRuns')
+  const output = $('wfResult')
+  const form = $('wfConfig')
+  const names = ['기본', '기존 지침', '선발 지침', '공정만', '전체 조합', '비교 기본', '비교 전체']
+  let demo = true
+  async function list(selected = runs.value) {
+    const { key, runs: ids, deployment } = await call('status')
+    $('wfKey').textContent = '프로젝트 키 ' + key
+    runs.replaceChildren(...ids.map(id => new Option(id, id)))
+    if (!ids.length) runs.add(new Option('저장된 기록 없음', ''))
+    if (ids.includes(selected)) runs.value = selected
+    for (const id of ['wfReport','wfDeploy','wfExport']) $(id).disabled = !ids.length
+    $('wfDeployment').textContent = deployment?.percent ? deployment.id + ' · ' + deployment.percent + '% 적용' : '적용 중인 공정 없음'
+    $('wfRollback').disabled = $('wfRun').disabled = !deployment?.percent
+  }
+  function render(result) {
+    const summary = result.summary ?? result
+    $('wfTable').hidden = !summary.scores
+    if (summary.scores) {
+      $('wfScores').replaceChildren(...summary.scores.map(({ id, rate, perSuccess }, index) => {
+        const tr = document.createElement('tr')
+        const model = result.rows?.find(row => row.arm === id)?.model
+        for (const value of [id + ' · ' + names[index], model ?? '—', (rate*100).toFixed(1)+'%', summary.offline ? '—' : perSuccess?.toFixed(6) ?? '—']) {
+          tr.insertCell().textContent = value
+        }
+        return tr
+      }))
+    }
+    output.textContent = result.summary ? [
+      summary.offline ? '고정 정답 연습 · 실제 성능 측정 제외' : '격차 해소율 ' + (summary.gap?.closed == null ? '계산 불가' : (summary.gap.closed*100).toFixed(1)+'%'),
+      '선발 공정과 단계 제거 효과',
+      JSON.stringify({winner:result.search.winner,effects:result.search.effects,screening:result.screening}, null, 2)
+    ].join('\n') : JSON.stringify(result,null,2)
+  }
+  async function execute(operation, input = {}) {
+    const status = $('status')
+    const previous = status.textContent
+    status.textContent = '공정 처리 중'
+    try {
+      let result = await call(operation,input)
+      if (result.signature) {
+        const { plan,signature } = result
+        const transmit = operation === 'run' || (operation === 'race' && plan.custom)
+        if (transmit && !confirm('과제 지시문과 예시, 파일, 중간 결과를 선택한 모델 공급자에 전송할까요?')) return
+        const label = operation === 'race' ? '두 역할 합계 최대 ' + plan.config.requests*2 + '회 · 추정 상한 $' + plan.config.cost*2 :
+          operation === 'run' ? '유료 과제 실행' : operation === 'deploy' ? '공정 적용 ' + plan.percent + '%' : '기존 지침의 비활성 사본 저장'
+        if (!confirm(label + '\n' + JSON.stringify(plan,null,2))) return
+        result = await call(operation,input,signature,transmit)
+      }
+      await list(result.id)
+      if (result.scores) render(await call('report',{id:result.id}))
+      else if (['run','demo','sandbox'].includes(operation) || result.stopped) render(result)
+      toast(result.stopped ? '중간 검증 실패로 경쟁 중지' : '공정 처리 완료',result.stopped?'error':'')
+    } finally { status.textContent = previous }
+  }
+  form.onsubmit = event => event.preventDefault()
+  bind('wfDemo',()=>execute('demo'))
+  bind('wfImport',()=>execute('migrate'))
+  bind('wfRace',async ()=>{
+    if (demo) return execute('race')
+    if (!form.reportValidity()) return
+    const fields = Object.fromEntries(new FormData(form))
+    const role = name => ({provider:fields[name+'Provider'],model:fields[name+'Model'],inputPrice:+fields[name+'Input'],outputPrice:+fields[name+'Output']})
+    const seed = fields.seedKey || fields.seedId ? {key:fields.seedKey.trim(),id:fields.seedId.trim()} : undefined
+    return execute('race',{config:{worker:role('worker'),frontier:role('frontier'),requests:+fields.requests,cost:+fields.cost,candidates:+fields.candidates,seed,final:!!fields.final}})
+  })
+  async function file(id) {
+    const item = $(id).files[0]
+    if (!item || item.size>1048576) throw Error('1MiB 이하 JSON 파일을 선택하세요.')
+    return JSON.parse(await item.text())
+  }
+  bind('wfReport',async ()=>render(await call('report',{id:runs.value})))
+  bind('wfRefresh',()=>list())
+  bind('wfExport',async ()=>download(await call('report',{id:runs.value}),runs.value+'.json'))
+  bind('wfDeploy',()=>execute('deploy',{id:runs.value}))
+  bind('wfRollback',()=>confirm('공정 적용을 중지할까요?') && execute('rollback'))
+  bind('wfRun',async ()=>execute('run',{task:await file('wfTask')}))
+  bind('wfSandbox',async ()=>{
+    const patch = await file('wfPatch')
+    if (confirm('로컬 Docker 이미지에서 평가할까요?\n'+patch.image)) await execute('sandbox',patch)
+  })
+  return async scope=>{
+    demo = scope.demo
+    form.hidden = $('wfLive').hidden = demo
+    $('wfMode').textContent = demo ? '고정 정답으로 실행 · 유료 호출 없음' : '입력한 요청 수와 금액은 각 역할에 따로 적용됩니다.'
+    $('wfTask').value = $('wfPatch').value = output.textContent = ''
+    $('wfTable').hidden = true
+    await list('')
+  }
+}

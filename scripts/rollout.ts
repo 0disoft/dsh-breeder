@@ -41,7 +41,7 @@ export function loadReport(root:string,id:string,key:string) {
   return report
 }
 
-export async function rollout(root:string,key:string,legacy:Workflow,action:string,arg:string,confirmation?:string,consent?:string) {
+export async function rollout(root:string,key:string,legacy:Workflow,action:string,arg:string,confirmation?:string,consent?:string,taskInput?:import('../src/virtual').Virtual) {
   const path=join(root,'deployment.json')
   writeFileSync(path+'.lock','',{flag:'wx'})
   try {
@@ -74,7 +74,8 @@ export async function rollout(root:string,key:string,legacy:Workflow,action:stri
       return {percent}
     }
     if (!state.percent || state.evidence!==fingerprint(report)) throw Error('No active workflow')
-    const task=virtualTask(JSON.parse(readFileSync(arg,'utf8')))
+    if (!taskInput || taskInput.schema!==4) throw Error('Expected a schema 4 task')
+    const task=virtualTask(taskInput)
     const candidate=parseInt(fingerprint([id,task.id]).slice(0,8),16)%100<state.percent
     const selected=candidate?flow:legacy
     const model=config.worker

@@ -1,3 +1,4 @@
+import { workflow } from './workflow-service'
 import { experimentBundle } from '../src/experiment-bundle'
 import { replayEnvironment } from './replay-cache'
 import { caseDigest, available, updateLibrary } from '../src/library'
@@ -26,7 +27,7 @@ const outcomes = outcomeIndex()
 const index = catalog()
 index.rebuild()
 const secret = randomUUID()
-const files = new Map([['/', 'index.html'], ['/app.js', 'app.js'], ['/comparison.js','comparison.js'], ['/overview.js','overview.js'], ['/style.css', 'style.css']])
+const files = new Map([['/', 'index.html'], ['/app.js', 'app.js'], ['/workflow.js','workflow.js'], ['/comparison.js','comparison.js'], ['/overview.js','overview.js'], ['/style.css', 'style.css']])
 let job = { running: false, status: '대기 중', scope: '' }
 const schedules = new Map<string, { timer: ReturnType<typeof setInterval>; hours: number }>()
 
@@ -57,6 +58,7 @@ async function api(data: Record<string, any>) {
     data[field] !== undefined && typeof data[field] !== 'string')) throw Error('잘못된 관리 요청입니다.')
   if (data.api !== 1) throw Error('관리 화면을 새로고침하세요.')
   const { action, demo, model, type, suite, id, approval } = data
+  if (action === 'launch') return {path:process.env.BREEDER_OPEN_PROJECT}
   if (action === 'recent') return { paths: index.recent() }
   if (!isAbsolute(data.path) || typeof demo !== 'boolean') throw Error('프로젝트의 절대 경로를 입력하세요.')
   const path = realpathSync.native(data.path)
@@ -66,6 +68,20 @@ async function api(data: Record<string, any>) {
   const state = readState(root, key)
   const args = ['--project', path]
   if (type) args.push('--type', type)
+  if (action==='workflow') {
+    const {operation,input={},sources}=data
+    if (operation==='status'||operation==='report') return workflow(key,operation,input)
+    if (job.running) throw Error('이미 실행 중입니다.')
+    if (demo && (['deploy','run','rollback'].includes(operation)||input.config)) throw Error('실제 환경에서 진행하세요.')
+    if (!demo && operation==='race' && !input.config) throw Error('모델 설정이 필요합니다.')
+    job={running:true,status:'공정 실행 중',scope}
+    try {
+      const result=await workflow(key,operation,input,approval,sources===true)
+      job.status='완료'
+      return result
+    } catch(error) { job.status='공정 실행 실패'; throw error }
+    finally { job.running=false }
+  }
   if (action === 'progress') return { running: job.running, status: job.scope === scope ? job.status : job.running ? '다른 프로젝트 실험 중' : '대기 중' }
   if (action === 'status') {
     if (data.remember === true) index.remember(path)
@@ -214,7 +230,7 @@ async function api(data: Record<string, any>) {
   return { ok: true }
 }
 
-const server = Bun.serve({ hostname: '127.0.0.1', port: 0, maxRequestBodySize: 135168,
+const server = Bun.serve({ hostname: '127.0.0.1', port: 0, maxRequestBodySize: 1100000,
   async fetch(req, server) {
     const url = new URL(req.url)
     if (req.headers.get('host') !== '127.0.0.1:' + server.port) return new Response(null, { status: 403 })

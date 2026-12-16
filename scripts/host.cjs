@@ -94,11 +94,22 @@ async function probe(replay) {
       const mod = load('dsh-' + service)
       await ctx.plugin(mod.default ?? mod, {})
     }
-    if (projectProbe) await ctx.plugin(require('..'))
+    if (projectProbe) {
+      await ctx.plugin(load('dsh-commands').default,{})
+      await ctx.plugin(require('..'))
+    }
     ctx.llm.registerAdapter(['offline'], model)
     if (replay) {
       const agent = await start(projectProbe ? 'baseline' : replay.strategy, replay.task)
       await agent.whenIdle()
+      if (projectProbe) {
+        const command = ctx.commands.find(agent,'breeder')
+        assert.ok(command, 'Breeder command unavailable')
+        if (replay.task === 'project probe' && replay.strategy === 'full') {
+          const outcome = await ctx.commands.execute(agent, '/breeder status', [], new AbortController().signal)
+          assert.equal(outcome.result.kind,'success',outcome.result.text)
+        }
+      }
       const instruction = breeder.strategies[replay.strategy]
       if (replay.lab) {
         assert.deepEqual(model.requests[0].strategies, instruction ? [instruction] : [])

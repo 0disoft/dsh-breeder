@@ -6,7 +6,34 @@
 <datalist id="recent"></datalist><label>작업 유형<select id="type"><option value="">기본</option><option value="bugfix">버그 수정</option><option value="feature">기능 추가</option><option value="refactor">리팩터링</option><option value="docs">문서</option></select></label>
 <label>실행 환경<select id="env"><option value="demo">연습 · 오프라인</option><option value="live">실제 · 유료 API</option></select></label><button id="open">불러오기</button></section>
 <div id="workspace" hidden>
-<nav><button data-tab="overview" aria-pressed="true">개요</button><button data-tab="experiment">실험</button><button data-tab="strategies">전략</button><button data-tab="cases">평가 사례</button><button data-tab="settings">설정</button></nav>
+<nav><button data-tab="overview" aria-pressed="true">개요</button><button data-tab="workflow">진화 공정</button><button data-tab="experiment">실험</button><button data-tab="strategies">전략</button><button data-tab="cases">평가 사례</button><button data-tab="settings">설정</button></nav>
+<div class="tab" id="workflow" hidden>
+<section><div class="row"><h2>공정 경쟁</h2><button id="wfDemo">단일 과제 연습</button><button id="wfImport">현재 전략 이관</button></div>
+<form id="wfConfig" hidden>
+<div class="split"><section><h2>작업 모델</h2><div class="row">
+<label>공급자<select name="workerProvider"><option>deepseek</option><option >openai</option></select></label>
+<label>모델 ID<input name="workerModel" required pattern="[a-zA-Z0-9._\-]+"></label>
+<label>입력 USD/100만<input type="number" step="any" min="0.000001" name="workerInput" required></label>
+<label>출력 USD/100만<input type="number" step="any" min="0.000001" name="workerOutput" required></label>
+</div></section><section><h2>비교 모델</h2><div class="row">
+<label>공급자<select name="frontierProvider"><option>deepseek</option><option selected>openai</option></select></label>
+<label>모델 ID<input name="frontierModel" required pattern="[a-zA-Z0-9._\-]+"></label>
+<label>입력 USD/100만<input type="number" step="any" min="0.000001" name="frontierInput" required></label>
+<label>출력 USD/100만<input type="number" step="any" min="0.000001" name="frontierOutput" required></label>
+</div></section></div>
+<div class="row"><label>후보 수<input name="candidates" type="number" min="2" max="64" value="6" required></label>
+<label>역할별 최대 요청<input name="requests" type="number" min="1" value="200" required></label>
+<label>역할별 USD 상한<input name="cost" type="number" min="0.000001" step="any" required></label>
+<label>초기 공정 프로젝트 키<input name="seedKey"></label><label>초기 공정 실험 ID<input name="seedId"></label>
+<label><input type="checkbox" name="final">미사용 독립 과제만</label></div></form>
+<p id="wfMode"></p><button class="primary" id="wfRace">7개 실험군 경쟁</button></section>
+<section><h2>실험 결과</h2><p id="wfKey"></p><div class="row"><select class="grow" id="wfRuns" aria-label="공정 실험 기록"></select><button id="wfRefresh">새로고침</button><button id="wfReport">결과 보기</button><button id="wfExport">기록 저장</button></div>
+<div class="scroll"><table id="wfTable" hidden><thead><tr><th>실험군</th><th>모델</th><th>성공률</th><th>성공당 USD</th></tr></thead><tbody id="wfScores"></tbody></table></div>
+<pre id="wfResult"></pre></section>
+<section id="wfLive" hidden><h2>공정 적용</h2><p id="wfDeployment"></p>
+<div class="row"><button id="wfDeploy">선택한 공정 적용 검토</button><button class="danger" id="wfRollback">공정 적용 중지</button>
+<label>개별 과제 JSON (schema 4)<input id="wfTask" type="file" accept=".json"></label><button id="wfRun">과제 실행 검토</button></div></section>
+<section><h2>격리 평가</h2><div class="row"><label>Docker 이미지와 파일 JSON<input id="wfPatch" type="file" accept=".json"></label><button id="wfSandbox">격리 실행</button></div></section></div>
 <div class="tab" id="overview"><section><div class="row"><div class="grow"><h2>현재 전략</h2><strong id="overviewStrategy"></strong></div><button data-go="strategies">전략 비교</button><button class="primary" data-go="experiment">실험 구성</button></div><p id="overviewAction"></p><p id="selectionInfo"></p></section>
 <section><h2>모델별 성과</h2><div class="row"><label>모델 ID<input list="models" id="trackedModel" placeholder="작업에 사용한 모델"></label><datalist id="models"></datalist><button id="reload">새로고침</button><button id="pass">성공 추가</button><button id="fail">실패 추가</button></div><p id="trend"></p><p id="investment"></p><div class="split"><p id="currentStats"></p><p id="priorStats"></p></div><p id="advice"></p><p id="recheck" hidden></p><button id="recover" hidden>이전 전략 복구 검토</button>
 </section><section id="pending" hidden><h2>미확인 기록</h2>

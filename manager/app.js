@@ -1,3 +1,4 @@
+import { workflowPanel } from './workflow.js'
 import { comparison } from './comparison.js'
 import { overview } from './overview.js'
 
@@ -62,6 +63,7 @@ for (const field of ['path', 'env', 'type']) {
   }
 }
 
+const loadWorkflow = workflowPanel({$,api,bind,toast,download})
 const selectExperiment = comparison({ $, api, bind, download })
 for (const button of document.querySelectorAll('[data-go]')) {
   button.onclick = () => document.querySelector('[data-tab="' + button.dataset.go + '"]').click()
@@ -334,15 +336,23 @@ async function recentProjects() {
   $('recent').replaceChildren(...paths.map(path => new Option(path, path)))
 }
 recentProjects().catch(error => toast(error.message, 'error'))
-bind('open', async () => {
+async function openProject(tab='overview') {
   offset = 0
   $('trackedModel').value = ''
   scope = { path: $('path').value.trim(), type: $('type').value, demo: $('env').value === 'demo' }
   $('workspace').hidden = true
   await refresh(true)
-  document.querySelector('[data-tab=overview]').click()
+  await loadWorkflow(scope)
+  document.querySelector('[data-tab='+tab+']').click()
   await recentProjects()
-})
+}
+bind('open',()=>openProject())
+api('launch').then(({path})=>{
+  if (path && !scope) {
+    $('path').value=path
+    perform(()=>openProject('workflow'))
+  }
+}).catch(error=>toast(error.message,'error'))
 bind('prev', async () => { offset = Math.max(0, offset - 50); await refresh() })
 bind('next', async () => { offset += 50; await refresh() })
 for (const field of document.querySelectorAll('#portfolio,#adaptive,#concurrency,#goal,#rules,#suite,#validation-repeats,#paidModel input')) {

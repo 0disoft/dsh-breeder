@@ -1,3 +1,4 @@
+import { registerWorkflow, type Commands } from './workflow-command'
 import { isAbsolute } from 'node:path'
 import { apply as applyTrial, strategies } from './index'
 export { strategies, parentIds } from './index'
@@ -11,6 +12,7 @@ export const name = 'dsh-breeder-project'
 export const inject = ['systemPrompt']
 
 type Context = {
+  inject?(names:string[],callback:(context:{commands:Commands;effect(callback:()=>()=>void):void})=>void):void
   systemPrompt: {
     section(section: {
       name: string
@@ -23,6 +25,9 @@ type Context = {
 
 export function apply(ctx: Context & Parameters<typeof applyTrial>[0], trial?: Parameters<typeof applyTrial>[1]) {
   if (trial?.sessionId) return applyTrial(ctx, trial)
+  ctx.inject?.(['commands'], scope => {
+    scope.effect(()=>registerWorkflow(scope.commands))
+  })
   const root = storage(false)
   const routes = new Map<string, string>()
   const starts = new Map<string, Parameters<typeof observe>[1]>()
