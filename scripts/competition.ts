@@ -43,9 +43,10 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
     new TrialBudget(config.caps)
     if(config.checkpoint) throw Error('동일 예산 평가에서는 체크포인트를 해제하세요.')
   }
-  const extra=config?.controls?6:0
+  // H solves twice, I and J at least once each, in both repetitions.
+  const extra=config?.controls?2*(2+1+1):0
   const minimum={worker:discovery.length+screen.length+(10+extra)*holdout.length,frontier:4*holdout.length}
-  const maximum={worker:(candidates+5)*12*discovery.length+12*screen.length+(80+extra*4)*holdout.length,frontier:26*holdout.length}
+  const maximum={worker:(candidates+5)*12*discovery.length+12*screen.length+(80+(config?.controls?24:0))*holdout.length,frontier:26*holdout.length}
   const estimate={minimum,maximum,outputLimit:2048,holdout:holdout.length,
     warning:holdout.length<8?'독립 과제 8개 미만 · 배포 불가':null}
   if (config && (!Number.isSafeInteger(config.requests) || config.requests<minimum.worker)) throw Error('최소 요청 수 미달 · 역할별 '+minimum.worker+'회 이상 필요')

@@ -241,3 +241,15 @@ test('document probes only use the public filename and skip unnecessary repair',
   expect(result.passed).toBeTrue()
   expect(calls).toBe(1)
 })
+
+import {compete} from '../scripts/competition'
+test('optional controls require four worker solves per repetition and task',async()=>{
+  const model={provider:'openai' as const,model:'test',inputPrice:1,outputPrice:1}
+  const plan=(requests:number,controls:boolean)=>compete('.','e'.repeat(64),single('baseline'),
+    {worker:model,frontier:model,controls,requests,cost:1,candidates:2})
+  const base=await plan(10000,false)
+  if(!('plan' in base) || !base.plan) throw Error('Expected preflight')
+  const minimum=base.plan.estimate.minimum.worker+8*base.plan.estimate.holdout
+  await expect(plan(minimum-1,true)).rejects.toThrow('최소 요청 수 미달')
+  expect(await plan(minimum,true)).toMatchObject({plan:{estimate:{minimum:{worker:minimum}}}})
+})
