@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
 import { harnessTasks } from './code-tasks'
-import { validateGrader, type Check } from './graders'
+import { sortableInput, validateGrader, type Check } from './graders'
 
 export type Virtual = {
   schema: 4; task: string; family: string; split: 'discovery' | 'screen' | 'holdout'
@@ -52,6 +52,7 @@ export function validateNewChecks(row:Virtual) {
   const exact:Check[]=[]
   for(const check of [row.example,...row.checks]) {
     const [input,expected,grader='equals@1']=check
+    if(grader==='sortedPermutation@1' && !sortableInput(input)) throw Error('Expected numeric array for sortedPermutation@1')
     if(grader!=='equals@1' && grader!=='preserves@1') continue
     if(exact.some(([prior,value])=>isDeepStrictEqual(prior,input) && !isDeepStrictEqual(value,expected))) {
       throw Error('Conflicting expectation for '+row.task)

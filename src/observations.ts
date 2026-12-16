@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync, unlinkSync } from 'node:fs'
 import { isDeepStrictEqual } from 'node:util'
 import { join } from 'node:path'
-import { validateGrader, type Grader } from './graders'
+import { sortableInput, validateGrader, type Grader } from './graders'
 import { projects, codeTasks, harnessTasks } from './code-tasks'
 import { digest } from './project-state'
 
@@ -17,7 +17,10 @@ function normalize(row: Legacy | Scenario): Scenario {
       row.split !== 'holdout' || JSON.stringify(row).length > 2048) throw Error('Invalid scenario')
   return row
 }
-export function valid({ kind, task, input, expected, grader }: Case) {
+export function valid(row:Case) {
+  return (row.grader!=='sortedPermutation@1' || sortableInput(row.input)) && validStoredCase(row)
+}
+function validStoredCase({ kind, task, input, expected, grader }: Case) {
   const base = harnessTasks.find(t => t.id === task)
   if (!base || !validateGrader(grader,expected,base.files)) return false
   if (grader === 'fileScope@1' || grader === 'maxToolCalls@1') return input === null && kind === 'policy'
@@ -52,7 +55,7 @@ function compile(rows: Scenario[], split: Virtual['split'] = 'holdout') {
       tasks.set(row.task,virtualTask(row))
       continue
     }
-    if (!valid(row)) throw Error('Invalid project case')
+    if (!validStoredCase(row)) throw Error('Invalid project case')
     const { task, input, expected, grader } = row
     const base = harnessTasks.find(t => t.id === task)!
     const item = tasks.get(task) ?? structuredClone(base)
@@ -69,7 +72,10 @@ export function projectCases(root: string, key: string, split: Virtual['split'] 
 export function importCases(root: string, key: string, source: (Legacy | Scenario)[], approve?: string) {
   if (!Array.isArray(source) || !source.length || source.length > 256) throw Error('1~256개 사례를 입력하세요.')
   const rows = source.map(normalize)
-  for (const row of rows) if (row.schema===4) validateNewChecks(row)
+  for (const row of rows) {
+    if (row.schema===4) validateNewChecks(row)
+    else if (!valid(row)) throw Error('Invalid project case')
+  }
   const dir = join(root, 'cases')
   const file = join(dir, key + '.jsonl')
   const before = caseList(root, key)

@@ -67,3 +67,20 @@ test('incoming exact checks cannot disagree on the same document',()=>{
     expect(sessionTask({...docs,checks:[...docs.checks,['guide.md','new']]}).id).toBe('manual')
   } finally {rmSync(root,{recursive:true,force:true})}
 })
+
+test('permutation grading requires an array of finite numbers at submission',()=>{
+  const root=mkdtempSync(join(tmpdir(),'permutation-'))
+  try {
+    const task:Virtual={...docs,files:{'sort.js':'function solve(x){return x}'},
+      answer:{'sort.js':'function solve(x){return x.sort((a,b)=>a-b)}'},example:[[1],[1]],
+      checks:[[[2,1,1],true,'sortedPermutation@1']]}
+    expect(importCases(root,'test',[task]).added).toBe(1)
+    for(const input of [1,[1,'2'],[Infinity]]) {
+      const invalid:Virtual={...task,checks:[[input,true,'sortedPermutation@1']]}
+      expect(()=>sessionTask(invalid)).toThrow('Expected numeric array')
+      expect(()=>importCases(root,'test',[invalid])).toThrow('Expected numeric array')
+    }
+    expect(()=>importCases(root,'test',[{schema:3,split:'holdout',task:'pages',kind:'repair',
+      input:1,expected:true,grader:'sortedPermutation@1'}])).toThrow()
+  } finally {rmSync(root,{recursive:true,force:true})}
+})

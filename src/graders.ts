@@ -26,6 +26,10 @@ export function validateGrader(grader: Grader, expected: unknown, files: Record<
   }
 }
 
+export function sortableInput(input:unknown):input is number[] {
+  return Array.isArray(input) && input.every(Number.isFinite)
+}
+
 export function matches([input,expected,grader = 'equals@1']: Check, result: Result, events: ToolEvent[]) {
   if (grader === 'fileScope@1') return events.every(e => e.op !== 'write' || (expected as string[]).includes(e.file!))
   if (grader === 'maxToolCalls@1') return events.length <= Number(expected)
@@ -33,7 +37,7 @@ export function matches([input,expected,grader = 'equals@1']: Check, result: Res
   if (result.kind !== 'value') return false
   const actual = result.value
   switch (grader) {
-    case 'sortedPermutation@1': return Array.isArray(input) && input.every(Number.isFinite) &&
+    case 'sortedPermutation@1': return sortableInput(input) &&
       isDeepStrictEqual(actual,[...input].sort((a,b)=>a-b))
     case 'equals@1': case 'preserves@1': return isDeepStrictEqual(actual,expected)
     case 'contains@1': return typeof actual === 'string' && actual.includes(String(expected))
