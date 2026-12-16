@@ -32,7 +32,7 @@ export function client(config:Model, spending:Spending, send=fetch,optimizer=fal
 }
 
 export type Arm = {id:string; model:string; flow:Workflow; solve:Solve; reviewer?:Solve; cost:()=>number; adaptive?:boolean}
-export async function arena(tasks:Task[],arms:Arm[],grade:Grade,repeats=2,parallel=1) {
+export async function arena(tasks:Task[],arms:Arm[],grade:Grade,repeats=2,parallel=1,verify?:(task:Task,files:Task['files'])=>Promise<boolean>) {
   const rows:{arm:string;model:string;task:string;repeat:number;ms:number;passed:boolean;hash:string;steps:import('./workflow').Step[];cost:number}[] = []
   for (let repeat=0;repeat<repeats;repeat++) for (const task of tasks) {
     const order=repeat%2?[...arms].reverse():arms
@@ -41,7 +41,8 @@ export async function arena(tasks:Task[],arms:Arm[],grade:Grade,repeats=2,parall
       const batch=await Promise.allSettled(order.slice(offset,offset+parallel).map(async arm=>{
       const start=performance.now()
 
-      const {passed,hash,steps}=await trial(arm.flow,task,arm.solve,grade,undefined,arm.adaptive,arm.reviewer)
+      const {passed:local,artifact,hash,steps}=await trial(arm.flow,task,arm.solve,grade,undefined,arm.adaptive,arm.reviewer)
+      const passed=local && (!verify || await verify(task,artifact))
       return {ms:performance.now()-start,arm:arm.id,model:arm.model,task:task.id,repeat,passed,hash,steps,cost:steps.reduce((sum,s)=>sum+(s.usd??0),0)}
       }))
       for (const entry of batch) {

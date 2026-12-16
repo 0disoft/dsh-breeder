@@ -1,4 +1,5 @@
 import {signEvidence} from '../src/objective'
+import { sandbox } from './project-sandbox'
 import { join } from 'node:path'
 import { existsSync,readFileSync,writeFileSync,renameSync,unlinkSync } from 'node:fs'
 import { fingerprint,compile,type Workflow } from '../src/workflow'
@@ -93,6 +94,7 @@ export async function rollout(root:string,key:string,legacy:Workflow,action:stri
     try {
       const reviewSpend=config.reviewer && new Spending({cost:config.cost,requests:config.requests,inputPrice:config.reviewer.inputPrice,outputPrice:config.reviewer.outputPrice})
       const result=await trial(selected,task,client(model,spending),grade,undefined,true,reviewSpend && client(config.reviewer,reviewSpend))
+      if (config.image && result.passed) result.passed=(await sandbox(config.image,result.artifact)).passed
       if (candidate) {
         state.last={at:Date.now(),cost:spending.cost+(reviewSpend?.cost??0),passed:result.passed,task:fingerprint(task)}
         state.history.push(result.passed)

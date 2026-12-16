@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { active, projectKey, readState, storage } from '../src/project-state'
 import { compile, fingerprint, single } from '../src/workflow'
 import { branches,trial } from '../src/workflow-run'
+import { executable } from './desktop'
 import { grade } from './harness-runner'
 import { projects } from '../src/code-tasks'
 import { sandbox } from './project-sandbox'
@@ -20,7 +21,7 @@ export async function workflow(key:string,action:string,input:any={},approval?:s
   if (action==='status') {
     const runs=readdirSync(root).filter(name=>name.endsWith('.json') && validId.test(name.slice(0,-5)))
       .map(name=>name.slice(0,-5))
-    return {key,runs,pending:readdirSync(root).filter(n=>n.endsWith('.resume')).map(n=>n.slice(0,-7)),deployment:existsSync(state)?JSON.parse(readFileSync(state,'utf8')):null}
+    return {key,runs,environment:{platform:process.platform,bun:Bun.version,desktop:!!executable,docker:!!Bun.which('docker')},pending:readdirSync(root).filter(n=>n.endsWith('.resume')).map(n=>n.slice(0,-7)),deployment:existsSync(state)?JSON.parse(readFileSync(state,'utf8')):null}
   }
   if (action==='report') {
     if (typeof input.id!=='string'||!validId.test(input.id)) throw Error('Invalid report')

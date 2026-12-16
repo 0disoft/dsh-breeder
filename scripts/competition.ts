@@ -1,3 +1,4 @@
+import { sandbox } from './project-sandbox'
 import { recovery } from './recovery'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -14,7 +15,7 @@ import { fingerprint,single,type Workflow,type Task } from '../src/workflow'
 import { searchFlows } from '../src/workflow-search'
 import { grade,checkIsolation } from './harness-runner'
 
-type Config = {parallel?:number;optimizer?:Model;reviewer?:Model;checkpoint?:boolean;seed?:{key:string;id:string}; final?:boolean; worker:Model; frontier:Model; requests:number; cost:number; candidates:number}
+type Config = {image?:string;parallel?:number;optimizer?:Model;reviewer?:Model;checkpoint?:boolean;seed?:{key:string;id:string}; final?:boolean; worker:Model; frontier:Model; requests:number; cost:number; candidates:number}
 export async function compete(root:string,key:string,legacy:Workflow,config?:Config,approval?:string,sources=false,simulate=false,resume?:string) {
   const data=validationPlan(storage(!config),key)
   if (data && !data.discovery.length) throw Error('Register discovery and screen tasks too')
@@ -72,6 +73,8 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   const frontier=connect('frontier',config?.frontier)
   const reviewer=config?.reviewer?connect('reviewer',config.reviewer):undefined
   const optimizer=config?.optimizer?connect('optimizer',config.optimizer):undefined
+  const image=config?.image
+  const verify=image ? async (_task:Task,files:Task['files'])=>(await sandbox(image,files)).passed : undefined
   const reuse=cachedGrade(grade)
   let best=0
   async function score(flow:Workflow,tasks:Task[]) {
@@ -80,6 +83,7 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
     for (const task of tasks) {
 
       const result=await trial(flow,task,worker.solve,tasks===discovery?reuse:grade,undefined,true,reviewer?.solve)
+      if (result.passed && verify) result.passed=await verify(task,result.artifact)
       if (!result.passed) {
         if (result.steps.some(step=>step.kind==='test' && step.pass)) failures.private++
         else failures.public++
@@ -116,7 +120,7 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
       }
     }
   }
-  const result=await arena(holdout,arms,grade,2,config?.parallel??1)
+  const result=await arena(holdout,arms,grade,2,config?.parallel??1,verify)
   const rates=result.scores.map(s=>s.rate)
   const summary={matched:config?result.matched:null,id,offline:!config,scores:result.scores,gap:config?gap(rates[0],rates[4],rates[5]):null}
   const report={lineage:[...lineage,...holdoutIds],at:new Date().toISOString(),format:'breeder-review-v3',plan,signature,summary,search,screening,rows:result.rows,
