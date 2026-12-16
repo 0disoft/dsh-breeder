@@ -4,7 +4,7 @@ import { sandbox } from './project-sandbox'
 import { recovery } from './recovery'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { renameSync,readFileSync,unlinkSync,existsSync,mkdirSync,writeFileSync,appendFileSync } from 'node:fs'
+import { openSync,closeSync,renameSync,readFileSync,unlinkSync,existsSync,mkdirSync,writeFileSync,appendFileSync } from 'node:fs'
 import { loadReport } from './rollout'
 import { version } from '../package.json'
 import { validationPlan } from '../src/project-validation'
@@ -140,12 +140,7 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   if (config) {
     const dir=join(root,'..','used')
     mkdirSync(dir,{recursive:true,mode:0o700})
-    for (const task of holdoutIds) {
-      try { writeFileSync(join(dir,task),id,{flag:'wx',mode:0o600}) }
-      catch (error) {
-        if ((error as NodeJS.ErrnoException).code!=='EEXIST' || (config.final && (!resume || readFileSync(join(dir,task),'utf8')!==id))) throw Error('Final evaluation requires unused tasks')
-      }
-    }
+    reserveHoldouts(dir,holdoutIds,id,!!config.final,!!resume)
   }
   const result=await arena(holdout,arms,grade,2,config?.parallel??1,verify,config?.caps,(task,arm)=>progress?.("최종 평가 "+arm,task,spent()))
   progress?.('집계',id,spent())
@@ -171,6 +166,32 @@ export function publishReport(file:string,report:object,log:(event:unknown)=>voi
     renameSync(temp,file)
   } catch(error) {
     if (existsSync(temp)) unlinkSync(temp)
+    throw error
+  }
+}
+
+export function reserveHoldouts(dir:string,tasks:string[],id:string,final:boolean,resume:boolean) {
+  const created:string[]=[]
+  try {
+    for(const task of tasks) {
+      const path=join(dir,task)
+      let fd:number
+      try {
+        fd=openSync(path,'wx',0o600)
+      } catch(error) {
+        if(!(error instanceof Error && 'code' in error && error.code==='EEXIST')) throw error
+        if(final && (!resume || readFileSync(path,'utf8')!==id)) throw Error('Final evaluation requires unused tasks')
+        continue
+      }
+      created.push(path)
+      try {writeFileSync(fd,id)} finally {closeSync(fd)}
+    }
+  } catch(error) {
+    const failures:unknown[]=[]
+    for(const path of created) {
+      try {unlinkSync(path)} catch(cleanup) {failures.push(cleanup)}
+    }
+    if(failures.length) throw new AggregateError([error,...failures],'Holdout reservation and rollback failed: '+String(error))
     throw error
   }
 }

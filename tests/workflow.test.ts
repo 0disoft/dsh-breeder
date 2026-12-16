@@ -306,3 +306,18 @@ test('receipt failure leaves no published or partial report and allows another a
     expect(JSON.parse(readFileSync(path,'utf8'))).toEqual(report)
   } finally {rmSync(root,{recursive:true,force:true})}
 })
+
+import {reserveHoldouts} from '../scripts/competition'
+test('failed holdout reservations release only newly acquired tasks',()=>{
+  const root=mkdtempSync(join(tmpdir(),'holdout-'))
+  try {
+    reserveHoldouts(root,['old'],'same',true,false)
+    reserveHoldouts(root,['taken'],'another',true,false)
+    expect(()=>reserveHoldouts(root,['old','new','taken'],'same',true,true)).toThrow('unused tasks')
+    expect(existsSync(join(root,'new'))).toBeFalse()
+    expect(readFileSync(join(root,'old'),'utf8')).toBe('same')
+    expect(readFileSync(join(root,'taken'),'utf8')).toBe('another')
+    reserveHoldouts(root,['old','new'],'same',true,true)
+    expect(readFileSync(join(root,'new'),'utf8')).toBe('same')
+  } finally {rmSync(root,{recursive:true,force:true})}
+})
