@@ -39,17 +39,34 @@ export async function trial(flow:Workflow, task:Task, solve:Solve, grade:Grade, 
       const selected=ranked[0]?.item ?? inputs[0]
       return {files:selected.files,pass:selected.pass}
     }
+    if (node.kind==='probe') {
+      const x=example[0]
+      const extra=typeof x==='number'?[x-1,x+1,0]:typeof x==='string'?['',x.trim()]:[]
+      const pass=await test(inputs[0].files,[example])
+      const invalid=extra.length && (await grade(inputs[0].files,extra)).some(r=>r.kind==='invalid')
+      return {files:inputs[0].files,pass:pass && !invalid}
+    }
+    if (node.kind==='repair' && inputs[0].pass) return {files:inputs[0].files,pass:true}
+    const guides:Record<string,string>={
+      specify:'Derive acceptance criteria from the request and public example before implementing.',
+      inspect:'Trace the current implementation on the public example and fix the first divergence.',
+      hypothesize:'Compare two possible causes against the example and implement the better supported fix.',
+      repair:'Correct the failed public check or invalid boundary probe.',
+      finalize:'Remove unnecessary edits and preserve the public contract.'
+    }
+    const guide=guides[node.kind] ?? ''
+    const reviewing=['review','repair','finalize'].includes(node.kind)
     let before=false
-    if (node.kind==='review') {
+    if (reviewing) {
       const passed = await test(inputs[0].files,[example])
       before=passed
       if (adaptive && passed && Object.keys(files).length===1 && events(inputs[0].files).length===0) return {files:inputs[0].files,pass:true}
       if (!passed) node = {...node,instruction:'The public example failed. Trace the mismatch and fix the cause. '+node.instruction}
     }
-    const out = await (node.kind==='review'?reviewer:solve)(structuredClone({prompt,files:inputs[0]?.files ?? files,example}),node.instruction ?? '',index)
+    const out = await (reviewing?reviewer:solve)(structuredClone({prompt,files:inputs[0]?.files ?? files,example}),[guide,node.instruction].filter(Boolean).join(' '),index)
     const names = Object.keys(files)
     if (Object.keys(out.files).length !== names.length || names.some(k=>typeof out.files[k]!=='string' || out.files[k].length>4096)) throw Error('Invalid files')
-    if (node.kind==='review') {
+    if (reviewing) {
       const after=await test(out.files,[example])
       record(before===after?'unchanged':after?'corrected':'damaged')
       if (before && !after) return {...out,files:inputs[0].files,pass:true}

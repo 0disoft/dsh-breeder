@@ -12,7 +12,7 @@ export function client(config:Model, spending:Spending, send=fetch,optimizer=fal
     const key = process.env[provider==='deepseek'?'DEEPSEEK_API_KEY':'OPENAI_API_KEY']
     if (!key) throw Error('Missing provider key')
     const url = provider==='deepseek'?'https://api.deepseek.com/chat/completions':'https://api.openai.com/v1/chat/completions'
-    const messages = [{role:'system',content:optimizer?'Design a coding workflow based on the failure statistics. Return JSON with prompts (1 to 4 short independent solver instructions) and review (boolean).': 'Repair solve(x) or the requested document. JS/TS files share scope. Return only a JSON object mapping all original filenames to full source strings. '+instruction},
+    const messages = [{role:'system',content:optimizer?'Design a coding workflow based on the failure statistics. Return JSON with prompts (1 to 4 short independent solver instructions) and review (boolean). Optional routes array, one per prompt, with start (solve, inspect, specify or hypothesize) and steps (up to two distinct values from review, repair, finalize). Repair only runs on a failed probe.': 'Repair solve(x) or the requested document. JS/TS files share scope. Return only a JSON object mapping all original filenames to full source strings. '+instruction},
       {role:'user',content:JSON.stringify(task)}]
     const body = JSON.stringify({model,messages,response_format:{type:'json_object'},...(provider==='deepseek'?{max_tokens:2048}:{max_completion_tokens:2048})})
     const settle = spending.reserve(Buffer.byteLength(body)+512,2048)

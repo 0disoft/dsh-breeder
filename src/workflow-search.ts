@@ -2,7 +2,33 @@ import { compile,type Workflow } from './workflow'
 import { branches } from './workflow-run'
 import { strategies } from './strategy'
 
-export type Genome = {prompts:string[]; review:boolean}
+export type Genome = {prompts:string[]; review:boolean; routes?:Route[]}
+type Route={start:'solve'|'specify'|'inspect'|'hypothesize';steps:('review'|'repair'|'finalize')[]}
+function routes(g:Genome):Route[] {
+  return g.routes??g.prompts.map(()=>({start:'solve',steps:g.review?['review']:[]}))
+}
+export function materialize(g:Genome):Workflow {
+  if (!g.routes) return branches(g.prompts,g.review)
+  if (!Array.isArray(g.routes)||g.routes.length!==g.prompts.length) throw Error('Invalid routes')
+  const nodes:Workflow['nodes']=[]
+  const from=g.routes.map(({start,steps},i)=>{
+    if (!['solve','specify','inspect','hypothesize'].includes(start)||!Array.isArray(steps)||steps.length>2||
+        new Set(steps).size!==steps.length||steps.some(s=>!['review','repair','finalize'].includes(s))) throw Error('Invalid route')
+    nodes.push({kind:start,from:[],instruction:g.prompts[i]})
+    for (const kind of steps) {
+      if (kind==='repair') nodes.push({kind:'probe',from:[nodes.length-1]})
+      nodes.push({kind,from:[nodes.length-1],...(kind==='review'?{instruction:'Find a counterexample and correct any defect. Preserve valid behavior.'}:{})})
+    }
+    nodes.push({kind:'test',from:[nodes.length-1]})
+    return nodes.length-1
+  })
+  const flow:Workflow={schema:1,nodes:[...nodes,{kind:'select',from}]}
+  compile(flow)
+  return flow
+}
+function valid(g:Genome) {
+  try {materialize(g);return true} catch {return false}
+}
 export function mutations(parent:Genome,partner:Genome) {
   const {prompts,review} = parent
   const edits:Genome[] = [{prompts,review:!review},{prompts:[...prompts].reverse(),review}]
@@ -12,7 +38,16 @@ export function mutations(parent:Genome,partner:Genome) {
     if (prompts.length<4) edits.push({prompts:[...prompts,prompt],review})
   }
   if (prompts.length>1) prompts.forEach((_,i)=>edits.push({prompts:prompts.filter((_,j)=>j!==i),review}))
-  return edits
+  const paths=routes(parent)
+  paths.forEach((path,i)=>{
+    const vary=(route:Route)=>edits.push({...parent,routes:paths.map((r,j)=>j===i?route:r)})
+    for (const start of ['inspect','specify','hypothesize','solve'] as const) vary({...path,start})
+    if(path.steps.length<2) for(const step of ['repair','finalize','review'] as const) vary({...path,steps:[...path.steps,step]})
+    path.steps.forEach((_,k)=>vary({...path,steps:path.steps.filter((_,j)=>j!==k)}))
+    vary(routes(partner)[0])
+  })
+  if(prompts.length<4) edits.push({...parent,prompts:[...prompts,partner.prompts[0]],routes:[...paths,routes(partner)[0]]})
+  return edits.filter(valid)
 }
 export type Score = {failures?:Record<string,number>;pruned?:boolean; passed:number; cost:number}
 export async function searchFlows(score:(flow:Workflow)=>Promise<Score>,limit=10,seed:Genome={prompts:[''],review:false},suggest?:(parent:Genome,score:Score)=>Promise<unknown>) {
@@ -27,28 +62,28 @@ export async function searchFlows(score:(flow:Workflow)=>Promise<Score>,limit=10
       if (idea && typeof idea.review==='boolean' && Array.isArray(idea.prompts) &&
           idea.prompts.length>=1 && idea.prompts.length<=4 &&
           idea.prompts.every(p=>typeof p==='string' && p.length<=768) &&
-          !history.some(h=>h.hash===compile(branches(idea.prompts,idea.review)))) {
-        next={prompts:idea.prompts,review:idea.review}
+          valid(idea) && !history.some(h=>h.hash===compile(materialize(idea)))) {
+        next={prompts:idea.prompts,review:idea.review,routes:idea.routes?.map(({start,steps})=>({start,steps}))}
         parent=order[0].hash
       }
     }
     for (const item of order) {
       if (next) break
       next = mutations(item.genome,(order[1]??item).genome).find(g=>{
-        const hash = compile(branches(g.prompts,g.review))
+        const hash = compile(materialize(g))
         return !history.some(row=>row.hash===hash)
       })
       if (next) { parent=item.hash; break }
     }
     if (!next) break
-    const flow = branches(next.prompts,next.review)
+    const flow = materialize(next)
     history.push({genome:next,hash:compile(flow),score:await score(flow),parent})
   }
   const winner = ranked()[0]
   const effects = []
   for (const edit of mutations(winner.genome,seed)) {
     if (!(edit.prompts.length<winner.genome.prompts.length || (winner.genome.review && !edit.review))) continue
-    const variant = branches(edit.prompts,edit.review)
+    const variant = materialize(edit)
     const hash = compile(variant)
     const other = history.find(item=>item.hash===hash)?.score ?? await score(variant)
     if (other.pruned) continue

@@ -135,3 +135,14 @@ test('permutation checks preserve duplicates; damaged review is reverted',async(
   expect(r.diagnostics.damaged).toBe(1)
   expect(r.artifact).toEqual(task.answer)
 })
+
+import {materialize} from '../src/workflow-search'
+test('repair branches skip clean probes and reject unknown operations',async()=>{
+  const g={prompts:[''],review:false,routes:[{start:'inspect',steps:['repair']}]} as const
+  const flow=materialize(structuredClone({...g,prompts:[''],routes:[{start:'inspect',steps:['repair']}]} as import('../src/workflow-search').Genome))
+  expect(()=>materialize({...g,prompts:[''],routes:[{start:'shell' as never,steps:[]}]})).toThrow()
+  let calls=0
+  const t=projects[0]
+  await trial(flow,t,async()=>{calls++;return {files:t.answer}},async(_,xs)=>xs.map(()=>({kind:'value',value:t.example[1]} as any)))
+  expect(calls).toBe(1)
+})

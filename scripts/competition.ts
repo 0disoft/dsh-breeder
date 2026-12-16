@@ -13,7 +13,7 @@ import { arena,client,gap,type Model } from '../src/arena'
 import { Spending } from '../src/spending'
 import { cachedGrade,branches,trial,type Solve } from '../src/workflow-run'
 import { fingerprint,single,type Workflow,type Task } from '../src/workflow'
-import { searchFlows } from '../src/workflow-search'
+import { materialize, searchFlows } from '../src/workflow-search'
 import { grade,checkIsolation } from './harness-runner'
 
 type Config = {image?:string;parallel?:number;optimizer?:Model;reviewer?:Model;checkpoint?:boolean;seed?:{key:string;id:string}; final?:boolean; worker:Model; frontier:Model; requests:number; cost:number; candidates:number}
@@ -112,11 +112,11 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
     return proposal.files
   }:undefined)
   const {prompts,review}=search.winner.genome
-  const winner=branches(prompts,review)
+  const winner=materialize(search.winner.genome)
   const screening=await score(winner,screen)
   if (screening.passed!==screen.length) return {id,screening,stopped:true}
   const baseline=single('baseline')
-  const variants=[baseline,legacy,branches([prompts[0]]),branches(prompts.map(()=>''),review),winner,baseline,winner]
+  const variants=[baseline,legacy,branches([prompts[0]]),materialize({...search.winner.genome,prompts:prompts.map(()=>'')}),winner,baseline,winner]
   const arms=variants.map((flow,i)=>({...i>=5?frontier:worker,reviewer:reviewer?.solve,id:'ABCDEFG'[i],flow,adaptive:true}))
   if (config) {
     const dir=join(root,'..','used')

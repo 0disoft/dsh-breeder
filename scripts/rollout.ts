@@ -4,7 +4,8 @@ import { sandbox } from './project-sandbox'
 import { join } from 'node:path'
 import { existsSync,readFileSync,writeFileSync,renameSync,unlinkSync } from 'node:fs'
 import { fingerprint,compile,type Workflow } from '../src/workflow'
-import { branches, trial } from '../src/workflow-run'
+import { materialize } from '../src/workflow-search'
+import { trial } from '../src/workflow-run'
 import { client } from '../src/arena'
 import { Spending } from '../src/spending'
 import { grade,checkIsolation } from './harness-runner'
@@ -44,7 +45,7 @@ export function loadReport(root:string,id:string,key:string,seedOnly=false) {
   if (report.rows.length!==expected.size*14 || !Array.from('ABCDEFG').every(arm=>
     [...expected].every(task=>[0,1].every(repeat=>report.rows.filter((r:Row)=>r.arm===arm && r.task===task && r.repeat===repeat).length===1)))) throw Error('Incomplete experiment')
   if (!receipt.completed || receipt.hash!==fingerprint(report) || (report.plan.version!==version && fingerprint(report.plan.contract??null)!==fingerprint(workflowContract) &&
-      !(seedOnly && report.format==='breeder-review-v3' && /^2[.](?:1[0-9])[.][0-9]+$/.test(report.plan.version))) ||
+      !(seedOnly && report.format==='breeder-review-v3' && /^2[.](?:1[0-9]|2[01])[.][0-9]+$/.test(report.plan.version))) ||
       report.plan.key!==key || report.summary.offline || !report.plan.config || !qualifies(report.rows)) throw Error('Unverified workflow')
   return report
 }
@@ -67,8 +68,7 @@ export async function rollout(root:string,key:string,legacy:Workflow,action:stri
     const dataset=validationPlan(storage(false),key)
     if (!dataset || fingerprint([dataset.discovery,dataset.screen,dataset.holdout])!==report.plan.dataset) throw Error('Dataset changed')
     if (compile(legacy)!==compile(report.plan.legacy)) throw Error('Baseline changed')
-    const {prompts,review}=report.search.winner.genome
-    const flow=branches(prompts,review)
+    const flow=materialize(report.search.winner.genome)
     if (compile(flow)!==report.search.winner.hash) throw Error('Changed workflow')
     const config=report.plan.config
     if (action==='deploy') {
