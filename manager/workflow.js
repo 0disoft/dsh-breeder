@@ -47,6 +47,20 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     $('wfFailure').hidden=true
     toast('탐색 사례를 저장했어요. 배포 전 다시 검증하세요.')
   })
+  function selectSeed(key,id) {
+    form.elements.seedKey.value=key
+    form.elements.seedId.value=id
+    form.scrollIntoView()
+  }
+  bind('wfSeeds',async()=>{
+    const seeds=await call('seeds')
+    const picker=$('wfSeedList')
+    picker.replaceChildren(new Option(seeds.length?'공정 선택':'검증된 기록 없음',''),...seeds.map(({model,rate,id},i)=>new Option(model+' · '+(100*rate).toFixed(1)+'% · '+id.slice(0,8),String(i))))
+    picker.onchange=()=>{
+      const seed=seeds[picker.value]
+      if(seed) selectSeed(seed.key,seed.id)
+    }
+  })
   async function list(selected = runs.value) {
     const { key, runs: ids, deployment, pending, environment } = await call('status')
     $('wfResume').replaceChildren(new Option('새 실험',''),...pending.map(id=>new Option(id,id)))
@@ -56,6 +70,11 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     if (ids.includes(selected)) runs.value = selected
     for (const id of ['wfReport','wfDeploy','wfExport']) $(id).disabled = !ids.length
     $('wfDeployment').textContent = deployment?.percent ? deployment.id + ' · ' + deployment.percent + '% 적용' : '적용 중인 공정 없음'
+    $('wfRecheck').hidden=!deployment?.recheck
+    if(deployment?.recheck){
+      $('wfDeployment').textContent+=' · 재검증 필요 · '+deployment.recheck.reason
+      $('wfRecheck').onclick=()=>selectSeed(key,deployment.recheck.id)
+    }
     $('wfRollback').disabled = !deployment?.percent
     for(const option of $('wfAction').options) option.disabled=option.value!=='verify'&&!deployment?.percent
     if(!deployment?.percent) $('wfAction').value='verify'
@@ -77,7 +96,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
       summary.offline ? '오프라인 · 실제 성능 측정 제외' : '격차 해소율 ' + (summary.gap?.closed == null ? '계산 불가' : (summary.gap.closed*100).toFixed(1)+'%'),
       ...result.search.history.map((h,i)=>'후보 '+(i+1)+' · '+h.score.passed+'건 성공 · '+(h.score.pruned?'조기 종료':summary.offline?h.score.cost+'단계':'$'+h.score.cost.toFixed(6))),
       ...(result.transfer?['이전 과제 성공률 '+(result.transfer.previousRate*100).toFixed(1)+'% · 새 과제 '+(result.transfer.currentRate*100).toFixed(1)+'% · 모델 변경 '+(result.transfer.changedModel?'있음':'없음')]:[]),
-      ...summary.scores.map((s,i)=>s.id+' · 상한 초과 '+(s.exhausted??0)+'회 · 기존 대비 동등성 '+(summary.paired?.[i]?.equivalent?'확인':'미확인')),
+      ...summary.scores.map((s,i)=>s.id+' · 상한 초과 '+(s.exhausted??0)+'회 · 기본 A 대비 동등성 '+(summary.paired?.[i]?.equivalent?'확인':'미확인')),
       ...result.search.effects.map(e=>'제거 시 성공 건수 변화 '+(-e.passes)+' · 비용 변화 '+(-e.cost).toFixed(5)),
       '선발 공정과 단계 제거 효과',
       JSON.stringify({winner:result.search.winner,effects:result.search.effects,screening:result.screening}, null, 2)

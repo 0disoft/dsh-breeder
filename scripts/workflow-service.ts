@@ -9,7 +9,7 @@ import { executable } from './desktop'
 import { grade } from './harness-runner'
 import { projects } from '../src/code-tasks'
 import {quick,project,harbor} from './evaluators'
-import { rollout } from './rollout'
+import { rollout,loadReport } from './rollout'
 import { compete } from './competition'
 import { version } from '../package.json'
 
@@ -18,6 +18,24 @@ export async function workflow(key:string,action:string,input:any={},approval?:s
   const root=join(homedir(),'.dsh-breeder','v2',key)
   mkdirSync(root,{recursive:true,mode:0o700})
   const state=join(root,'deployment.json')
+  if(action==='seeds'){
+    const found=new Map<string,{key:string;id:string;model:string;rate:number}>()
+    for(const project of readdirSync(join(root,'..'),{withFileTypes:true})){
+      if(!project.isDirectory()||!/^[a-f0-9]{64}$/.test(project.name)) continue
+      const dir=join(root,'..',project.name)
+      for(const file of readdirSync(dir)){
+        if(!file.endsWith('.json')||!validId.test(file.slice(0,-5))) continue
+        const id=file.slice(0,-5)
+        try{
+          const r=loadReport(dir,id,project.name,true)
+          const model=r.resolved?.worker??r.plan.config.worker.model
+          const identity=fingerprint([r.search.winner.hash,model,r.lineage])
+          found.set(identity,{key:project.name,id,model,rate:r.summary.scores[4].rate})
+        } catch {continue}
+      }
+    }
+    return [...found.values()]
+  }
   if (action==='status') {
     const runs=readdirSync(root).filter(name=>name.endsWith('.json') && validId.test(name.slice(0,-5)))
       .map(name=>name.slice(0,-5))

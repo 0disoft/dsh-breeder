@@ -197,3 +197,11 @@ test('race cancellation is scoped and stops at next boundary',async()=>{
   })
   expect(job.status('one',job.id)).toMatchObject({running:false,task:'a',stopping:true,failure:'실험을 중지했어요.'})
 })
+
+import {trackModel} from '../src/model-version'
+test('replayed calls and new responses must resolve to the same model',async()=>{
+  const state={worker:'abc'}
+  const checked=trackModel('worker',state,async()=>({files:{},model:'xyz',cached:true}))
+  await expect(checked(projects[0],'',0)).rejects.toThrow()
+  expect(state.worker).toBe('abc')
+})

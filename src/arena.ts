@@ -1,3 +1,4 @@
+import {ModelChange} from './model-version'
 import {budgets as activeBudget,TrialBudget,Exhausted,type Caps} from './trial-budget'
 import {compile,type Step} from './workflow'
 import { latency,interval } from './evaluation'
@@ -28,7 +29,7 @@ export function client(config:Model, spending:Spending, send=fetch,optimizer=fal
     settle(usage)
     if (spending.ledger.worker?.unknown && ![usage.inputTokens,usage.outputTokens].every(n=>Number.isSafeInteger(n)&&n>=0)) throw Error('Unpriced response')
     charge?.(usage.inputTokens,usage.outputTokens)
-    if (!result.model || (resolved && resolved!==result.model)) throw Error('Model changed')
+    if (!result.model || (resolved && resolved!==result.model)) throw new ModelChange('Model changed')
     resolved=result.model
     let files = {}
     try { files=JSON.parse(result.choices[0].message.content) } catch {}

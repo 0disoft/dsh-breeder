@@ -1,3 +1,4 @@
+import {trackModel} from '../src/model-version'
 import {workflowContract} from '../src/versions'
 import { sandbox } from './project-sandbox'
 import { recovery } from './recovery'
@@ -64,6 +65,7 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   const journal=join(root,id+'.jsonl')
   const log=(event:unknown)=>appendFileSync(journal,JSON.stringify(event)+'\n',{mode:0o600})
   log({schema:4,plan,signature})
+  const resolved:Record<string,string>={}
   function connect(role:string,model?:Model) {
     if (config && (!model || ![model.inputPrice,model.outputPrice,config.cost,config.requests].every(n=>Number.isFinite(n)&&n>0))) throw Error('Positive prices and per-model caps required')
     const spending=new Spending({requests:config?.requests??1,cost:config?.cost,inputPrice:model?.inputPrice,outputPrice:model?.outputPrice})
@@ -80,7 +82,8 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
       log({call,index,status:'settled',usage:result.usage,model:result.model})
       return result
     }
-    return {model:model?.model??'fixture',solve:recover?recover(role,solve,spending):solve,spending,cost:()=>spending.cost}
+    const run=recover?recover(role,solve,spending):solve
+    return {model:model?.model??'fixture',solve:model?trackModel(role,resolved,run):run,spending,cost:()=>spending.cost}
   }
   const worker=connect('worker',config?.worker)
   const frontier=connect('frontier',config?.frontier)
@@ -148,8 +151,8 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   const rates=result.scores.map(s=>s.rate)
   const summary={paired:result.paired,matched:config?result.matched:null,id,offline:!config,scores:result.scores,gap:config?gap(rates[0],rates[4],rates[5]):null}
   const transfer=prior?{project:source?.key,version:prior.plan.version,at:prior.at,
-    previousRate:prior.summary.scores[4].rate,currentRate:rates[4],changedModel:prior.plan.config.worker.model!==config?.worker.model}:null
-  const report={transfer,lineage:[...lineage,...holdoutIds],at:new Date().toISOString(),format:'breeder-review-v3',plan,signature,summary,search,screening,rows:result.rows,
+    previousRate:prior.summary.scores[4].rate,currentRate:rates[4],changedModel:prior.plan.config.worker.model!==config?.worker.model || prior.resolved?.worker!==resolved.worker}:null
+  const report={resolved,transfer,lineage:[...lineage,...holdoutIds],at:new Date().toISOString(),format:'breeder-review-v3',plan,signature,summary,search,screening,rows:result.rows,
     spending:[worker.spending,frontier.spending,reviewer?.spending,optimizer?.spending]}
   writeFileSync(join(root,id+'.json'),JSON.stringify(report),{flag:'wx',mode:0o600})
   log({completed:true,hash:fingerprint(report)})

@@ -1,3 +1,4 @@
+import {trackModel,ModelChange} from '../src/model-version'
 import {workflowContract} from '../src/versions'
 import {signEvidence} from '../src/objective'
 import { sandbox } from './project-sandbox'
@@ -47,7 +48,7 @@ export function loadReport(root:string,id:string,key:string,seedOnly=false) {
   if (report.rows.length!==expected.size*ids.length*2 || !Array.from(ids).every(arm=>
     [...expected].every(task=>[0,1].every(repeat=>report.rows.filter((r:Row)=>r.arm===arm && r.task===task && r.repeat===repeat).length===1)))) throw Error('Incomplete experiment')
   if (!receipt.completed || receipt.hash!==fingerprint(report) || (report.plan.version!==version && fingerprint(report.plan.contract??null)!==fingerprint(workflowContract) &&
-      !(seedOnly && report.format==='breeder-review-v3' && /^2[.](?:1[0-9]|2[01])[.][0-9]+$/.test(report.plan.version))) ||
+      !(seedOnly && report.format==='breeder-review-v3' && /^2[.](?:1[0-9]|2[0-7])[.][0-9]+$/.test(report.plan.version))) ||
       report.plan.key!==key || report.summary.offline || !report.plan.config || !qualifies(report.rows)) throw Error('Unverified workflow')
   return report
 }
@@ -74,6 +75,7 @@ export async function rollout(root:string,key:string,legacy:Workflow,action:stri
     if (compile(flow)!==report.search.winner.hash) throw Error('Changed workflow')
     const config=report.plan.config
     if (action==='deploy') {
+      if(state.recheck?.id===id) throw Error('중단된 공정은 새 실험으로 재검증하세요.')
       const percent=state.id===id?({0:5,5:20,20:50,50:100} as Record<number,number>)[state.percent]:5
       if (!percent || (percent>5 && state.history.filter((v:boolean)=>v).length<5)) throw Error('Need five successful candidate tasks or already at 100%')
       const plan={id,percent,flow,config,revision:fingerprint(state),evidence:fingerprint(report)}
@@ -98,10 +100,13 @@ export async function rollout(root:string,key:string,legacy:Workflow,action:stri
     const spending=new Spending({cost:config.cost,requests:config.requests,inputPrice:model.inputPrice,outputPrice:model.outputPrice})
     try {
       const reviewSpend=config.reviewer && new Spending({cost:config.cost,requests:config.requests,inputPrice:config.reviewer.inputPrice,outputPrice:config.reviewer.outputPrice})
-      const result=await trial(selected,task,client(model,spending),grade,undefined,true,reviewSpend && client(config.reviewer,reviewSpend))
+      const seen={...report.resolved}
+      const worker=trackModel('worker',seen,client(model,spending))
+      const reviewer=reviewSpend && trackModel('reviewer',seen,client(config.reviewer,reviewSpend))
+      const result=await trial(selected,task,worker,grade,undefined,true,reviewer)
       if (config.image && result.passed) result.passed=(await sandbox(config.image,result.artifact)).passed
       if (compare) {
-        const baseline=await trial(legacy,task,client(model,spending),grade)
+        const baseline=await trial(legacy,task,worker,grade)
         if(config.image && baseline.passed) baseline.passed=(await sandbox(config.image,baseline.artifact)).passed
         return {baseline,candidate:result,spending,reviewSpend}
       }
@@ -109,11 +114,17 @@ export async function rollout(root:string,key:string,legacy:Workflow,action:stri
         state.last={at:Date.now(),cost:spending.cost+(reviewSpend?.cost??0),passed:result.passed,task:fingerprint(task)}
         state.history.push(result.passed)
         if (state.history.slice(-5).filter((v:boolean)=>!v).length>=2) state.percent=0
-        save(!state.percent && state.previous ? state.previous : state)
+        if(!state.percent) {
+          const fallback=state.previous?.id!==id?state.previous:undefined
+          save({...fallback??state,recheck:{id,reason:'최근 5회 중 2회 실패',at:Date.now()}})
+          return {candidate,percent:fallback?.percent??0,recheck:true,spending,reviewSpend,...result}
+        }
+        save(state)
       }
       return {candidate,percent:state.percent,spending,reviewSpend,...result}
     } catch(error) {
-      if (candidate && !compare) save(state.previous??{...state,percent:0})
+      if(error instanceof ModelChange) save({...state,percent:0,recheck:{id,reason:'응답 모델 변경',at:Date.now()}})
+      else if (candidate && !compare) save({...state,percent:0,recheck:{id,reason:'실행 오류',at:Date.now()}})
       throw error
     }
   } finally {unlinkSync(path+'.lock')}
