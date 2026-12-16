@@ -81,12 +81,31 @@ export async function arena(tasks:Task[],arms:Arm[],grade:Grade,repeats=2,parall
       }
     }
   }
+  const byArm=new Map(arms.map(({id})=>[id,{
+    trials: new Array<typeof rows[number]>(),
+    winsByTask:new Map<string,number>(),
+    failedRepeats:new Map<string,Set<number>>()
+  }]))
+  for(const row of rows) {
+    const group=byArm.get(row.arm)!
+    group.trials.push(row)
+    if(row.passed) {
+      group.winsByTask.set(row.task,(group.winsByTask.get(row.task)??0)+1)
+    } else {
+      let failed=group.failedRepeats.get(row.task)
+      if(!failed) {
+        failed=new Set()
+        group.failedRepeats.set(row.task,failed)
+      }
+      failed.add(row.repeat)
+    }
+  }
+  const control=rows.filter(row=>row.arm===arms[0].id && row.passed)
   const scores = arms.map(({id})=>{
-    const subset=rows.filter(row=>row.arm===id)
+    const {trials:subset,failedRepeats}=byArm.get(id)!
     const wins=subset.filter(row=>row.passed).length
-    const control=rows.filter(row=>row.arm===arms[0].id && row.passed)
-    const lost=control.filter(r=>subset.some(v=>r.task===v.task && r.repeat===v.repeat && !v.passed))
-    const stable=tasks.filter(t=>subset.filter(row=>row.task===t.id).every(row=>row.passed)).length
+    const lost=control.filter(r=>failedRepeats.get(r.task)?.has(r.repeat))
+    const stable=tasks.filter(t=>!failedRepeats.has(t.id)).length
     const usage=subset.flatMap(r=>r.steps.flatMap(s=>s.usage?[s.usage]:[]))
     const tokens=usage.reduce((sum,v)=>sum+v.inputTokens+v.outputTokens,0)
     return {id,exhausted:subset.filter(r=>r.exhausted).length,rate:wins/subset.length,passAll:stable/tasks.length,stable95:interval(stable,tasks.length),
@@ -94,7 +113,7 @@ export async function arena(tasks:Task[],arms:Arm[],grade:Grade,repeats=2,parall
       tokensPerPass:wins && usage.length?tokens/wins:null,perSuccess:wins?subset.reduce((sum,r)=>sum+r.cost,0)/wins:null}
   })
   const budgets=arms.map(arm=>{
-    const trials=rows.filter(row=>row.arm===arm.id)
+    const {trials}=byArm.get(arm.id)!
     return {trials,cost:trials.reduce((a,r)=>a+r.cost,0),ms:trials.reduce((a,r)=>a+r.ms,0),
       calls:trials.reduce((a,r)=>a+r.steps.filter(s=>s.usage).length,0)}
   })
@@ -111,7 +130,7 @@ export async function arena(tasks:Task[],arms:Arm[],grade:Grade,repeats=2,parall
     })}
   }
   const paired=arms.map(({id})=>({id,...equivalence(tasks.map(t=>{
-    const wins=(arm:string)=>rows.filter(r=>r.task===t.id&&r.arm===arm&&r.passed).length
+    const wins=(arm:string)=>byArm.get(arm)!.winsByTask.get(t.id)??0
     return (wins(id)-wins(arms[0].id))/repeats
   }))}))
   return {rows,scores,paired,matched:{cost:matched('cost'),ms:matched('ms'),calls:matched('calls')}}
