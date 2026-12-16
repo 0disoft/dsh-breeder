@@ -83,3 +83,24 @@ test('independent task interval and latency',()=>{
   expect(interval(8,8)![0]).toBeCloseTo(.676,2)
   expect(latency([3,1,2])).toEqual({mean:2,median:2,p95:3})
 })
+
+import {recovery} from '../scripts/recovery'
+import {Spending} from '../src/spending'
+import {mkdtempSync,rmSync} from 'node:fs'
+import {join} from 'node:path'
+import {tmpdir} from 'node:os'
+test('resume completed calls only and reject uncertain charges',async()=>{
+  const dir=mkdtempSync(join(tmpdir(),'flow-'))
+  try {
+    const path=join(dir,'resume')
+    const spend=new Spending({requests:3})
+    const driver=()=>recovery(path,'x')('worker',async (_,instruction)=>{
+      if (instruction) throw Error('offline')
+      return {files:{},usage:{inputTokens:1,outputTokens:1}}
+    },spend)
+    await driver()(projects[0],'',0)
+    expect((await driver()(projects[0],'',0)).cached).toBeTrue()
+    await expect(driver()(projects[0],'error',0)).rejects.toThrow()
+    expect(driver).toThrow()
+  } finally {rmSync(dir,{recursive:true,force:true})}
+})

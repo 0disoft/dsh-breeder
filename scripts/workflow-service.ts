@@ -20,7 +20,7 @@ export async function workflow(key:string,action:string,input:any={},approval?:s
   if (action==='status') {
     const runs=readdirSync(root).filter(name=>name.endsWith('.json') && validId.test(name.slice(0,-5)))
       .map(name=>name.slice(0,-5))
-    return {key,runs,deployment:existsSync(state)?JSON.parse(readFileSync(state,'utf8')):null}
+    return {key,runs,pending:readdirSync(root).filter(n=>n.endsWith('.resume')).map(n=>n.slice(0,-7)),deployment:existsSync(state)?JSON.parse(readFileSync(state,'utf8')):null}
   }
   if (action==='report') {
     if (typeof input.id!=='string'||!validId.test(input.id)) throw Error('Invalid report')
@@ -28,7 +28,7 @@ export async function workflow(key:string,action:string,input:any={},approval?:s
   }
   if (action==='sandbox') return sandbox(input.image,input.files)
   const legacy=single(active(readState(storage(false),key)))
-  if (action==='race') return compete(root,key,legacy,input.config,approval,sources)
+  if (action==='race') return compete(root,key,legacy,input.config,approval,sources,!input.config && input.simulate===true,input.resume)
   if (['deploy','rollback','run'].includes(action)) {
     if (action==='deploy' && typeof input.id!=='string') throw Error('Select a run')
     return rollout(root,key,legacy,action,input.id,approval,sources?'--approve-sources':undefined,input.task)

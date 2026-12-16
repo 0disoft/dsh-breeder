@@ -1,6 +1,7 @@
+import { recovery } from './recovery'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { mkdirSync,writeFileSync,appendFileSync } from 'node:fs'
+import { unlinkSync,existsSync,mkdirSync,writeFileSync,appendFileSync } from 'node:fs'
 import { loadReport } from './rollout'
 import { version } from '../package.json'
 import { validationPlan } from '../src/project-validation'
@@ -13,8 +14,8 @@ import { fingerprint,single,type Workflow,type Task } from '../src/workflow'
 import { searchFlows } from '../src/workflow-search'
 import { grade,checkIsolation } from './harness-runner'
 
-type Config = {seed?:{key:string;id:string}; final?:boolean; worker:Model; frontier:Model; requests:number; cost:number; candidates:number}
-export async function compete(root:string,key:string,legacy:Workflow,config?:Config,approval?:string,sources=false) {
+type Config = {checkpoint?:boolean;seed?:{key:string;id:string}; final?:boolean; worker:Model; frontier:Model; requests:number; cost:number; candidates:number}
+export async function compete(root:string,key:string,legacy:Workflow,config?:Config,approval?:string,sources=false,simulate=false,resume?:string) {
   const data=validationPlan(storage(!config),key)
   if (data && !data.discovery.length) throw Error('Register discovery and screen tasks too')
   const discovery=data?.discovery ?? codeTasks.slice(0,2)
@@ -36,23 +37,28 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   const estimate={minimum,maximum,outputLimit:2048,holdout:holdout.length,
     warning:holdout.length<8?'독립 과제 8개 미만 · 배포 불가':null}
   if (config && (!Number.isSafeInteger(config.requests) || config.requests<minimum.worker)) throw Error('최소 요청 수 미달 · 역할별 '+minimum.worker+'회 이상 필요')
-  const plan={api:2,estimate,version,key,legacy,config,seed,adaptive:true,candidates,repeats:2,dataset:fingerprint([discovery,screen,holdout]),custom:!!data}
+  const plan={api:2,simulate,estimate,version,key,legacy,config,seed,adaptive:true,candidates,repeats:2,dataset:fingerprint([discovery,screen,holdout]),custom:!!data}
   const signature=fingerprint(plan)
   if (config && !approval) return {plan,signature}
   if (config && (signature!==approval || (data && !sources))) throw Error('Recheck plan and --approve-sources')
   await checkIsolation()
-  const id=randomUUID()
+  if (resume && (!config?.checkpoint || !/^[a-f0-9-]{36}$/.test(resume))) throw Error('Invalid resume')
+  const id=resume||randomUUID()
+  const path=join(root,id+'.resume')
+  if (resume && (!existsSync(path)||existsSync(join(root,id+'.json')))) throw Error('No pending run')
+  const recover=config?.checkpoint?recovery(path,signature):undefined
   const journal=join(root,id+'.jsonl')
   const log=(event:unknown)=>appendFileSync(journal,JSON.stringify(event)+'\n',{mode:0o600})
   log({schema:4,plan,signature})
-  function connect(model?:Model) {
+  function connect(role:string,model?:Model) {
     if (config && (!model || ![model.inputPrice,model.outputPrice,config.cost,config.requests].every(n=>Number.isFinite(n)&&n>0))) throw Error('Positive prices and per-model caps required')
     const spending=new Spending({requests:config?.requests??1,cost:config?.cost,inputPrice:model?.inputPrice,outputPrice:model?.outputPrice})
     const online=model && client(model,spending)
     const solve:Solve=async (task,instruction,index)=>{
       if (!online) {
         const item=[...discovery,...screen,...holdout].find(t=>t.prompt===task.prompt)!
-        return {files:item.answer}
+        const corrected=/boundary|counterexample|regression|correct/i.test(instruction)
+        return {files:simulate && role==='worker' && !corrected?item.files:item.answer}
       }
       const call=randomUUID()
       log({call,index,model:model!.model,status:'pending'})
@@ -60,10 +66,10 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
       log({call,index,status:'settled',usage:result.usage,model:result.model})
       return result
     }
-    return {model:model?.model??'fixture',solve,spending,cost:()=>spending.cost}
+    return {model:model?.model??'fixture',solve:recover?recover(role,solve,spending):solve,spending,cost:()=>spending.cost}
   }
-  const worker=connect(config?.worker)
-  const frontier=connect(config?.frontier)
+  const worker=connect('worker',config?.worker)
+  const frontier=connect('frontier',config?.frontier)
   const reuse=cachedGrade(grade)
   let best=0
   async function score(flow:Workflow,tasks:Task[]) {
@@ -107,5 +113,6 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
     spending:[worker.spending,frontier.spending]}
   writeFileSync(join(root,id+'.json'),JSON.stringify(report),{flag:'wx',mode:0o600})
   log({completed:true,hash:fingerprint(report)})
+  if (recover) unlinkSync(path)
   return summary
 }
