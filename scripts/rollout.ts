@@ -1,3 +1,4 @@
+import {armIds,baselines,candidate as candidateArm,rolloutArms} from '../src/competition-arms'
 import {trackModel,ModelChange} from '../src/model-version'
 import {workflowContract} from '../src/versions'
 import {signEvidence} from '../src/objective'
@@ -29,7 +30,7 @@ function indexResults(rows:Row[]) {
       tasks.set(row.task,pair)
     }
     const arms=pair[row.repeat]
-    if(arms.has(row.arm) && ['A','B','E'].includes(row.arm)) return
+    if(arms.has(row.arm) && rolloutArms.includes(row.arm)) return
     arms.set(row.arm,row)
   }
   return {tasks,valid}
@@ -41,13 +42,13 @@ export function qualifies(rows:Row[]) {
 
 function qualifiesIndexed(index:ReturnType<typeof indexResults>) {
   if(!index?.valid || index.tasks.size<8) return false
-  for (const arm of ['A','B']) {
+  for (const arm of baselines) {
     let wins=0
     for (const repetitions of index.tasks.values()) {
       let gain=false
       for (const pair of repetitions) {
         const a=pair.get(arm)
-        const b=pair.get('E')
+        const b=pair.get(candidateArm)
         if (!a || !b || (a.passed && !b.passed)) return false
         if (!a.passed && b.passed) gain=true
       }
@@ -63,8 +64,8 @@ export function loadReport(root:string,id:string,key:string,seedOnly=false) {
   const report=JSON.parse(readFileSync(join(root,id+'.json'),'utf8'))
   const receipt=JSON.parse(readFileSync(join(root,id+'.jsonl'),'utf8').trim().split('\n').at(-1)!)
   const index=indexResults(report.rows)
-  const ids=report.plan.config?.controls?'ABCDEFGHIJ':'ABCDEFG'
-  if (report.rows.some((r:any)=>r.exhausted && 'ABE'.includes(r.arm))) throw Error('Incomplete budget comparison')
+  const ids=armIds(report.plan.config?.controls)
+  if (report.rows.some((r:any)=>r.exhausted && rolloutArms.includes(r.arm))) throw Error('Incomplete budget comparison')
   if (!index || report.rows.length!==index.tasks.size*ids.length*2) throw Error('Incomplete experiment')
   for(const repetitions of index.tasks.values()) {
     for(const pair of repetitions) {

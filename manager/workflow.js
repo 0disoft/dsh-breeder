@@ -3,7 +3,10 @@ export function workflowPanel({ $, api, bind, toast, download }) {
   const runs = $('wfRuns')
   const output = $('wfResult')
   const form = $('wfConfig')
-  const names = ['기본', '기존 지침', '선발 지침', '공정만', '전체 조합', '비교 기본', '비교 전체','반복 샘플','무작위 후보','단일 검토']
+  const names = {
+    A:'기본', B:'기존 지침', C:'선발 지침', D:'공정만', E:'전체 조합',
+    F:'비교 기본', G:'비교 전체', H:'반복 샘플', I:'무작위 후보', J:'단일 검토'
+  }
   let currentJob
   let generation=0
   $('wfCancel').onclick=()=>call('cancel',{id:currentJob}).catch(error=>toast(error.message,'error'))
@@ -83,10 +86,10 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     const summary = result.summary ?? result
     $('wfTable').hidden = !summary.scores
     if (summary.scores) {
-      $('wfScores').replaceChildren(...summary.scores.map(({ id, rate, perSuccess, regression, latency, tokensPerPass }, index) => {
+      $('wfScores').replaceChildren(...summary.scores.map(({ id, rate, perSuccess, regression, latency, tokensPerPass }) => {
         const tr = document.createElement('tr')
         const model = result.rows?.find(row => row.arm === id)?.model
-        for (const value of [id + ' · ' + names[index], model ?? '—', (rate*100).toFixed(1)+'%', summary.offline ? '—' : perSuccess?.toFixed(6) ?? '—',regression==null?'—':(100*regression).toFixed(1)+'%',latency?Math.round(latency.p95):'—',tokensPerPass?.toFixed(1)??'—']) {
+        for (const value of [id + ' · ' + names[id], model ?? '—', (rate*100).toFixed(1)+'%', summary.offline ? '—' : perSuccess?.toFixed(6) ?? '—',regression==null?'—':(100*regression).toFixed(1)+'%',latency?Math.round(latency.p95):'—',tokensPerPass?.toFixed(1)??'—']) {
           tr.insertCell().textContent = value
         }
         return tr

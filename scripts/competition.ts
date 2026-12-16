@@ -1,3 +1,4 @@
+import {armIds,armRate,candidate as candidateArm,type ArmId} from '../src/competition-arms'
 import {trackModel} from '../src/model-version'
 import {workflowContract} from '../src/versions'
 import { sandbox } from './project-sandbox'
@@ -126,17 +127,30 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
     const proposal=await optimizer.solve({prompt:JSON.stringify({parent,score}),files:{},example:[null,null]},'',0)
     return proposal.files
   }:undefined)
-  const {prompts,review}=search.winner.genome
+  const {prompts}=search.winner.genome
   const winner=materialize(search.winner.genome)
   const screening=await score(winner,screen)
   if (screening.passed!==screen.length) return {id,screening,stopped:true}
   const baseline=single('baseline')
-  const variants=[baseline,legacy,branches([prompts[0]]),materialize({...search.winner.genome,prompts:prompts.map(()=>'')}),winner,baseline,winner]
-  if(config?.controls) {
-    const index=parseInt(signature.slice(0,8),16)%search.history.length
-    variants.push(branches(['','']),materialize(search.history[index].genome),branches([''],true))
+  const variants:Record<ArmId,()=>Workflow>={
+    A:()=>baseline,
+    B:()=>legacy,
+    C:()=>branches([prompts[0]]),
+    D:()=>materialize({...search.winner.genome,prompts:prompts.map(()=>'')}),
+    E:()=>winner,
+    F:()=>baseline,
+    G:()=>winner,
+    H:()=>branches(['','']),
+    I:()=>{
+      const index=parseInt(signature.slice(0,8),16)%search.history.length
+      return materialize(search.history[index].genome)
+    },
+    J:()=>branches([''],true)
   }
-  const arms=variants.map((flow,i)=>({...i===5||i===6?frontier:worker,reviewer:reviewer?.solve,id:'ABCDEFGHIJ'[i],flow,adaptive:true}))
+  const arms=armIds(config?.controls).map(id=>({
+    ...(id==='F'||id==='G'?frontier:worker),
+    reviewer:reviewer?.solve,id,flow:variants[id](),adaptive:true
+  }))
   if (config) {
     const dir=join(root,'..','used')
     mkdirSync(dir,{recursive:true,mode:0o700})
@@ -144,10 +158,10 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   }
   const result=await arena(holdout,arms,grade,2,config?.parallel??1,verify,config?.caps,(task,arm)=>progress?.("최종 평가 "+arm,task,spent()))
   progress?.('집계',id,spent())
-  const rates=result.scores.map(s=>s.rate)
-  const summary={paired:result.paired,matched:config?result.matched:null,id,offline:!config,scores:result.scores,gap:config?gap(rates[0],rates[4],rates[5]):null}
+  const currentRate=armRate(result.scores,candidateArm)
+  const summary={paired:result.paired,matched:config?result.matched:null,id,offline:!config,scores:result.scores,gap:config?gap(armRate(result.scores,'A'),currentRate,armRate(result.scores,'F')):null}
   const transfer=prior?{project:source?.key,version:prior.plan.version,at:prior.at,
-    previousRate:prior.summary.scores[4].rate,currentRate:rates[4],changedModel:prior.plan.config.worker.model!==config?.worker.model || prior.resolved?.worker!==resolved.worker}:null
+    previousRate:armRate(prior.summary.scores,candidateArm),currentRate,changedModel:prior.plan.config.worker.model!==config?.worker.model || prior.resolved?.worker!==resolved.worker}:null
   const report={resolved,transfer,lineage:[...lineage,...holdoutIds],at:new Date().toISOString(),format:'breeder-review-v3',plan,signature,summary,search,screening,rows:result.rows,
     spending:[worker.spending,frontier.spending,reviewer?.spending,optimizer?.spending]}
   publishReport(join(root,id+'.json'),report,log)
