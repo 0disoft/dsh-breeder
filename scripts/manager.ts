@@ -8,6 +8,7 @@ import { deepSeek } from '../src/deepseek'
 import { harnessTasks } from '../src/code-tasks'
 import { graders } from '../src/graders'
 import { importCases, caseList, valid } from '../src/observations'
+import { externalToolEnv } from './external-env'
 import { browserCommand, executable } from './desktop'
 import { randomUUID } from 'node:crypto'
 import { readFileSync, realpathSync } from 'node:fs'
@@ -263,7 +264,7 @@ if (process.argv.includes('--no-open')) console.log(address)
 else {
   console.log('Breeder 실행 중 · 종료: Ctrl+C')
   try {
-    const opener = Bun.spawn(browserCommand(process.platform, address), { windowsHide: true, stderr: 'ignore' })
+    const opener = Bun.spawn(browserCommand(process.platform, address), { env: externalToolEnv(), windowsHide: true, stderr: 'ignore' })
     if (await opener.exited !== 0) console.log(address)
   } catch { console.log(address) }
 }

@@ -189,3 +189,12 @@ test('local routing distinguishes a final edit from review, negation and mixed t
   expect(classify('Fix login and update README')).toBeUndefined()
   expect(classify('x'.repeat(4001) + ' 오류 수정')).toBeUndefined()
 })
+
+import { externalToolEnv } from '../scripts/external-env'
+test('external launchers exclude model credentials and session data without changing parent settings',()=>{
+  const parent={Path:'tools',DOCKER_HOST:'local',DISPLAY:':1',DEEPSEEK_API_KEY:'dummy',
+    OpenAI_Api_Key:'dummy',BREEDER_REQUEST:'private',breeder_open_project:'private'}
+  expect(externalToolEnv(parent)).toEqual({Path:'tools',DOCKER_HOST:'local',DISPLAY:':1'})
+  expect(parent.DEEPSEEK_API_KEY).toBe('dummy')
+  expect(parent.BREEDER_REQUEST).toBe('private')
+})

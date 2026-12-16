@@ -1,3 +1,4 @@
+import { externalToolEnv } from './external-env'
 import { randomUUID } from 'node:crypto'
 import { fingerprint,type Files } from '../src/workflow'
 
@@ -14,7 +15,8 @@ export async function sandbox(image:string,files:Files) {
     '--security-opt=no-new-privileges','--user=65534:65534','--cpus=2','--memory=1g','--pids-limit=128',
     '--tmpfs','/tmp:rw,size=256m','--entrypoint','/verify',image]
   const start=Date.now()
-  const proc=Bun.spawn(['docker',...args],{stdin:new Blob([payload]),stdout:'ignore',stderr:'ignore',windowsHide:true})
+  const env=externalToolEnv()
+  const proc=Bun.spawn(['docker',...args],{env,stdin:new Blob([payload]),stdout:'ignore',stderr:'ignore',windowsHide:true})
   let expired=false
   const timer=setTimeout(()=>{expired=true;proc.kill()},120000)
   try {
@@ -23,6 +25,6 @@ export async function sandbox(image:string,files:Files) {
     return {image,hash:fingerprint(files),passed:code===0,ms:Date.now()-start}
   } finally {
     clearTimeout(timer)
-    if (expired) await Bun.spawn(['docker','rm','-f',name],{stdout:'ignore',stderr:'ignore',windowsHide:true}).exited
+    if (expired) await Bun.spawn(['docker','rm','-f',name],{env,stdout:'ignore',stderr:'ignore',windowsHide:true}).exited
   }
 }
