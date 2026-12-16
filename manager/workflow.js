@@ -3,7 +3,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
   const runs = $('wfRuns')
   const output = $('wfResult')
   const form = $('wfConfig')
-  const names = ['기본', '기존 지침', '선발 지침', '공정만', '전체 조합', '비교 기본', '비교 전체']
+  const names = ['기본', '기존 지침', '선발 지침', '공정만', '전체 조합', '비교 기본', '비교 전체','반복 샘플','무작위 후보','단일 검토']
   let demo = true
   let failedTask
   bind('wfFailure',async ()=>{
@@ -85,6 +85,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     const role = name => ({provider:fields[name+'Provider'],model:fields[name+'Model'],inputPrice:+fields[name+'Input'],outputPrice:+fields[name+'Output']})
     const seed = fields.seedKey || fields.seedId ? {key:fields.seedKey.trim(),id:fields.seedId.trim()} : undefined
     return execute('race',{resume:$('wfResume').value||undefined,config:{
+      controls:!!fields.controls,caps:fields.calls||fields.tokens||fields.usd||fields.ms?{calls:+fields.calls||12,tokens:+fields.tokens||undefined,usd:+fields.usd||undefined,ms:+fields.ms||undefined}:undefined,
       reviewer:fields.review?role(fields.review):undefined,optimizer:fields.optimizer?role(fields.optimizer):undefined,
       parallel:+fields.parallel,image:fields.image.trim()||undefined,checkpoint:!!fields.checkpoint,worker:role('worker'),frontier:role('frontier'),requests:+fields.requests,cost:+fields.cost,candidates:+fields.candidates,seed,final:!!fields.final}})
   })

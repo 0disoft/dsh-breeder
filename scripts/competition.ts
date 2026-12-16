@@ -16,7 +16,8 @@ import { fingerprint,single,type Workflow,type Task } from '../src/workflow'
 import { dominated, materialize, searchFlows } from '../src/workflow-search'
 import { grade,checkIsolation } from './harness-runner'
 
-type Config = {image?:string;parallel?:number;optimizer?:Model;reviewer?:Model;checkpoint?:boolean;seed?:{key:string;id:string}; final?:boolean; worker:Model; frontier:Model; requests:number; cost:number; candidates:number}
+import {TrialBudget,type Caps} from '../src/trial-budget'
+type Config = {caps?:Caps;controls?:boolean;image?:string;parallel?:number;optimizer?:Model;reviewer?:Model;checkpoint?:boolean;seed?:{key:string;id:string}; final?:boolean; worker:Model; frontier:Model; requests:number; cost:number; candidates:number}
 export async function compete(root:string,key:string,legacy:Workflow,config?:Config,approval?:string,sources=false,simulate=false,resume?:string) {
   const data=validationPlan(storage(!config),key)
   if (data && !data.discovery.length) throw Error('Register discovery and screen tasks too')
@@ -37,8 +38,13 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   if (new Set(holdoutIds).size!==holdoutIds.length) throw Error('Duplicate holdout task')
   if (holdoutIds.some(id=>lineage.includes(id))) throw Error('Overlapping evaluation tasks')
   if (config?.final && (!data || holdout.length<8)) throw Error('Use at least eight new custom tasks')
-  const minimum={worker:discovery.length+screen.length+10*holdout.length,frontier:4*holdout.length}
-  const maximum={worker:(candidates+5)*8*discovery.length+8*screen.length+46*holdout.length,frontier:18*holdout.length}
+  if(config?.caps) {
+    new TrialBudget(config.caps)
+    if(config.checkpoint) throw Error('동일 예산 평가에서는 체크포인트를 해제하세요.')
+  }
+  const extra=config?.controls?6:0
+  const minimum={worker:discovery.length+screen.length+(10+extra)*holdout.length,frontier:4*holdout.length}
+  const maximum={worker:(candidates+5)*12*discovery.length+12*screen.length+(80+extra*4)*holdout.length,frontier:26*holdout.length}
   const estimate={minimum,maximum,outputLimit:2048,holdout:holdout.length,
     warning:holdout.length<8?'독립 과제 8개 미만 · 배포 불가':null}
   if (config && (!Number.isSafeInteger(config.requests) || config.requests<minimum.worker)) throw Error('최소 요청 수 미달 · 역할별 '+minimum.worker+'회 이상 필요')
@@ -117,7 +123,11 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   if (screening.passed!==screen.length) return {id,screening,stopped:true}
   const baseline=single('baseline')
   const variants=[baseline,legacy,branches([prompts[0]]),materialize({...search.winner.genome,prompts:prompts.map(()=>'')}),winner,baseline,winner]
-  const arms=variants.map((flow,i)=>({...i>=5?frontier:worker,reviewer:reviewer?.solve,id:'ABCDEFG'[i],flow,adaptive:true}))
+  if(config?.controls) {
+    const index=parseInt(signature.slice(0,8),16)%search.history.length
+    variants.push(branches(['','']),materialize(search.history[index].genome),branches([''],true))
+  }
+  const arms=variants.map((flow,i)=>({...i===5||i===6?frontier:worker,reviewer:reviewer?.solve,id:'ABCDEFGHIJ'[i],flow,adaptive:true}))
   if (config) {
     const dir=join(root,'..','used')
     mkdirSync(dir,{recursive:true,mode:0o700})
@@ -128,9 +138,9 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
       }
     }
   }
-  const result=await arena(holdout,arms,grade,2,config?.parallel??1,verify)
+  const result=await arena(holdout,arms,grade,2,config?.parallel??1,verify,config?.caps)
   const rates=result.scores.map(s=>s.rate)
-  const summary={matched:config?result.matched:null,id,offline:!config,scores:result.scores,gap:config?gap(rates[0],rates[4],rates[5]):null}
+  const summary={paired:result.paired,matched:config?result.matched:null,id,offline:!config,scores:result.scores,gap:config?gap(rates[0],rates[4],rates[5]):null}
   const transfer=prior?{project:source?.key,version:prior.plan.version,at:prior.at,
     previousRate:prior.summary.scores[4].rate,currentRate:rates[4],changedModel:prior.plan.config.worker.model!==config?.worker.model}:null
   const report={transfer,lineage:[...lineage,...holdoutIds],at:new Date().toISOString(),format:'breeder-review-v3',plan,signature,summary,search,screening,rows:result.rows,

@@ -42,7 +42,9 @@ export function loadReport(root:string,id:string,key:string,seedOnly=false) {
   const report=JSON.parse(readFileSync(join(root,id+'.json'),'utf8'))
   const receipt=JSON.parse(readFileSync(join(root,id+'.jsonl'),'utf8').trim().split('\n').at(-1)!)
   const expected = new Set(report.rows.map((r:Row)=>r.task))
-  if (report.rows.length!==expected.size*14 || !Array.from('ABCDEFG').every(arm=>
+  const ids=report.plan.config?.controls?'ABCDEFGHIJ':'ABCDEFG'
+  if (report.rows.some((r:any)=>r.exhausted && 'ABE'.includes(r.arm))) throw Error('Incomplete budget comparison')
+  if (report.rows.length!==expected.size*ids.length*2 || !Array.from(ids).every(arm=>
     [...expected].every(task=>[0,1].every(repeat=>report.rows.filter((r:Row)=>r.arm===arm && r.task===task && r.repeat===repeat).length===1)))) throw Error('Incomplete experiment')
   if (!receipt.completed || receipt.hash!==fingerprint(report) || (report.plan.version!==version && fingerprint(report.plan.contract??null)!==fingerprint(workflowContract) &&
       !(seedOnly && report.format==='breeder-review-v3' && /^2[.](?:1[0-9]|2[01])[.][0-9]+$/.test(report.plan.version))) ||

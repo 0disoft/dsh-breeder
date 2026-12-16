@@ -44,7 +44,8 @@ export async function executeFlow(flow:Workflow, driver:Driver, log:(step:Step)=
     const old = pending.get(index)
     if (old) return old
     const node = flow.nodes[index]
-    const work = Promise.all(node.from.map(visit)).then(async values => {
+    const work = Promise.allSettled(node.from.map(visit)).then(async results => {
+      const values=results.map(r=>{if(r.status==='rejected') throw r.reason;return r.value})
       const start = performance.now()
       const out = await driver(node,structuredClone(values),index)
       const step = {index,kind:node.kind,hash:fingerprint(out.files),ms:performance.now()-start,

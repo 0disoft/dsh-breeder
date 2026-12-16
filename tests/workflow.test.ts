@@ -154,3 +154,20 @@ test('early screening keeps cheaper alternatives and possible ties',()=>{
   expect(dominated(2,6,0,1,prior)).toBeFalse()
   expect(dominated(2,6,1,2,prior)).toBeFalse()
 })
+
+import {budgets} from '../src/trial-budget'
+test('independent per-task quotas count exhausted attempts as failures',async()=>{
+  const t=projects[0]
+  const arms=[1,2].map(n=>({id:String(n),model:'x',cost:()=>0,flow:branches(Array(n).fill('')),solve:async()=>{
+    budgets.getStore()!.reserve(1,1,{provider:'openai',model:'x',inputPrice:1,outputPrice:1})(1,1)
+    return {files:t.answer}
+  }}))
+  const result=await arena([t],arms,async()=>[],1,2,undefined,{calls:1})
+  expect(result.scores.map(s=>s.exhausted)).toEqual([0,1])
+})
+
+import {equivalence} from '../src/arena'
+test('ties with little evidence cannot establish equivalence',()=>{
+  expect(equivalence(Array(8).fill(0)).equivalent).toBeFalse()
+  expect(equivalence(Array(3000).fill(0)).equivalent).toBeTrue()
+})
