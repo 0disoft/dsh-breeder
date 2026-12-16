@@ -129,14 +129,14 @@ export async function rollout(root:string,key:string,legacy:Workflow,action:stri
     const candidate=compare||parseInt(fingerprint([id,task.id]).slice(0,8),16)%100<state.percent
     const selected=candidate?flow:legacy
     const model=config.worker
-    const plan={key,id,compare,baseline:compare?compile(legacy):undefined,image:config.image,percent:state.percent,model,reviewer:config.reviewer,flow:compile(selected),task:fingerprint(task),cost:config.cost,requests:config.requests}
+    const plan={key,id,account:config.account,compare,baseline:compare?compile(legacy):undefined,image:config.image,percent:state.percent,model,reviewer:config.reviewer,flow:compile(selected),task:fingerprint(task),cost:config.cost,requests:config.requests}
     const signature=fingerprint(plan)
     if (!confirmation) return {plan,signature}
     if (signature!==confirmation || consent!=='--approve-sources') throw Error('Confirm task and sources')
     await checkIsolation()
-    const spending=new Spending({cost:config.cost,requests:config.requests,inputPrice:model.inputPrice,outputPrice:model.outputPrice})
+    const spending=config.account?new Spending({requests:config.requests}):new Spending({cost:config.cost,requests:config.requests,inputPrice:model.inputPrice,outputPrice:model.outputPrice})
     try {
-      const reviewSpend=config.reviewer && new Spending({cost:config.cost,requests:config.requests,inputPrice:config.reviewer.inputPrice,outputPrice:config.reviewer.outputPrice})
+      const reviewSpend=config.reviewer && (config.account?new Spending({requests:config.requests}):new Spending({cost:config.cost,requests:config.requests,inputPrice:config.reviewer.inputPrice,outputPrice:config.reviewer.outputPrice}))
       const seen={...report.resolved}
       const worker=trackModel('worker',seen,client(model,spending))
       const reviewer=reviewSpend && trackModel('reviewer',seen,client(config.reviewer,reviewSpend))

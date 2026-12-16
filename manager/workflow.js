@@ -7,6 +7,29 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     A:'기본', B:'기존 지침', C:'선발 지침', D:'공정만', E:'전체 조합',
     F:'비교 기본', G:'비교 전체', H:'반복 샘플', I:'무작위 후보', J:'단일 검토'
   }
+  let account=false
+  async function loadModels(){
+    const view=generation
+    $('wfRace').disabled=true
+    $('accountState').textContent='계정 모델 확인 중'
+    try{
+      const models=await api('accountModels')
+      if(view!==generation) return
+      if(!models.length) throw Error('사용 가능한 모델이 없어요. 하네스 로그인 상태를 확인하세요.')
+      for(const id of ['accountWorker','accountFrontier']){
+        const picker=$(id)
+        const last=picker.value
+        picker.replaceChildren(...models.map(model=>new Option(model,model)))
+        if(models.includes(last)) picker.value=last
+        else picker.selectedIndex=id==='accountWorker'?0:Math.min(1,models.length-1)
+      }
+      $('accountState').textContent='DeepSeek 계정 연결 · 모델 '+models.length+'개'
+      $('wfRace').disabled=false
+    }catch(error){
+      if(view===generation) $('accountState').textContent=error.message
+    }
+  }
+  bind('accountRefresh',loadModels)
   let currentJob
   let generation=0
   $('wfCancel').onclick=()=>call('cancel',{id:currentJob}).catch(error=>toast(error.message,'error'))
@@ -18,7 +41,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
       while(view===generation) {
         const state=await call('poll',{id})
         if(view!==generation) return
-        $('wfProgress').textContent=[state.phase,state.task,'$'+state.cost.toFixed(5),state.stopping?'중지 요청됨':''].join(' ')
+        $('wfProgress').textContent=[state.phase,state.task,account?state.cost+' 토큰':'$'+state.cost.toFixed(5),state.stopping?'중지 요청됨':''].join(' ')
         if(!state.running) {
           await list(state.result?.id)
           if(state.failure) throw Error(state.failure)
@@ -96,11 +119,11 @@ export function workflowPanel({ $, api, bind, toast, download }) {
       }))
     }
     output.textContent = result.summary ? [
-      summary.offline ? '오프라인 · 실제 성능 측정 제외' : '격차 해소율 ' + (summary.gap?.closed == null ? '계산 불가' : (summary.gap.closed*100).toFixed(1)+'%'),
-      ...result.search.history.map((h,i)=>'후보 '+(i+1)+' · '+h.score.passed+'건 성공 · '+(h.score.pruned?'조기 종료':summary.offline?h.score.cost+'단계':'$'+h.score.cost.toFixed(6))),
+      summary.offline ? '오프라인 · 실제 성능 측정 제외' : (summary.account?'DeepSeek 계정':'API 키')+' · 격차 해소율 ' + (summary.gap?.closed == null ? '계산 불가' : (summary.gap.closed*100).toFixed(1)+'%'),
+      ...result.search.history.map((h,i)=>'후보 '+(i+1)+' · '+h.score.passed+'건 성공 · '+(h.score.pruned?'조기 종료':summary.offline?h.score.cost+'단계':summary.account?h.score.cost+' 토큰':'$'+h.score.cost.toFixed(6))),
       ...(result.transfer?['이전 과제 성공률 '+(result.transfer.previousRate*100).toFixed(1)+'% · 새 과제 '+(result.transfer.currentRate*100).toFixed(1)+'% · 모델 변경 '+(result.transfer.changedModel?'있음':'없음')]:[]),
       ...summary.scores.map((s,i)=>s.id+' · 상한 초과 '+(s.exhausted??0)+'회 · 기본 A 대비 동등성 '+(summary.paired?.[i]?.equivalent?'확인':'미확인')),
-      ...result.search.effects.map(e=>'제거 시 성공 건수 변화 '+(-e.passes)+' · 비용 변화 '+(-e.cost).toFixed(5)),
+      ...result.search.effects.map(e=>'제거 시 성공 건수 변화 '+(-e.passes)+(summary.account?' · 토큰 변화 ':' · 비용 변화 ')+(-e.cost).toFixed(5)),
       '선발 공정과 단계 제거 효과',
       JSON.stringify({winner:result.search.winner,effects:result.search.effects,screening:result.screening}, null, 2)
     ].join('\n') : JSON.stringify(result,null,2)
@@ -113,10 +136,14 @@ export function workflowPanel({ $, api, bind, toast, download }) {
       let result = await call(operation,input)
       if (result.signature) {
         const { plan,signature } = result
+        const usesAccount=plan.config?.account||plan.account
+        if(['deploy','run','compare'].includes(operation) && !!usesAccount!==account) throw Error('선택한 실험의 실행 환경으로 전환하세요.')
         const transmit = ['run','compare'].includes(operation) || (operation === 'race' && plan.custom)
         if (transmit && !confirm('과제 지시문과 예시, 파일, 중간 결과를 선택한 모델 공급자에 전송할까요?')) return
         const roles=2+Number(!!plan.config?.optimizer)+Number(!!plan.config?.reviewer)
-        const label = operation === 'race' ? roles+'개 역할 합계 최대 ' + plan.config.requests*roles + '회 · 추정 상한 $' + plan.config.cost*roles :
+        const label = usesAccount && ['race','run','compare'].includes(operation)
+          ? 'DeepSeek 계정 사용량 차감 가능 · 최대 '+(plan.config?plan.config.requests*roles:plan.requests*(plan.reviewer?2:1))+'회 · API 키 전환 없음'
+          : operation === 'race' ? roles+'개 역할 합계 최대 ' + plan.config.requests*roles + '회 · 추정 상한 $' + plan.config.cost*roles :
           ['run','compare'].includes(operation) ? '유료 과제 실행 · 합계 상한 $'+plan.cost*(plan.reviewer?2:1) : operation === 'deploy' ? '공정 적용 ' + plan.percent + '%' : '기존 지침의 비활성 사본 저장'
         if (!confirm(label + '\n' + JSON.stringify(plan,null,2))) return
         result = await call(operation,input,signature,transmit)
@@ -142,12 +169,14 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     if (demo) return execute('race',{simulate:$('simulate').checked})
     if (!form.reportValidity()) return
     const fields = Object.fromEntries(new FormData(form))
-    const role = name => ({provider:fields[name+'Provider'],model:fields[name+'Model'],inputPrice:+fields[name+'Input'],outputPrice:+fields[name+'Output']})
+    const role = name => account
+      ? {provider:'deepseek-account',model:$(name==='worker'?'accountWorker':'accountFrontier').value,inputPrice:0,outputPrice:0}
+      : ({provider:fields[name+'Provider'],model:fields[name+'Model'],inputPrice:+fields[name+'Input'],outputPrice:+fields[name+'Output']})
     const seed = fields.seedKey || fields.seedId ? {key:fields.seedKey.trim(),id:fields.seedId.trim()} : undefined
     return execute('race',{resume:$('wfResume').value||undefined,config:{
-      controls:!!fields.controls,caps:fields.calls||fields.tokens||fields.usd||fields.ms?{calls:+fields.calls||12,tokens:+fields.tokens||undefined,usd:+fields.usd||undefined,ms:+fields.ms||undefined}:undefined,
+      account:account||undefined,controls:!!fields.controls,caps:fields.calls||fields.tokens||fields.usd||fields.ms?{calls:+fields.calls||12,tokens:+fields.tokens||undefined,usd:+fields.usd||undefined,ms:+fields.ms||undefined}:undefined,
       reviewer:fields.review?role(fields.review):undefined,optimizer:fields.optimizer?role(fields.optimizer):undefined,
-      parallel:+fields.parallel,image:fields.image.trim()||undefined,checkpoint:!!fields.checkpoint,worker:role('worker'),frontier:role('frontier'),requests:+fields.requests,cost:+fields.cost,candidates:+fields.candidates,seed,final:!!fields.final}})
+      parallel:+fields.parallel,image:fields.image.trim()||undefined,checkpoint:!!fields.checkpoint,worker:role('worker'),frontier:role('frontier'),requests:+fields.requests,cost:account?undefined:+fields.cost,candidates:+fields.candidates,seed,final:!!fields.final}})
   })
   async function file(id) {
     const item = $(id).files[0]
@@ -182,9 +211,18 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     $('wfCancel').hidden=true
     $('wfProgress').textContent=''
     demo = scope.demo
+    account=scope.account
+    if(account && !form.elements.optimizer.value) form.elements.optimizer.value='worker'
+    $('wfAccount').hidden=!account
+    form.querySelector('.split').hidden=account
+    for(const field of form.querySelectorAll('.split input,.split select,[name=usd],[name=cost]')) {
+      field.disabled=account
+      if(['usd','cost'].includes(field.name)) field.parentElement.hidden=account
+    }
+    if(account) await loadModels()
     $('wfMock').hidden=!demo
     form.hidden = $('wfLive').hidden = demo
-    $('wfMode').textContent = demo ? '고정 정답으로 실행 · 유료 호출 없음' : '입력한 요청 수와 금액은 각 역할에 따로 적용됩니다.'
+    $('wfMode').textContent = demo ? '고정 정답으로 실행 · 유료 호출 없음' : account?'계정 사용량이 차감될 수 있어요. 요청 수는 역할별로 제한하며 후보 비용은 토큰으로 비교해요.':'입력한 요청 수와 금액은 각 역할에 따로 적용됩니다.'
     $('wfTask').value = $('wfPatch').value = output.textContent = ''
     $('wfTable').hidden = true
     await list('')

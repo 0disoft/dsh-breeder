@@ -1,3 +1,4 @@
+import {accountRequest} from './account-client'
 import {ModelChange} from './model-version'
 import {budgets as activeBudget,TrialBudget,Exhausted,type Caps} from './trial-budget'
 import {compile,type Step} from './workflow'
@@ -6,14 +7,15 @@ import { Spending } from './spending'
 import { trial,type Grade,type Solve } from './workflow-run'
 import type { Task,Workflow } from './workflow'
 
-export type Model = {provider:'deepseek'|'openai'; model:string; inputPrice:number; outputPrice:number}
+export type Model = {provider:'deepseek'|'openai'|'deepseek-account'; model:string; inputPrice:number; outputPrice:number}
 export function client(config:Model, spending:Spending, send=fetch,optimizer=false):Solve {
   const {provider,model} = config
-  if (!['deepseek','openai'].includes(provider) || !/^[a-zA-Z0-9._-]{1,100}$/.test(model)) throw Error('Invalid provider or model')
+  const account=provider==='deepseek-account'
+  if (!['deepseek','openai','deepseek-account'].includes(provider) || !/^[a-zA-Z0-9._-]{1,100}$/.test(model)) throw Error('Invalid provider or model')
   let resolved:string|undefined
   return async (task,instruction)=>{
-    const key = process.env[provider==='deepseek'?'DEEPSEEK_API_KEY':'OPENAI_API_KEY']
-    if (!key) throw Error('Missing provider key')
+    const key = account?undefined:process.env[provider==='deepseek'?'DEEPSEEK_API_KEY':'OPENAI_API_KEY']
+    if (!account && !key) throw Error('Missing provider key')
     const url = provider==='deepseek'?'https://api.deepseek.com/chat/completions':'https://api.openai.com/v1/chat/completions'
     const messages = [{role:'system',content:optimizer?'Design a coding workflow based on the failure statistics. Return JSON with prompts (1 to 4 short independent solver instructions) and review (boolean). Optional routes array, one per prompt, with start (solve, inspect, specify or hypothesize) and steps (up to two distinct values from review, repair, finalize). Repair only runs on a failed probe.': 'Repair solve(x) or the requested document. JS/TS files share scope. Return only a JSON object mapping all original filenames to full source strings. '+instruction},
       {role:'user',content:JSON.stringify(task)}]
@@ -23,12 +25,15 @@ export function client(config:Model, spending:Spending, send=fetch,optimizer=fal
     const settle = spending.reserve(Buffer.byteLength(body)+512,2048)
     const remaining=budget?.remaining()??Infinity
     const signal=AbortSignal.timeout(Math.max(1,Math.ceil(Math.min(60000,remaining))))
-    const result = await send(url,{method:'POST',redirect:'error',signal,
+    const request=account
+      ? accountRequest('complete',signal,{model,system:messages[0].content,user:messages[1].content})
+      : send(url,{method:'POST',redirect:'error',signal,
       headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body})
       .then(response=>{
         if (!response.ok) throw Error('Provider error '+response.status)
         return response.json()
-      }).catch(error=>{
+      })
+    const result = await request.catch(error=>{
         if (remaining<=60000 && signal.aborted &&
             (error===signal.reason || error?.name==='AbortError' || error?.name==='TimeoutError')) throw new Exhausted()
         throw error
@@ -41,7 +46,7 @@ export function client(config:Model, spending:Spending, send=fetch,optimizer=fal
     resolved=result.model
     let files = {}
     try { files=JSON.parse(result.choices[0].message.content) } catch {}
-    return {files,usage,model:resolved,usd:(usage.inputTokens*config.inputPrice+usage.outputTokens*config.outputPrice)/1e6}
+    return {files,usage,model:resolved,usd:account?undefined:(usage.inputTokens*config.inputPrice+usage.outputTokens*config.outputPrice)/1e6}
   }
 }
 

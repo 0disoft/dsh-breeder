@@ -12,6 +12,7 @@ export const name = 'dsh-breeder-project'
 export const inject = ['systemPrompt']
 
 type Context = {
+  get?(name:'llm'):import('./account-host').HarnessLlm|undefined
   inject?(names:string[],callback:(context:{commands:Commands;effect(callback:()=>()=>void):void})=>void):void
   systemPrompt: {
     section(section: {
@@ -26,7 +27,7 @@ type Context = {
 export function apply(ctx: Context & Parameters<typeof applyTrial>[0], trial?: Parameters<typeof applyTrial>[1]) {
   if (trial?.sessionId) return applyTrial(ctx, trial)
   ctx.inject?.(['commands'], scope => {
-    scope.effect(()=>registerWorkflow(scope.commands))
+    scope.effect(()=>registerWorkflow(scope.commands,()=>ctx.get?.('llm')))
   })
   const root = storage(false)
   const routes = new Map<string, string>()

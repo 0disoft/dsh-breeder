@@ -1,3 +1,4 @@
+import {attachAccount,type HarnessLlm} from './account-host'
 import { classify } from './turns'
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
@@ -6,7 +7,7 @@ import { dirname, isAbsolute, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 
-type Invocation = {rawInput:string;agent:{session:{header?:{cwd?:string}}}}
+type Invocation = {rawInput:string;agent:{session:{id?:string;header?:{cwd?:string}}}}
 type Result = {kind:'success'|'error';text:string}
 export type Commands = {register(command:{
   name:string;definitionId:string;description:string;input:{hint:string};recordInput:boolean
@@ -14,7 +15,7 @@ export type Commands = {register(command:{
 }):void}
 
 const base=join(dirname(fileURLToPath(import.meta.url)),'..')
-export function registerWorkflow(commands:Commands) {
+export function registerWorkflow(commands:Commands,getLlm?:()=>HarnessLlm|undefined) {
   const servers=new Map<string,ChildProcess>()
   commands.register({
     definitionId:'dsh-breeder/workflow',name:'breeder',recordInput:false,
@@ -38,8 +39,12 @@ export function registerWorkflow(commands:Commands) {
         const request=/^(run|compare|verify) +(.{1,1000})$/.exec(action)
         if (action && !request) return {kind:'error',text:'/breeder [demo | race | status | run | compare | verify | stop]'}
         if (servers.has(cwd)) return {kind:'success',text:'관리 서버가 이미 실행 중입니다. /breeder stop 으로 종료할 수 있습니다.'}
-        const proc=spawn(bun,[join(base,'scripts/manager.ts')],{...options,stdio:['ignore','pipe','ignore'],
-          env:{...process.env,BREEDER_OPEN_PROJECT:cwd,BREEDER_REQUEST:request?.[2],BREEDER_MODE:request?.[1],BREEDER_SCOPE:request ? classify(request[2]) : undefined}})
+        const llm=getLlm?.()
+        const sessionId=agent.session.id
+        const linked=!!llm && !!sessionId
+        const proc=spawn(bun,[join(base,'scripts/manager.ts')],{...options,stdio:['pipe','pipe','ignore'],
+          env:{...process.env,BREEDER_ACCOUNT_PIPE:linked?'1':'0',BREEDER_OPEN_PROJECT:cwd,BREEDER_REQUEST:request?.[2],BREEDER_MODE:request?.[1],BREEDER_SCOPE:request ? classify(request[2]) : undefined}})
+        if(llm && sessionId) attachAccount(proc,llm,sessionId)
         servers.set(cwd,proc)
         proc.once('close',()=>servers.delete(cwd))
         await new Promise<void>((resolve,reject)=>{

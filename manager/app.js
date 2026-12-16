@@ -114,7 +114,7 @@ function fillDraft() {
   $('draftInput').value = JSON.stringify(input)
   $('draftInput').disabled = kind === 'policy'
   $('draftExpected').value = JSON.stringify(expected)
-  $('aiDraft').hidden = scope.demo || kind === 'policy'
+  $('aiDraft').hidden = scope.demo || scope.account || kind === 'policy'
   $('draftNote').value = ''
 }
 $('draftTask').onchange = fillDraft
@@ -284,6 +284,11 @@ function parameters() {
   return input
 }
 async function cost() {
+  if(scope.account){
+    $('workerName').textContent='DeepSeek 계정 · 진화 공정에서 벤치마크 실행'
+    $('cost').textContent=''
+    return
+  }
   $('workerName').textContent = scope.demo ? '오프라인 연습' : $('model').value.trim() || '설정에서 작업 모델을 입력하세요.'
   $('cost').textContent = ''
   if (!state.strategy || (!scope.demo && !$('model').value.trim())) return
@@ -306,7 +311,7 @@ async function refresh(settings = false) {
   $('run').disabled = state.running || !state.strategy
   $('prev').hidden = offset === 0
   $('next').hidden = !state.more
-  $('modelSettings').hidden = $('paidModel').hidden = scope.demo
+  $('modelSettings').hidden = $('paidModel').hidden = scope.demo || scope.account
   $('active').textContent = (state.strategy || '복구 필요') + ' · 변경 ' + state.revision + '회'
   $('prompt').textContent = state.prompt
   $('rollback').disabled = !state.canRollback
@@ -339,22 +344,26 @@ recentProjects().catch(error => toast(error.message, 'error'))
 async function openProject(tab='overview') {
   offset = 0
   $('trackedModel').value = ''
-  scope = { path: $('path').value.trim(), type: $('type').value, demo: $('env').value === 'demo' }
+  scope = { path: $('path').value.trim(), type: $('type').value, demo: $('env').value === 'demo', account:$('env').value==='account' }
+  $('run').textContent=scope.account?'공정 경쟁 열기':'새 실험'
   $('workspace').hidden = true
   await refresh(true)
   await loadWorkflow(scope)
+  if(scope.account && tab==='overview') tab='workflow'
   document.querySelector('[data-tab='+tab+']').click()
   await recentProjects()
 }
 bind('open',()=>openProject())
-api('launch').then(({path,type,request,mode})=>{
+api('launch').then(({path,type,request,mode,linked})=>{
+  if(!linked) $('env').querySelector('[value=account]').textContent='계정 · 하네스에서 /breeder 필요'
   if (path && !scope) {
+    if(linked) $('env').value='account'
     $('path').value=path
     if (type) $('type').value=type
     if (request) {
       $('wfRequest').value=request
       $('wfAction').value=mode
-      $('env').value='live'
+      $('env').value=linked?'account':'live'
     }
     perform(()=>openProject('workflow'))
   }
@@ -367,6 +376,7 @@ for (const field of document.querySelectorAll('#portfolio,#adaptive,#concurrency
 }
 bind('runs', report, 'change')
 bind('run', async () => {
+  if(scope.account) return document.querySelector('[data-tab=workflow]').click()
   const plan = await cost()
   if (!plan) throw Error('작업 모델을 입력하세요.')
   const { limit, paid, roles, limits, signature } = plan

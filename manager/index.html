@@ -4,12 +4,17 @@
 <header><h1>Breeder</h1><span id="version">DeepSeek Harness</span><span id="status">연결 대기</span></header>
 <section class="row"><label class="grow">프로젝트 폴더<input list="recent" id="path" placeholder="프로젝트 절대 경로" autocomplete="off"></label>
 <datalist id="recent"></datalist><label>작업 유형<select id="type"><option value="">기본</option><option value="bugfix">버그 수정</option><option value="feature">기능 추가</option><option value="refactor">리팩터링</option><option value="docs">문서</option></select></label>
-<label>실행 환경<select id="env"><option value="demo">연습 · 오프라인</option><option value="live">실제 · 유료 API</option></select></label><button id="open">불러오기</button></section>
+<label>실행 환경<select id="env"><option value="demo">연습 · 오프라인</option><option value="account">DeepSeek 로그인 계정</option><option value="live">API 키</option></select></label><button id="open">불러오기</button></section>
 <div id="workspace" hidden>
 <nav><button data-tab="overview" aria-pressed="true">개요</button><button data-tab="workflow">진화 공정</button><button data-tab="experiment">실험</button><button data-tab="strategies">전략</button><button data-tab="cases">평가 사례</button><button data-tab="settings">설정</button></nav>
 <div class="tab" id="workflow" hidden>
 <section><div class="row"><h2>공정 경쟁</h2><button id="wfDemo">단일 과제 연습</button><button id="wfImport">현재 전략 이관</button></div>
 <form id="wfConfig" hidden>
+<div id="wfAccount" hidden><div class="row">
+<label>계정 작업 모델<select id="accountWorker"></select></label>
+<label>계정 비교 모델<select id="accountFrontier"></select></label>
+<button type="button" id="accountRefresh">계정 모델 불러오기</button>
+</div><p id="accountState"></p></div>
 <div class="split"><section><h2>작업 모델</h2><div class="row">
 <label>공급자<select name="workerProvider"><option>deepseek</option><option >openai</option></select></label>
 <label>모델 ID<input name="workerModel" required pattern="[a-zA-Z0-9._\-]+"></label>

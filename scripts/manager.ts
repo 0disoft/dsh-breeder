@@ -1,3 +1,4 @@
+import {accountRequest,linked} from '../src/account-client'
 import { workflow } from './workflow-service'
 import { experimentBundle } from '../src/experiment-bundle'
 import { replayEnvironment } from './replay-cache'
@@ -61,7 +62,8 @@ async function api(data: Record<string, any>) {
     data[field] !== undefined && typeof data[field] !== 'string')) throw Error('잘못된 관리 요청입니다.')
   if (data.api !== 1) throw Error('관리 화면을 새로고침하세요.')
   const { action, demo, model, type, suite, id, approval } = data
-  if (action === 'launch') return {path:process.env.BREEDER_OPEN_PROJECT,request:process.env.BREEDER_REQUEST,mode:process.env.BREEDER_MODE,type:process.env.BREEDER_SCOPE}
+  if(action==='accountModels') return accountRequest('models',AbortSignal.timeout(15000))
+  if (action === 'launch') return {linked,path:process.env.BREEDER_OPEN_PROJECT,request:process.env.BREEDER_REQUEST,mode:process.env.BREEDER_MODE,type:process.env.BREEDER_SCOPE}
   if (action === 'recent') return { paths: index.recent() }
   if (!isAbsolute(data.path) || typeof demo !== 'boolean') throw Error('프로젝트의 절대 경로를 입력하세요.')
   const path = realpathSync.native(data.path)
@@ -73,6 +75,8 @@ async function api(data: Record<string, any>) {
   if (type) args.push('--type', type)
   if (action==='workflow') {
     const {operation,input={},sources}=data
+    if(operation==='race' && input.config && !!input.config.account!==!!data.account) throw Error('실행 환경을 다시 확인하세요.')
+    if(data.account && (!linked || demo)) throw Error('하네스에서 /breeder로 연결하세요.')
     if(operation==='poll'||operation==='cancel') {
       if(!race) throw Error('실행 기록 없음')
       return race.status(scope,input.id,operation==='cancel')
@@ -134,6 +138,7 @@ async function api(data: Record<string, any>) {
     return { ok: true }
   }
   if (action === 'cases') return { cases: caseList(root, key) }
+  if(data.account && ['draft','plan','run'].includes(action)) throw Error('계정 모드에서는 진화 공정 탭에서 경쟁을 실행하세요.')
   if (action === 'draft') {
     const { task, kind, grader, note } = data
     const base = harnessTasks.find(item => item.id === task)

@@ -19,8 +19,15 @@ import { dominated, materialize, searchFlows } from '../src/workflow-search'
 import { grade,checkIsolation } from './harness-runner'
 
 import {TrialBudget,type Caps} from '../src/trial-budget'
-type Config = {caps?:Caps;controls?:boolean;image?:string;parallel?:number;optimizer?:Model;reviewer?:Model;checkpoint?:boolean;seed?:{key:string;id:string}; final?:boolean; worker:Model; frontier:Model; requests:number; cost:number; candidates:number}
+type Config = {account?:boolean;caps?:Caps;controls?:boolean;image?:string;parallel?:number;optimizer?:Model;reviewer?:Model;checkpoint?:boolean;seed?:{key:string;id:string}; final?:boolean; worker:Model; frontier:Model; requests:number; cost?:number; candidates:number}
 export async function compete(root:string,key:string,legacy:Workflow,config?:Config,approval?:string,sources=false,simulate=false,resume?:string,progress?:import('./race-job').Progress) {
+  const account=config?.account===true
+  if(config) {
+    for(const role of [config.worker,config.frontier,config.reviewer,config.optimizer]){
+      if(role && (role.provider==='deepseek-account')!==account) throw Error('공급자와 실행 모드가 일치하지 않아요.')
+    }
+    if(account && (config.caps?.usd!==undefined || config.cost!==undefined)) throw Error('계정 모드는 요청·토큰 상한을 사용하세요.')
+  }
   const data=validationPlan(storage(!config),key)
   if (data && !data.discovery.length) throw Error('Register discovery and screen tasks too')
   const discovery=data?.discovery ?? codeTasks.slice(0,2)
@@ -69,8 +76,8 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   log({schema:4,plan,signature})
   const resolved:Record<string,string>={}
   function connect(role:string,model?:Model) {
-    if (config && (!model || ![model.inputPrice,model.outputPrice,config.cost,config.requests].every(n=>Number.isFinite(n)&&n>0))) throw Error('Positive prices and per-model caps required')
-    const spending=new Spending({requests:config?.requests??1,cost:config?.cost,inputPrice:model?.inputPrice,outputPrice:model?.outputPrice})
+    if (config && !account && (!model || ![model.inputPrice,model.outputPrice,config.cost,config.requests].every(n=>typeof n==='number'&&Number.isFinite(n)&&n>0))) throw Error('Positive prices and per-model caps required')
+    const spending=account && config?new Spending({requests:config.requests}):new Spending({requests:config?.requests??1,cost:config?.cost,inputPrice:model?.inputPrice,outputPrice:model?.outputPrice})
     const online=model && client(model,spending,fetch,role==='optimizer')
     const solve:Solve=async (task,instruction,index)=>{
       if (!online) {
@@ -85,7 +92,7 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
       return result
     }
     const run=recover?recover(role,solve,spending):solve
-    return {model:model?.model??'fixture',solve:model?trackModel(role,resolved,run):run,spending,cost:()=>spending.cost}
+    return {model:model?.model??'fixture',solve:model?trackModel(role,resolved,run):run,spending,cost:()=>account?spending.tokens:spending.cost}
   }
   const worker=connect('worker',config?.worker)
   const frontier=connect('frontier',config?.frontier)
@@ -112,7 +119,7 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
         else failures.public++
       }
       passed+=Number(result.passed)
-      cost+=config?result.steps.reduce((sum,s)=>sum+(s.usd??0),0):result.steps.length
+      cost+=config?result.steps.reduce((sum,s)=>sum+(account?(s.usage?.inputTokens??0)+(s.usage?.outputTokens??0):(s.usd??0)),0):result.steps.length
       log({task:task.id,flow:result.hash,passed:result.passed,steps:result.steps})
       if (tasks===discovery && dominated(index+1,tasks.length,passed,cost,completed)) {
         log({pruned:result.hash,passed})
@@ -159,7 +166,7 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   const result=await arena(holdout,arms,grade,2,config?.parallel??1,verify,config?.caps,(task,arm)=>progress?.("최종 평가 "+arm,task,spent()))
   progress?.('집계',id,spent())
   const currentRate=armRate(result.scores,candidateArm)
-  const summary={paired:result.paired,matched:config?result.matched:null,id,offline:!config,scores:result.scores,gap:config?gap(armRate(result.scores,'A'),currentRate,armRate(result.scores,'F')):null}
+  const summary={account,paired:result.paired,matched:config?(account?{calls:result.matched.calls,ms:result.matched.ms}:result.matched):null,id,offline:!config,scores:account?result.scores.map(s=>({...s,perSuccess:null})):result.scores,gap:config?gap(armRate(result.scores,'A'),currentRate,armRate(result.scores,'F')):null}
   const transfer=prior?{project:source?.key,version:prior.plan.version,at:prior.at,
     previousRate:armRate(prior.summary.scores,candidateArm),currentRate,changedModel:prior.plan.config.worker.model!==config?.worker.model || prior.resolved?.worker!==resolved.worker}:null
   const report={resolved,transfer,lineage:[...lineage,...holdoutIds],at:new Date().toISOString(),format:'breeder-review-v3',plan,signature,summary,search,screening,rows:result.rows,
