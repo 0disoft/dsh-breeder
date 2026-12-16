@@ -111,3 +111,9 @@ test('probe invalid outputs break public ties without inspecting private checks'
     async(files,xs)=>xs.map(()=>xs.length===3 && files['solution.ts']===t.files['solution.ts']?{kind:'invalid'}:{kind:'value',value:0}))
   expect(result.artifact).toEqual(t.answer)
 })
+
+test('constrained proposer contributes to the cost frontier',async()=>{
+  const run=await searchFlows(async flow=>({passed:Number(flow.nodes[0].instruction==='fix'),cost:1}),2,undefined,async()=>({prompts:['fix'],review:false}))
+  expect(run.frontier).toEqual([run.winner.hash])
+  expect(run.winner.genome.prompts).toEqual(['fix'])
+})

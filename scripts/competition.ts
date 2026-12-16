@@ -14,7 +14,7 @@ import { fingerprint,single,type Workflow,type Task } from '../src/workflow'
 import { searchFlows } from '../src/workflow-search'
 import { grade,checkIsolation } from './harness-runner'
 
-type Config = {reviewer?:Model;checkpoint?:boolean;seed?:{key:string;id:string}; final?:boolean; worker:Model; frontier:Model; requests:number; cost:number; candidates:number}
+type Config = {optimizer?:Model;reviewer?:Model;checkpoint?:boolean;seed?:{key:string;id:string}; final?:boolean; worker:Model; frontier:Model; requests:number; cost:number; candidates:number}
 export async function compete(root:string,key:string,legacy:Workflow,config?:Config,approval?:string,sources=false,simulate=false,resume?:string) {
   const data=validationPlan(storage(!config),key)
   if (data && !data.discovery.length) throw Error('Register discovery and screen tasks too')
@@ -53,7 +53,7 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   function connect(role:string,model?:Model) {
     if (config && (!model || ![model.inputPrice,model.outputPrice,config.cost,config.requests].every(n=>Number.isFinite(n)&&n>0))) throw Error('Positive prices and per-model caps required')
     const spending=new Spending({requests:config?.requests??1,cost:config?.cost,inputPrice:model?.inputPrice,outputPrice:model?.outputPrice})
-    const online=model && client(model,spending)
+    const online=model && client(model,spending,fetch,role==='optimizer')
     const solve:Solve=async (task,instruction,index)=>{
       if (!online) {
         const item=[...discovery,...screen,...holdout].find(t=>t.prompt===task.prompt)!
@@ -71,13 +71,19 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   const worker=connect('worker',config?.worker)
   const frontier=connect('frontier',config?.frontier)
   const reviewer=config?.reviewer?connect('reviewer',config.reviewer):undefined
+  const optimizer=config?.optimizer?connect('optimizer',config.optimizer):undefined
   const reuse=cachedGrade(grade)
   let best=0
   async function score(flow:Workflow,tasks:Task[]) {
+    const failures={public:0,private:0}
     let passed=0,cost=0
     for (const task of tasks) {
       const before=worker.cost()
       const result=await trial(flow,task,worker.solve,tasks===discovery?reuse:grade,undefined,true,reviewer?.solve)
+      if (!result.passed) {
+        if (result.steps.some(step=>step.kind==='test' && step.pass)) failures.private++
+        else failures.public++
+      }
       passed+=Number(result.passed)
       cost+=config?worker.cost()-before:result.steps.length
       log({task:task.id,flow:result.hash,passed:result.passed,steps:result.steps})
@@ -87,9 +93,12 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
       }
     }
     if (tasks===discovery) best=Math.max(best,passed)
-    return {passed,cost}
+    return {passed,cost,failures}
   }
-  const search=await searchFlows(flow=>score(flow,discovery),candidates,seed)
+  const search=await searchFlows(flow=>score(flow,discovery),candidates,seed,optimizer?async (parent,score)=>{
+    const proposal=await optimizer.solve({prompt:JSON.stringify({parent,score}),files:{},example:[null,null]},'',0)
+    return proposal.files
+  }:undefined)
   const {prompts,review}=search.winner.genome
   const winner=branches(prompts,review)
   const screening=await score(winner,screen)
@@ -111,7 +120,7 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   const rates=result.scores.map(s=>s.rate)
   const summary={id,offline:!config,scores:result.scores,gap:config?gap(rates[0],rates[4],rates[5]):null}
   const report={lineage:[...lineage,...holdoutIds],at:new Date().toISOString(),format:'breeder-review-v3',plan,signature,summary,search,screening,rows:result.rows,
-    spending:[worker.spending,frontier.spending,reviewer?.spending]}
+    spending:[worker.spending,frontier.spending,reviewer?.spending,optimizer?.spending]}
   writeFileSync(join(root,id+'.json'),JSON.stringify(report),{flag:'wx',mode:0o600})
   log({completed:true,hash:fingerprint(report)})
   if (recover) unlinkSync(path)

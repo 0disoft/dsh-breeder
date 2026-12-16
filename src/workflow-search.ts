@@ -14,15 +14,26 @@ export function mutations(parent:Genome,partner:Genome) {
   if (prompts.length>1) prompts.forEach((_,i)=>edits.push({prompts:prompts.filter((_,j)=>j!==i),review}))
   return edits
 }
-export type Score = {pruned?:boolean; passed:number; cost:number}
-export async function searchFlows(score:(flow:Workflow)=>Promise<Score>,limit=10,seed:Genome={prompts:[''],review:false}) {
+export type Score = {failures?:Record<string,number>;pruned?:boolean; passed:number; cost:number}
+export async function searchFlows(score:(flow:Workflow)=>Promise<Score>,limit=10,seed:Genome={prompts:[''],review:false},suggest?:(parent:Genome,score:Score)=>Promise<unknown>) {
   const history:{genome:Genome; hash:string; score:Score; parent?:string}[] = []
   const ranked = () => [...history].sort((a,b)=>b.score.passed-a.score.passed || a.score.cost-b.score.cost)
   for (let i=0;i<limit;i++) {
     const order = ranked()
     let next:Genome|undefined = i===0 ? seed : undefined
     let parent:string|undefined
+    if (suggest && i%2===1) {
+      const idea=await suggest(order[0].genome,order[0].score) as Genome
+      if (idea && typeof idea.review==='boolean' && Array.isArray(idea.prompts) &&
+          idea.prompts.length>=1 && idea.prompts.length<=4 &&
+          idea.prompts.every(p=>typeof p==='string' && p.length<=768) &&
+          !history.some(h=>h.hash===compile(branches(idea.prompts,idea.review)))) {
+        next={prompts:idea.prompts,review:idea.review}
+        parent=order[0].hash
+      }
+    }
     for (const item of order) {
+      if (next) break
       next = mutations(item.genome,(order[1]??item).genome).find(g=>{
         const hash = compile(branches(g.prompts,g.review))
         return !history.some(row=>row.hash===hash)
@@ -43,5 +54,8 @@ export async function searchFlows(score:(flow:Workflow)=>Promise<Score>,limit=10
     if (other.pruned) continue
     effects.push({hash,passes:winner.score.passed-other.passed,cost:winner.score.cost-other.cost})
   }
-  return {history,winner,effects}
+  const complete=history.filter(h=>!h.score.pruned)
+  const frontier=complete.filter(a=>!complete.some(b=>b.score.passed>=a.score.passed && b.score.cost<=a.score.cost &&
+    (b.score.passed>a.score.passed || b.score.cost<a.score.cost))).map(h=>h.hash)
+  return {history,winner,effects,frontier}
 }

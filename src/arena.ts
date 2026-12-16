@@ -4,7 +4,7 @@ import { trial,type Grade,type Solve } from './workflow-run'
 import type { Task,Workflow } from './workflow'
 
 export type Model = {provider:'deepseek'|'openai'; model:string; inputPrice:number; outputPrice:number}
-export function client(config:Model, spending:Spending, send=fetch):Solve {
+export function client(config:Model, spending:Spending, send=fetch,optimizer=false):Solve {
   const {provider,model} = config
   if (!['deepseek','openai'].includes(provider) || !/^[a-zA-Z0-9._-]{1,100}$/.test(model)) throw Error('Invalid provider or model')
   let resolved:string|undefined
@@ -12,7 +12,7 @@ export function client(config:Model, spending:Spending, send=fetch):Solve {
     const key = process.env[provider==='deepseek'?'DEEPSEEK_API_KEY':'OPENAI_API_KEY']
     if (!key) throw Error('Missing provider key')
     const url = provider==='deepseek'?'https://api.deepseek.com/chat/completions':'https://api.openai.com/v1/chat/completions'
-    const messages = [{role:'system',content:'Repair solve(x) or the requested document. JS/TS files share scope. Return only a JSON object mapping all original filenames to full source strings. '+instruction},
+    const messages = [{role:'system',content:optimizer?'Design a coding workflow based on the failure statistics. Return JSON with prompts (1 to 4 short independent solver instructions) and review (boolean).': 'Repair solve(x) or the requested document. JS/TS files share scope. Return only a JSON object mapping all original filenames to full source strings. '+instruction},
       {role:'user',content:JSON.stringify(task)}]
     const body = JSON.stringify({model,messages,response_format:{type:'json_object'},...(provider==='deepseek'?{max_tokens:2048}:{max_completion_tokens:2048})})
     const settle = spending.reserve(Buffer.byteLength(body)+512,2048)
