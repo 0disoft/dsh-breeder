@@ -26,11 +26,14 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   if (!Number.isInteger(candidates)||candidates<2||candidates>64) throw Error('Use 2..64 candidates')
   const source=config?.seed
   if (source && !/^[a-f0-9]{64}$/.test(source.key)) throw Error('Invalid seed project')
-  const prior=source && loadReport(join(root,'..',source.key),source.id,source.key)
+  const prior=source && loadReport(join(root,'..',source.key),source.id,source.key,true)
   const seed=prior?.search.winner.genome
+  if (prior && (!Array.isArray(seed?.prompts) || !seed.prompts.length || seed.prompts.length>4 ||
+    !seed.prompts.every((p:unknown)=>typeof p==='string' && p.length<=1024) || typeof seed.review!=='boolean')) throw Error('Unsupported seed')
   const identities=(tasks:Task[])=>tasks.map(t=>fingerprint([t.prompt,t.files,t.example]))
   const lineage=[...new Set<string>([...(prior?.lineage??[]),...identities(discovery),...identities(screen)])]
   const holdoutIds=identities(holdout)
+  if (new Set(holdoutIds).size!==holdoutIds.length) throw Error('Duplicate holdout task')
   if (holdoutIds.some(id=>lineage.includes(id))) throw Error('Overlapping evaluation tasks')
   if (config?.final && (!data || holdout.length<8)) throw Error('Use at least eight new custom tasks')
   const minimum={worker:discovery.length+screen.length+10*holdout.length,frontier:4*holdout.length}
@@ -123,7 +126,9 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   const result=await arena(holdout,arms,grade,2,config?.parallel??1,verify)
   const rates=result.scores.map(s=>s.rate)
   const summary={matched:config?result.matched:null,id,offline:!config,scores:result.scores,gap:config?gap(rates[0],rates[4],rates[5]):null}
-  const report={lineage:[...lineage,...holdoutIds],at:new Date().toISOString(),format:'breeder-review-v3',plan,signature,summary,search,screening,rows:result.rows,
+  const transfer=prior?{project:source?.key,version:prior.plan.version,at:prior.at,
+    previousRate:prior.summary.scores[4].rate,currentRate:rates[4],changedModel:prior.plan.config.worker.model!==config?.worker.model}:null
+  const report={transfer,lineage:[...lineage,...holdoutIds],at:new Date().toISOString(),format:'breeder-review-v3',plan,signature,summary,search,screening,rows:result.rows,
     spending:[worker.spending,frontier.spending,reviewer?.spending,optimizer?.spending]}
   writeFileSync(join(root,id+'.json'),JSON.stringify(report),{flag:'wx',mode:0o600})
   log({completed:true,hash:fingerprint(report)})

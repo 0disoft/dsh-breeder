@@ -5,6 +5,18 @@ export function workflowPanel({ $, api, bind, toast, download }) {
   const form = $('wfConfig')
   const names = ['기본', '기존 지침', '선발 지침', '공정만', '전체 조합', '비교 기본', '비교 전체']
   let demo = true
+  let failedTask
+  bind('wfFailure',async ()=>{
+    if (!failedTask) return
+    const cases=[{...failedTask,split:'discovery'}]
+    const {approval,added}=await api('import',{cases})
+    if (!added) return toast('이미 등록된 사례입니다.','info')
+    if (!confirm('파일과 정답을 로컬 탐색 사례에 저장할까요? 향후 실험에 사용됩니다. '+failedTask.task)) return
+    await api('import',{cases,approval})
+    failedTask=undefined
+    $('wfFailure').hidden=true
+    toast('탐색 사례를 저장했어요. 배포 전 다시 검증하세요.')
+  })
   async function list(selected = runs.value) {
     const { key, runs: ids, deployment, pending, environment } = await call('status')
     $('wfResume').replaceChildren(new Option('새 실험',''),...pending.map(id=>new Option(id,id)))
@@ -32,6 +44,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     output.textContent = result.summary ? [
       summary.offline ? '오프라인 · 실제 성능 측정 제외' : '격차 해소율 ' + (summary.gap?.closed == null ? '계산 불가' : (summary.gap.closed*100).toFixed(1)+'%'),
       ...result.search.history.map((h,i)=>'후보 '+(i+1)+' · '+h.score.passed+'건 성공 · '+(h.score.pruned?'조기 종료':summary.offline?h.score.cost+'단계':'$'+h.score.cost.toFixed(6))),
+      ...(result.transfer?['이전 과제 성공률 '+(result.transfer.previousRate*100).toFixed(1)+'% · 새 과제 '+(result.transfer.currentRate*100).toFixed(1)+'% · 모델 변경 '+(result.transfer.changedModel?'있음':'없음')]:[]),
       '선발 공정과 단계 제거 효과',
       JSON.stringify({winner:result.search.winner,effects:result.search.effects,screening:result.screening}, null, 2)
     ].join('\n') : JSON.stringify(result,null,2)
@@ -51,6 +64,10 @@ export function workflowPanel({ $, api, bind, toast, download }) {
           operation === 'run' ? '유료 과제 실행' : operation === 'deploy' ? '공정 적용 ' + plan.percent + '%' : '기존 지침의 비활성 사본 저장'
         if (!confirm(label + '\n' + JSON.stringify(plan,null,2))) return
         result = await call(operation,input,signature,transmit)
+      }
+      if (operation==='run') {
+        failedTask=result.passed===false?input.task:undefined
+        $('wfFailure').hidden=!failedTask
       }
       await list(result.id)
       if (result.scores) render(await call('report',{id:result.id}))
@@ -91,6 +108,8 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     if (confirm('로컬 Docker 이미지에서 평가할까요?\n'+patch.image)) await execute('sandbox',patch)
   })
   return async scope=>{
+    failedTask=undefined
+    $('wfFailure').hidden=true
     demo = scope.demo
     $('wfMock').hidden=!demo
     form.hidden = $('wfLive').hidden = demo
