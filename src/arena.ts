@@ -21,10 +21,18 @@ export function client(config:Model, spending:Spending, send=fetch,optimizer=fal
     const budget=activeBudget.getStore()
     const charge=budget?.reserve(Buffer.byteLength(body)+512,2048,config)
     const settle = spending.reserve(Buffer.byteLength(body)+512,2048)
-    const response = await send(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(Math.max(1,Math.ceil(Math.min(60000,budget?.remaining()??Infinity)))),
+    const remaining=budget?.remaining()??Infinity
+    const signal=AbortSignal.timeout(Math.max(1,Math.ceil(Math.min(60000,remaining))))
+    const result = await send(url,{method:'POST',redirect:'error',signal,
       headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body})
-    if (!response.ok) throw Error('Provider error '+response.status)
-    const result = await response.json() as any
+      .then(response=>{
+        if (!response.ok) throw Error('Provider error '+response.status)
+        return response.json()
+      }).catch(error=>{
+        if (remaining<=60000 && signal.aborted &&
+            (error===signal.reason || error?.name==='AbortError' || error?.name==='TimeoutError')) throw new Exhausted()
+        throw error
+      }) as any
     const usage = {inputTokens:result.usage?.prompt_tokens,outputTokens:result.usage?.completion_tokens}
     settle(usage)
     if (spending.ledger.worker?.unknown && ![usage.inputTokens,usage.outputTokens].every(n=>Number.isSafeInteger(n)&&n>=0)) throw Error('Unpriced response')

@@ -205,3 +205,27 @@ test('replayed calls and new responses must resolve to the same model',async()=>
   await expect(checked(projects[0],'',0)).rejects.toThrow()
   expect(state.worker).toBe('abc')
 })
+
+import {client} from '../src/arena'
+test('a request hitting its task deadline does not stop the next arm',async()=>{
+  const old=process.env.OPENAI_API_KEY
+  process.env.OPENAI_API_KEY='local-test'
+  try {
+    const spend=new Spending({requests:1})
+    const wait=Object.assign(async (_url:unknown,init?:RequestInit)=>new Promise<Response>((_,reject)=>{
+      const signal=init!.signal!
+      signal.addEventListener('abort',()=>reject(signal.reason),{once:true})
+    }),{preconnect:fetch.preconnect})
+    const slow=client({provider:'openai',model:'test',inputPrice:1,outputPrice:1},spend,wait)
+    const arm={model:'test',flow:single('full'),cost:()=>0}
+    const result=await arena([projects[0]],[
+      {...arm,id:'A',solve:slow},
+      {...arm,id:'B',solve:async()=>({files:projects[0].answer})}
+    ],async()=>[],1,1,undefined,{calls:1,ms:50})
+    expect(result.rows.map(r=>r.exhausted)).toEqual([true,false])
+    expect(spend.requests).toBe(1)
+  } finally {
+    if(old===undefined) delete process.env.OPENAI_API_KEY
+    else process.env.OPENAI_API_KEY=old
+  }
+})
