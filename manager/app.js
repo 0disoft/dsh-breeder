@@ -353,7 +353,8 @@ api('launch').then(({path,type,request,mode})=>{
     if (type) $('type').value=type
     if (request) {
       $('wfRequest').value=request
-      $('env').value=mode==='compare'?'demo':'live'
+      $('wfAction').value=mode
+      $('env').value='live'
     }
     perform(()=>openProject('workflow'))
   }

@@ -171,3 +171,10 @@ test('ties with little evidence cannot establish equivalence',()=>{
   expect(equivalence(Array(8).fill(0)).equivalent).toBeFalse()
   expect(equivalence(Array(3000).fill(0)).equivalent).toBeTrue()
 })
+
+import {sessionTask} from '../src/virtual'
+test('session drafts do not need reference solutions',()=>{
+  const draft={schema:4,task:'session-test',family:'session',split:'discovery',prompt:'add one',files:{'a.js':'function solve(x){return x}'},example:[0,1],checks:[[1,2]]}
+  expect(sessionTask(draft as any).id).toBe('session-test')
+  expect(()=>sessionTask({...draft,files:{'../a.js':'bad'}} as any)).toThrow()
+})

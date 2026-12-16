@@ -72,7 +72,7 @@ async function api(data: Record<string, any>) {
     const {operation,input={},sources}=data
     if (operation==='status'||operation==='report') return workflow(key,operation,input)
     if (job.running) throw Error('이미 실행 중입니다.')
-    if (demo && (['deploy','run','rollback'].includes(operation)||input.config)) throw Error('실제 환경에서 진행하세요.')
+    if (demo && (['deploy','run','compare','rollback'].includes(operation)||input.config)) throw Error('실제 환경에서 진행하세요.')
     if (!demo && operation==='race' && !input.config) throw Error('모델 설정이 필요합니다.')
     job={running:true,status:'공정 실행 중',scope}
     try {

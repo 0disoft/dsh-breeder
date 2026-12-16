@@ -6,7 +6,7 @@ export type Virtual = {
   prompt: string; files: Record<string,string>; answer: Record<string,string>; example: Check; checks: Check[]
 }
 
-export function virtualTask(row: Virtual) {
+export function virtualTask(row:Virtual, live=false) {
   const invalid = () => { throw Error('Invalid virtual project: ' + row.task) }
   if (Object.keys(row).sort().join() !== 'answer,checks,example,family,files,prompt,schema,split,task' ||
       ![row.task,row.family].every(id => typeof id === 'string' && /^[a-z][a-z0-9-]{0,47}$/.test(id)) ||
@@ -15,7 +15,7 @@ export function virtualTask(row: Virtual) {
   const {files,answer,example,checks} = row
   const names = Object.keys(files)
   if (!names.length || names.length > 4 || names.length !== Object.keys(answer).length ||
-      names.filter(name => files[name] !== answer[name]).length !== 1) invalid()
+      names.filter(name => files[name] !== answer[name]).length !== (live?0:1)) invalid()
   const code = names.every(name => /[.][jt]s$/.test(name))
   for (const name of names) {
     if (!/^[a-zA-Z0-9_-]{1,48}[.](js|ts|json|md|txt|ini)$/.test(name) || (!code && /[.][jt]s$/.test(name))) invalid()
@@ -45,4 +45,9 @@ export function checkPartitions(rows: Virtual[]) {
       seen.set(key,row.split)
     }
   }
+}
+
+export function sessionTask(input:Virtual) {
+  if(Object.hasOwn(input,'answer')) return virtualTask(input)
+  return virtualTask({...input,answer:input.files},true)
 }

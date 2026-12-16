@@ -26,7 +26,9 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     if (ids.includes(selected)) runs.value = selected
     for (const id of ['wfReport','wfDeploy','wfExport']) $(id).disabled = !ids.length
     $('wfDeployment').textContent = deployment?.percent ? deployment.id + ' · ' + deployment.percent + '% 적용' : '적용 중인 공정 없음'
-    $('wfRollback').disabled = $('wfRun').disabled = !deployment?.percent
+    $('wfRollback').disabled = !deployment?.percent
+    for(const option of $('wfAction').options) option.disabled=option.value!=='verify'&&!deployment?.percent
+    if(!deployment?.percent) $('wfAction').value='verify'
   }
   function render(result) {
     const summary = result.summary ?? result
@@ -57,21 +59,21 @@ export function workflowPanel({ $, api, bind, toast, download }) {
       let result = await call(operation,input)
       if (result.signature) {
         const { plan,signature } = result
-        const transmit = operation === 'run' || (operation === 'race' && plan.custom)
+        const transmit = ['run','compare'].includes(operation) || (operation === 'race' && plan.custom)
         if (transmit && !confirm('과제 지시문과 예시, 파일, 중간 결과를 선택한 모델 공급자에 전송할까요?')) return
         const roles=2+Number(!!plan.config?.optimizer)+Number(!!plan.config?.reviewer)
         const label = operation === 'race' ? roles+'개 역할 합계 최대 ' + plan.config.requests*roles + '회 · 추정 상한 $' + plan.config.cost*roles :
-          operation === 'run' ? '유료 과제 실행' : operation === 'deploy' ? '공정 적용 ' + plan.percent + '%' : '기존 지침의 비활성 사본 저장'
+          ['run','compare'].includes(operation) ? '유료 과제 실행 · 합계 상한 $'+plan.cost*(plan.reviewer?2:1) : operation === 'deploy' ? '공정 적용 ' + plan.percent + '%' : '기존 지침의 비활성 사본 저장'
         if (!confirm(label + '\n' + JSON.stringify(plan,null,2))) return
         result = await call(operation,input,signature,transmit)
       }
       if (operation==='run') {
-        failedTask=result.passed===false?input.task:undefined
+        failedTask=result.passed===false&&input.task.answer?input.task:undefined
         $('wfFailure').hidden=!failedTask
       }
       await list(result.id)
       if (result.scores) render(await call('report',{id:result.id}))
-      else if (['run','demo','sandbox'].includes(operation) || result.stopped) render(result)
+      else if (['run','compare','verify','demo','sandbox'].includes(operation) || result.stopped) render(result)
       toast(result.stopped ? '중간 검증 실패로 경쟁 중지' : '공정 처리 완료',result.stopped?'error':'')
     } finally { status.textContent = previous }
   }
@@ -100,9 +102,14 @@ export function workflowPanel({ $, api, bind, toast, download }) {
   bind('wfDeploy',()=>execute('deploy',{id:runs.value}))
   bind('wfRollback',()=>confirm('공정 적용을 중지할까요?') && execute('rollback'))
   bind('wfRun',async ()=>{
-    const task=await file('wfTask')
+    const prompt=$('wfRequest').value.trim()
+    const task=$('wfTask').files.length?await file('wfTask'):{
+      schema:4,task:'session-'+crypto.randomUUID(),family:'session',split:'discovery',prompt,
+      files:{[$('wfName').value.trim()]:$('wfSource').value},
+      example:JSON.parse($('wfExample').value),checks:JSON.parse($('wfChecks').value)
+    }
     if ($('wfRequest').value.trim()) task.prompt=$('wfRequest').value.trim()
-    await execute('run',{task})
+    await execute($('wfAction').value,{task})
   })
   bind('wfSandbox',async ()=>{
     const patch = await file('wfPatch')

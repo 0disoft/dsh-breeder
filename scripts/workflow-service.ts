@@ -11,6 +11,7 @@ import { projects } from '../src/code-tasks'
 import { sandbox } from './project-sandbox'
 import { rollout } from './rollout'
 import { compete } from './competition'
+import { sessionTask } from '../src/virtual'
 import { version } from '../package.json'
 
 const validId=/^[a-f0-9-]{36}$/
@@ -30,7 +31,12 @@ export async function workflow(key:string,action:string,input:any={},approval?:s
   if (action==='sandbox') return sandbox(input.image,input.files)
   const legacy=single(active(readState(storage(false),key)))
   if (action==='race') return compete(root,key,legacy,input.config,approval,sources,!input.config && input.simulate===true,input.resume)
-  if (['deploy','rollback','run'].includes(action)) {
+  if (action==='verify') {
+    const task=sessionTask(input.task)
+    const result=await trial(single('baseline'),task,async()=>({files:task.files}),grade)
+    return {...result,offline:true}
+  }
+  if (['deploy','rollback','run','compare'].includes(action)) {
     if (action==='deploy' && typeof input.id!=='string') throw Error('Select a run')
     return rollout(root,key,legacy,action,input.id,approval,sources?'--approve-sources':undefined,input.task)
   }

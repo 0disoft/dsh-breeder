@@ -12,7 +12,7 @@ import { grade,checkIsolation } from './harness-runner'
 import { validationPlan } from '../src/project-validation'
 import { storage } from '../src/project-state'
 import { version } from '../package.json'
-import { virtualTask } from '../src/virtual'
+import { sessionTask } from '../src/virtual'
 
 type Row={task:string;repeat:number;arm:string;passed:boolean}
 export function qualifies(rows:Row[]) {
@@ -85,11 +85,12 @@ export async function rollout(root:string,key:string,legacy:Workflow,action:stri
     }
     if (!state.percent || state.evidence!==fingerprint(report)) throw Error('No active workflow')
     if (!taskInput || taskInput.schema!==4) throw Error('Expected a schema 4 task')
-    const task=virtualTask(taskInput)
-    const candidate=parseInt(fingerprint([id,task.id]).slice(0,8),16)%100<state.percent
+    const task=sessionTask(taskInput)
+    const compare=action==='compare'
+    const candidate=compare||parseInt(fingerprint([id,task.id]).slice(0,8),16)%100<state.percent
     const selected=candidate?flow:legacy
     const model=config.worker
-    const plan={key,id,percent:state.percent,model,reviewer:config.reviewer,flow:compile(selected),task:fingerprint(task),cost:config.cost,requests:config.requests}
+    const plan={key,id,compare,baseline:compare?compile(legacy):undefined,image:config.image,percent:state.percent,model,reviewer:config.reviewer,flow:compile(selected),task:fingerprint(task),cost:config.cost,requests:config.requests}
     const signature=fingerprint(plan)
     if (!confirmation) return {plan,signature}
     if (signature!==confirmation || consent!=='--approve-sources') throw Error('Confirm task and sources')
@@ -99,6 +100,11 @@ export async function rollout(root:string,key:string,legacy:Workflow,action:stri
       const reviewSpend=config.reviewer && new Spending({cost:config.cost,requests:config.requests,inputPrice:config.reviewer.inputPrice,outputPrice:config.reviewer.outputPrice})
       const result=await trial(selected,task,client(model,spending),grade,undefined,true,reviewSpend && client(config.reviewer,reviewSpend))
       if (config.image && result.passed) result.passed=(await sandbox(config.image,result.artifact)).passed
+      if (compare) {
+        const baseline=await trial(legacy,task,client(model,spending),grade)
+        if(config.image && baseline.passed) baseline.passed=(await sandbox(config.image,baseline.artifact)).passed
+        return {baseline,candidate:result,spending,reviewSpend}
+      }
       if (candidate) {
         state.last={at:Date.now(),cost:spending.cost+(reviewSpend?.cost??0),passed:result.passed,task:fingerprint(task)}
         state.history.push(result.passed)
@@ -107,7 +113,7 @@ export async function rollout(root:string,key:string,legacy:Workflow,action:stri
       }
       return {candidate,percent:state.percent,spending,reviewSpend,...result}
     } catch(error) {
-      if (candidate) save(state.previous??{...state,percent:0})
+      if (candidate && !compare) save(state.previous??{...state,percent:0})
       throw error
     }
   } finally {unlinkSync(path+'.lock')}
