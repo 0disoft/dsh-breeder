@@ -37,7 +37,11 @@ export function mutations(parent:Genome,partner:Genome) {
     edits.push({prompts:[prompt,...prompts.slice(1)],review})
     if (prompts.length<4) edits.push({prompts:[...prompts,prompt],review})
   }
-  if (prompts.length>1) prompts.forEach((_,i)=>edits.push({prompts:prompts.filter((_,j)=>j!==i),review}))
+  if (prompts.length>1) prompts.forEach((_,i)=>edits.push({
+    prompts:prompts.filter((_,j)=>j!==i),
+    review,
+    routes:parent.routes?.filter((_,j)=>j!==i)
+  }))
   const paths=routes(parent)
   paths.forEach((path,i)=>{
     const vary=(route:Route)=>edits.push({...parent,routes:paths.map((r,j)=>j===i?route:r)})
@@ -48,7 +52,7 @@ export function mutations(parent:Genome,partner:Genome) {
   })
   if(prompts.length<4) edits.push({...parent,prompts:[...prompts,partner.prompts[0]],routes:[...paths,routes(partner)[0]]})
   const options=edits.filter(valid)
-  const probe=options.findIndex(g=>g.routes?.some(r=>r.steps.includes('repair')))
+  const probe=options.findIndex(g=>g.prompts.length>=prompts.length && g.routes?.some(r=>r.steps.includes('repair')))
   if(probe>1) options.splice(1,0,...options.splice(probe,1))
   return options
 }

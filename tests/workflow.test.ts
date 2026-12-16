@@ -271,3 +271,19 @@ test('invalid non-array optimizer routes fall back to local mutations',async()=>
     expect(result.history[1].genome.prompts).not.toContain('invalid proposal')
   }
 })
+
+test('branch removal effects retain the surviving instruction and route',async()=>{
+  const seen:string[][]=[]
+  const result=await searchFlows(async flow=>{
+    seen.push(flow.nodes.map(node=>node.kind+(node.instruction?' '+node.instruction:'')))
+    return {passed:1,cost:1}
+  },1,{prompts:['a','b'],review:false,routes:[
+    {start:'inspect',steps:['repair']},
+    {start:'specify',steps:['finalize']}
+  ]})
+  expect(result.effects.length).toBe(2)
+  expect(seen.slice(1)).toEqual([
+    ['specify b','finalize','test','select'],
+    ['inspect a','probe','repair','test','select']
+  ])
+})
