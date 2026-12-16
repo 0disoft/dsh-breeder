@@ -229,3 +229,15 @@ test('a request hitting its task deadline does not stop the next arm',async()=>{
     else process.env.OPENAI_API_KEY=old
   }
 })
+
+test('document probes only use the public filename and skip unnecessary repair',async()=>{
+  const task=sessionTask({schema:4,task:'document-case',family:'document',split:'discovery',
+    prompt:'update text',files:{'a.txt':'old'},answer:{'a.txt':'new'},example:['a.txt','new'],checks:[['a.txt','new']]})
+  const flow=materialize({prompts:[''],review:false,routes:[{start:'solve',steps:['repair']}]})
+  let calls=0
+  const result=await trial(flow,task,async()=>{calls++;return {files:task.answer}},
+    (files,inputs)=>Promise.resolve(inputs.map(name=>typeof name==='string' && Object.hasOwn(files,name)
+      ? {kind:'value',value:files[name]} : {kind:'invalid'})))
+  expect(result.passed).toBeTrue()
+  expect(calls).toBe(1)
+})

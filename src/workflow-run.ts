@@ -41,7 +41,7 @@ export async function trial(flow:Workflow, task:Task, solve:Solve, grade:Grade, 
     }
     if (node.kind==='probe') {
       const x=example[0]
-      const extra=typeof x==='number'?[x-1,x+1,0]:typeof x==='string'?['',x.trim()]:[]
+      const extra=typeof x==='number'?[x-1,x+1,0]:typeof x==='string' && Object.keys(files).every(k=>/[.][jt]s$/.test(k))?['',x.trim()]:[]
       const pass=await test(inputs[0].files,[example])
       const invalid=extra.length && (await grade(inputs[0].files,extra)).some(r=>r.kind==='invalid')
       return {files:inputs[0].files,pass:pass && !invalid}
