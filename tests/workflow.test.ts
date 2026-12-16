@@ -253,3 +253,12 @@ test('optional controls require four worker solves per repetition and task',asyn
   await expect(plan(minimum-1,true)).rejects.toThrow('최소 요청 수 미달')
   expect(await plan(minimum,true)).toMatchObject({plan:{estimate:{minimum:{worker:minimum}}}})
 })
+
+import {blockedRuns} from '../scripts/rollout'
+test('new deployments retain prior suspension ids and merge subsequent failures',()=>{
+  const old={recheck:{id:'a',reason:'failure',at:1}}
+  const deployed={blockedRuns:blockedRuns(old,{})}
+  expect(blockedRuns(deployed)).toEqual(['a'])
+  const stopped={recheck:{id:'b',reason:'failure',at:2}}
+  expect(blockedRuns(deployed,stopped,old)).toEqual(['a','b'])
+})

@@ -53,12 +53,24 @@ export function loadReport(root:string,id:string,key:string,seedOnly=false) {
   return report
 }
 
+type RecheckState = {blockedRuns?:string[];recheck?:{id:string;reason:string;at:number}}
+export function blockedRuns(...states:RecheckState[]) {
+  const ids=new Set<string>()
+  for(const state of states) {
+    for(const id of state.blockedRuns??[]) ids.add(id)
+    if(state.recheck) ids.add(state.recheck.id)
+  }
+  return [...ids]
+}
+
 export async function rollout(root:string,key:string,legacy:Workflow,action:string,arg:string,confirmation?:string,consent?:string,taskInput?:import('../src/virtual').Virtual) {
   const path=join(root,'deployment.json')
   writeFileSync(path+'.lock','',{flag:'wx'})
   try {
     const state=existsSync(path)?JSON.parse(readFileSync(path,'utf8')):{percent:0,history:[]}
-    const save=(value:object)=>{
+    const save=(value:RecheckState & Record<string,unknown>)=>{
+      const blocked=blockedRuns(state,value)
+      if(blocked.length) value={...value,blockedRuns:blocked}
       writeFileSync(path+'.tmp',JSON.stringify(value),{mode:0o600})
       renameSync(path+'.tmp',path)
     }
@@ -75,7 +87,7 @@ export async function rollout(root:string,key:string,legacy:Workflow,action:stri
     if (compile(flow)!==report.search.winner.hash) throw Error('Changed workflow')
     const config=report.plan.config
     if (action==='deploy') {
-      if(state.recheck?.id===id) throw Error('중단된 공정은 새 실험으로 재검증하세요.')
+      if(blockedRuns(state).includes(id)) throw Error('중단된 공정은 새 실험으로 재검증하세요.')
       const percent=state.id===id?({0:5,5:20,20:50,50:100} as Record<number,number>)[state.percent]:5
       if (!percent || (percent>5 && state.history.filter((v:boolean)=>v).length<5)) throw Error('Need five successful candidate tasks or already at 100%')
       const plan={id,percent,flow,config,revision:fingerprint(state),evidence:fingerprint(report)}
