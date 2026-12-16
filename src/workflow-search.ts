@@ -1,31 +1,9 @@
 import { compile,type Workflow } from './workflow'
-import { branches } from './workflow-run'
+import { materialize, routes, type Genome, type Route } from './workflow-plan'
 import { strategies } from './strategy'
 
-export type Genome = {prompts:string[]; review:boolean; routes?:Route[]}
-type Route={start:'solve'|'specify'|'inspect'|'hypothesize';steps:('review'|'repair'|'finalize')[]}
-function routes(g:Genome):Route[] {
-  return g.routes??g.prompts.map(()=>({start:'solve',steps:g.review?['review']:[]}))
-}
-export function materialize(g:Genome):Workflow {
-  if (g.routes===undefined) return branches(g.prompts,g.review)
-  if (!Array.isArray(g.routes)||g.routes.length!==g.prompts.length) throw Error('Invalid routes')
-  const nodes:Workflow['nodes']=[]
-  const from=g.routes.map(({start,steps},i)=>{
-    if (!['solve','specify','inspect','hypothesize'].includes(start)||!Array.isArray(steps)||steps.length>2||
-        new Set(steps).size!==steps.length||steps.some(s=>!['review','repair','finalize'].includes(s))) throw Error('Invalid route')
-    nodes.push({kind:start,from:[],instruction:g.prompts[i]})
-    for (const kind of steps) {
-      if (kind==='repair') nodes.push({kind:'probe',from:[nodes.length-1]})
-      nodes.push({kind,from:[nodes.length-1],...(kind==='review'?{instruction:'Find a counterexample and correct any defect. Preserve valid behavior.'}:{})})
-    }
-    nodes.push({kind:'test',from:[nodes.length-1]})
-    return nodes.length-1
-  })
-  const flow:Workflow={schema:1,nodes:[...nodes,{kind:'select',from}]}
-  compile(flow)
-  return flow
-}
+export { materialize, type Genome } from './workflow-plan'
+
 function valid(g:Genome) {
   try {materialize(g);return true} catch {return false}
 }

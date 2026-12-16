@@ -4,17 +4,7 @@ import { matches, type Result, type Check } from './graders'
 export type Challenge = Pick<Task,'prompt'|'files'|'example'>
 export type Solve = (task:Challenge,instruction:string,index:number) => Promise<Output>
 export type Grade = (files:Files, inputs:unknown[]) => Promise<Result[]>
-export function branches(instructions:string[],review=false):Workflow {
-  const nodes:Workflow['nodes'] = []
-  const tested = instructions.map(instruction => {
-    nodes.push({kind:'solve',from:[],instruction})
-    if (review) nodes.push({kind:'review',from:[nodes.length-1],instruction:'Find a counterexample and correct any defect. Preserve valid behavior.'})
-    nodes.push({kind:'test',from:[nodes.length-1]})
-    return nodes.length-1
-  })
-  nodes.push({kind:'select',from:tested})
-  return {schema:1,nodes}
-}
+export { branches } from './workflow-plan'
 
 export async function trial(flow:Workflow, task:Task, solve:Solve, grade:Grade, log?:(step:Step)=>void, adaptive=false, reviewer:Solve=solve) {
   const {prompt,files,example} = task
