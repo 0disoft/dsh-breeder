@@ -37,6 +37,7 @@
 <label>초기 공정 프로젝트 키<input name="seedKey"></label><label>초기 공정 실험 ID<input name="seedId"></label>
 <label><input type="checkbox" name="final">미사용 독립 과제만</label></div></form>
 <label id="wfMock"><input type="checkbox" id="simulate">실패 시뮬레이션</label><p id="wfMode"></p><button class="primary" id="wfRace">공정 경쟁 시작</button></section>
+<div class="row"><output id="wfProgress"></output><button id="wfCancel" hidden>현재 과제 후 중지</button></div>
 <section><h2>실험 결과</h2><p id="wfKey"></p><div class="row"><select class="grow" id="wfRuns" aria-label="공정 실험 기록"></select><button id="wfRefresh">새로고침</button><button id="wfReport">결과 보기</button><button id="wfExport">기록 저장</button></div>
 <div class="scroll"><table id="wfTable" hidden><thead><tr><th>실험군</th><th>모델</th><th>성공률</th><th>성공당 USD</th><th>회귀율</th><th>P95 ms</th><th>성공당 토큰</th></tr></thead><tbody id="wfScores"></tbody></table></div>
 <pre id="wfResult"></pre></section>

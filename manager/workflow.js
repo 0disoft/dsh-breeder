@@ -4,6 +4,36 @@ export function workflowPanel({ $, api, bind, toast, download }) {
   const output = $('wfResult')
   const form = $('wfConfig')
   const names = ['기본', '기존 지침', '선발 지침', '공정만', '전체 조합', '비교 기본', '비교 전체','반복 샘플','무작위 후보','단일 검토']
+  let currentJob
+  let generation=0
+  $('wfCancel').onclick=()=>call('cancel',{id:currentJob}).catch(error=>toast(error.message,'error'))
+  async function monitor(id,view) {
+    currentJob=id
+    $('wfRace').disabled=true
+    $('wfCancel').hidden=false
+    try {
+      while(view===generation) {
+        const state=await call('poll',{id})
+        if(view!==generation) return
+        $('wfProgress').textContent=[state.phase,state.task,'$'+state.cost.toFixed(5),state.stopping?'중지 요청됨':''].join(' ')
+        if(!state.running) {
+          await list(state.result?.id)
+          if(state.failure) throw Error(state.failure)
+          if(state.result.scores) render(await call('report',{id:state.result.id}))
+          else render(state.result)
+          toast(state.result.stopped?'중간 검증 실패':'경쟁 완료',state.result.stopped?'error':'')
+          return
+        }
+        await new Promise(resolve=>setTimeout(resolve,750))
+      }
+    } finally {
+      if(view===generation) {
+        $('wfRace').disabled=false
+        $('wfCancel').hidden=true
+        $('wfProgress').textContent=''
+      }
+    }
+  }
   let demo = true
   let failedTask
   bind('wfFailure',async ()=>{
@@ -47,6 +77,8 @@ export function workflowPanel({ $, api, bind, toast, download }) {
       summary.offline ? '오프라인 · 실제 성능 측정 제외' : '격차 해소율 ' + (summary.gap?.closed == null ? '계산 불가' : (summary.gap.closed*100).toFixed(1)+'%'),
       ...result.search.history.map((h,i)=>'후보 '+(i+1)+' · '+h.score.passed+'건 성공 · '+(h.score.pruned?'조기 종료':summary.offline?h.score.cost+'단계':'$'+h.score.cost.toFixed(6))),
       ...(result.transfer?['이전 과제 성공률 '+(result.transfer.previousRate*100).toFixed(1)+'% · 새 과제 '+(result.transfer.currentRate*100).toFixed(1)+'% · 모델 변경 '+(result.transfer.changedModel?'있음':'없음')]:[]),
+      ...summary.scores.map((s,i)=>s.id+' · 상한 초과 '+(s.exhausted??0)+'회 · 기존 대비 동등성 '+(summary.paired?.[i]?.equivalent?'확인':'미확인')),
+      ...result.search.effects.map(e=>'제거 시 성공 건수 변화 '+(-e.passes)+' · 비용 변화 '+(-e.cost).toFixed(5)),
       '선발 공정과 단계 제거 효과',
       JSON.stringify({winner:result.search.winner,effects:result.search.effects,screening:result.screening}, null, 2)
     ].join('\n') : JSON.stringify(result,null,2)
@@ -66,6 +98,10 @@ export function workflowPanel({ $, api, bind, toast, download }) {
           ['run','compare'].includes(operation) ? '유료 과제 실행 · 합계 상한 $'+plan.cost*(plan.reviewer?2:1) : operation === 'deploy' ? '공정 적용 ' + plan.percent + '%' : '기존 지침의 비활성 사본 저장'
         if (!confirm(label + '\n' + JSON.stringify(plan,null,2))) return
         result = await call(operation,input,signature,transmit)
+      }
+      if(result.job) {
+        void monitor(result.job,generation).catch(error=>toast(error.message,'error'))
+        return
       }
       if (operation==='run') {
         failedTask=result.passed===false&&input.task.answer?input.task:undefined
@@ -119,6 +155,10 @@ export function workflowPanel({ $, api, bind, toast, download }) {
   return async scope=>{
     failedTask=undefined
     $('wfFailure').hidden=true
+    generation++
+    $('wfRace').disabled=false
+    $('wfCancel').hidden=true
+    $('wfProgress').textContent=''
     demo = scope.demo
     $('wfMock').hidden=!demo
     form.hidden = $('wfLive').hidden = demo

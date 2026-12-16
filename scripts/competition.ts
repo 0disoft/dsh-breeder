@@ -18,7 +18,7 @@ import { grade,checkIsolation } from './harness-runner'
 
 import {TrialBudget,type Caps} from '../src/trial-budget'
 type Config = {caps?:Caps;controls?:boolean;image?:string;parallel?:number;optimizer?:Model;reviewer?:Model;checkpoint?:boolean;seed?:{key:string;id:string}; final?:boolean; worker:Model; frontier:Model; requests:number; cost:number; candidates:number}
-export async function compete(root:string,key:string,legacy:Workflow,config?:Config,approval?:string,sources=false,simulate=false,resume?:string) {
+export async function compete(root:string,key:string,legacy:Workflow,config?:Config,approval?:string,sources=false,simulate=false,resume?:string,progress?:import('./race-job').Progress) {
   const data=validationPlan(storage(!config),key)
   if (data && !data.discovery.length) throw Error('Register discovery and screen tasks too')
   const discovery=data?.discovery ?? codeTasks.slice(0,2)
@@ -89,12 +89,16 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   const image=config?.image
   const verify=image ? async (_task:Task,files:Task['files'])=>(await sandbox(image,files)).passed : undefined
   const reuse=cachedGrade(grade)
+  const spent=()=>worker.cost()+frontier.cost()+(reviewer?.cost()??0)+(optimizer?.cost()??0)
+  let candidate=0
   const completed:{passed:number;cost:number}[]=[]
   async function score(flow:Workflow,tasks:Task[]) {
     const failures:Record<string,number>={public:0,private:0}
+    if(tasks===discovery) candidate++
     let passed=0,cost=0
     for (const [index,task] of tasks.entries()) {
 
+      progress?.(tasks===discovery?'탐색 '+candidate:'중간 검증',task.id,spent())
       const result=await trial(flow,task,worker.solve,tasks===discovery?reuse:grade,undefined,true,reviewer?.solve)
       if (result.passed && verify) result.passed=await verify(task,result.artifact)
       for (const [label,count] of Object.entries(result.diagnostics)) failures[label]=(failures[label]??0)+count
@@ -114,6 +118,7 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
     return {passed,cost,failures,evaluated:tasks.length}
   }
   const search=await searchFlows(flow=>score(flow,discovery),candidates,seed,optimizer?async (parent,score)=>{
+    progress?.("후보 제안",String(candidate),spent())
     const proposal=await optimizer.solve({prompt:JSON.stringify({parent,score}),files:{},example:[null,null]},'',0)
     return proposal.files
   }:undefined)
@@ -138,7 +143,8 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
       }
     }
   }
-  const result=await arena(holdout,arms,grade,2,config?.parallel??1,verify,config?.caps)
+  const result=await arena(holdout,arms,grade,2,config?.parallel??1,verify,config?.caps,(task,arm)=>progress?.("최종 평가 "+arm,task,spent()))
+  progress?.('집계',id,spent())
   const rates=result.scores.map(s=>s.rate)
   const summary={paired:result.paired,matched:config?result.matched:null,id,offline:!config,scores:result.scores,gap:config?gap(rates[0],rates[4],rates[5]):null}
   const transfer=prior?{project:source?.key,version:prior.plan.version,at:prior.at,

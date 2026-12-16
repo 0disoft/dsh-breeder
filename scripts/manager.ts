@@ -28,6 +28,8 @@ const index = catalog()
 index.rebuild()
 const secret = randomUUID()
 const files = new Map([['/', 'index.html'], ['/app.js', 'app.js'], ['/workflow.js','workflow.js'], ['/comparison.js','comparison.js'], ['/overview.js','overview.js'], ['/style.css', 'style.css']])
+import {RaceJob} from './race-job'
+let race:RaceJob|undefined
 let job = { running: false, status: '대기 중', scope: '' }
 const schedules = new Map<string, { timer: ReturnType<typeof setInterval>; hours: number }>()
 
@@ -70,11 +72,23 @@ async function api(data: Record<string, any>) {
   if (type) args.push('--type', type)
   if (action==='workflow') {
     const {operation,input={},sources}=data
+    if(operation==='poll'||operation==='cancel') {
+      if(!race) throw Error('실행 기록 없음')
+      return race.status(scope,input.id,operation==='cancel')
+    }
     if (operation==='status'||operation==='report') return workflow(key,operation,input)
     if (job.running) throw Error('이미 실행 중입니다.')
     if (demo && (['deploy','run','compare','rollback'].includes(operation)||input.config)) throw Error('실제 환경에서 진행하세요.')
     if (!demo && operation==='race' && !input.config) throw Error('모델 설정이 필요합니다.')
     job={running:true,status:'공정 실행 중',scope}
+    if(operation==='race' && (demo||approval)) {
+      const active=race=new RaceJob(scope)
+      void active.run(progress=>workflow(key,operation,input,approval,sources===true,progress)).finally(()=>{
+        job.running=false
+        job.status=active.status(scope,active.id).failure?'실험 종료':'완료'
+      })
+      return {job:active.id}
+    }
     try {
       const result=await workflow(key,operation,input,approval,sources===true)
       job.status='완료'

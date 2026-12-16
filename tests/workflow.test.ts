@@ -185,3 +185,15 @@ test('external rewards never authorize deployment',async()=>{
   expect((await harbor({accuracy:0.8})).passed).toBeNull()
   await expect(harbor({reward:'1'})).rejects.toThrow()
 })
+
+import {RaceJob} from '../scripts/race-job'
+test('race cancellation is scoped and stops at next boundary',async()=>{
+  const job=new RaceJob('one')
+  expect(()=>job.status('two',job.id,true)).toThrow()
+  await job.run(async progress=>{
+    progress('search','a',1)
+    job.status('one',job.id,true)
+    progress('search','b',2)
+  })
+  expect(job.status('one',job.id)).toMatchObject({running:false,task:'a',stopping:true,failure:'실험을 중지했어요.'})
+})
