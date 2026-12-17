@@ -1,3 +1,4 @@
+import {compareReports} from '../src/report-comparison'
 import {routeWorkflow} from '../src/workflow-routing'
 import {diagnose} from './hard-service'
 import { existsSync, readdirSync, readFileSync, mkdirSync, writeFileSync, appendFileSync } from 'node:fs'
@@ -53,10 +54,15 @@ export async function workflow(key:string,action:string,input:any={},approval?:s
       .map(name=>name.slice(0,-5))
     return {key,runs:[...runs,...stopped],stopped,diagnostics:runs.filter(id=>existsSync(join(root,id+'.diagnostic'))),environment:{platform:process.platform,bun:Bun.version,desktop:!!executable,docker:!!Bun.which('docker')},pending:files.filter(n=>n.endsWith('.resume')).map(n=>n.slice(0,-7)).filter(id=>!stopped.includes(id)&&!runs.includes(id)),deployment:existsSync(state)?JSON.parse(readFileSync(state,'utf8')):null}
   }
-  if (action==='report') {
-    if (typeof input.id!=='string'||!validId.test(input.id)) throw Error('Invalid report')
-    const stopped=join(root,input.id+'.stopped.json')
-    return JSON.parse(readFileSync(existsSync(stopped)?stopped:join(root,input.id+'.json'),'utf8'))
+  function readReport(id:string){
+    if(typeof id!=='string'||!validId.test(id)) throw Error('Invalid report')
+    const stopped=join(root,id+'.stopped.json')
+    return JSON.parse(readFileSync(existsSync(stopped)?stopped:join(root,id+'.json'),'utf8'))
+  }
+  if(action==='report') return readReport(input.id)
+  if(action==='diff'){
+    if(input.base===input.id) throw Error('서로 다른 두 기록을 선택하세요.')
+    return compareReports(readReport(input.base),readReport(input.id))
   }
   if (action==='sandbox') return project(input)
   if(action==='harbor') return harbor(input)

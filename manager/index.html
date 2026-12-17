@@ -56,6 +56,8 @@
 <label id="wfMock"><input type="checkbox" id="simulate">실패 시뮬레이션</label><p id="wfMode"></p><button class="primary" id="wfRace">공정 경쟁 시작</button></section>
 <div class="row"><output id="wfProgress"></output><button id="wfCancel" hidden>현재 과제 후 중지</button></div>
 <section><h2>실험 결과</h2><p id="wfKey"></p><div class="row"><select class="grow" id="wfRuns" aria-label="공정 실험 기록"></select><button id="wfRefresh">새로고침</button><button id="wfReport">결과 보기</button><button id="wfExport">기록 저장</button></div>
+<div class="row"><label>비교 기준<select id="wfBase"></select></label><button id="wfDiff">기록 비교</button></div>
+<div class="scroll"><table id="wfComparison" hidden><thead><tr><th>지표</th><th>기준</th><th>선택한 기록</th><th>변화</th></tr></thead><tbody id="wfChanges"></tbody></table></div>
 <div class="scroll"><table id="wfTable" hidden><thead><tr><th>실험군</th><th>모델</th><th>성공률</th><th>성공당 USD</th><th>회귀율</th><th>P95 ms</th><th>성공당 토큰</th><th>기본 대비 차이 · 95% 구간</th></tr></thead><tbody id="wfScores"></tbody></table></div>
 <pre id="wfResult"></pre></section>
 <section id="wfLive" hidden><h2>공정 적용</h2><p id="wfDeployment"></p><button id="wfRecheck" hidden>재검증 후보로 선택</button>

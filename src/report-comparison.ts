@@ -1,0 +1,70 @@
+import {isDeepStrictEqual} from 'node:util'
+import type {runPlan,runUsage,stageUsage} from './run-contract'
+
+type Usage=ReturnType<typeof runUsage>
+type Row={arm:string;task:string;repeat:number;passed:boolean;exhausted:boolean}
+type Report={
+  format:string
+  plan:{execution:ReturnType<typeof runPlan>;simulate?:boolean;contract?:unknown;config?:{image?:string;controls?:boolean}}
+  usage:Usage
+  stages?:ReturnType<typeof stageUsage>['stages']
+  resolved?:Record<string,string>
+  rows?:Row[]
+  result?:{rows?:Row[];count?:number;conditional?:{passed:number}}
+}
+
+function outcome(report:Report){
+  const {suite,counts,repeats}=report.plan.execution
+  const count=counts.holdout*repeats
+  if(!Number.isSafeInteger(count)||count<1) throw Error('독립 평가 건수를 확인하세요.')
+  if(suite==='adaptive'){
+    const passed=report.result?.conditional?.passed
+    if(report.result?.count!==count || passed===undefined || !Number.isSafeInteger(passed) || passed<0 || passed>count)
+      throw Error('조건부 검토 결과가 불완전해요.')
+    return {rate:100*passed/count}
+  }
+  const rows=(suite==='hard'?report.result?.rows:report.rows)?.filter(row=>row.arm==='E')
+  if(!rows || rows.length!==count || rows.some(row=>!row.task || typeof row.passed!=='boolean' ||
+    !Number.isSafeInteger(row.repeat)||row.repeat<0||row.repeat>=repeats))
+    throw Error('선발 공정 결과가 불완전해요.')
+  const keys=rows.map(row=>JSON.stringify([row.task,row.repeat])).sort()
+  if(new Set(keys).size!==count || new Set(rows.map(row=>row.task)).size!==counts.holdout)
+    throw Error('독립 평가 과제 또는 반복이 중복됐어요.')
+  return {keys,rate:100*rows.filter(row=>row.passed&&!row.exhausted).length/count}
+}
+
+export function compareReports(base:Report,current:Report){
+  const reports=[base,current]
+  for(const report of reports){
+    if(report.format==='breeder-screening-v1') throw Error('중간 탈락 기록에는 독립 평가가 없어요.')
+    if(!report.plan?.execution || !report.usage || !report.plan.execution.dataset)
+      throw Error('공통 실행 기록이 있는 2.38 이상 보고서를 선택하세요.')
+    if(report.plan.execution.mode==='offline') throw Error('오프라인 연습은 실측 비교에서 제외해요.')
+  }
+  const a=base.plan.execution,b=current.plan.execution
+  if(a.suite!==b.suite || a.dataset!==b.dataset || a.repeats!==b.repeats || !isDeepStrictEqual(a.counts,b.counts))
+    throw Error('평가 종류, 과제 구성과 반복 수가 같아야 해요.')
+  if(a.mode!==b.mode || !isDeepStrictEqual(a.roles,b.roles) || !isDeepStrictEqual(base.resolved,current.resolved))
+    throw Error('실행 모드 또는 역할별 모델이 달라요.')
+  if(a.grader!==b.grader || !isDeepStrictEqual(base.plan.contract,current.plan.contract) ||
+    base.plan.config?.image!==current.plan.config?.image || !!base.plan.config?.controls!==!!current.plan.config?.controls ||
+    !isDeepStrictEqual(a.limits.caps,b.limits.caps)) throw Error('채점 환경, 실험군 또는 과제별 한도가 달라요.')
+  const left=outcome(base),right=outcome(current)
+  if(!isDeepStrictEqual(left.keys,right.keys)) throw Error('독립 평가 과제가 달라요.')
+  const rows:{label:string;base:number;current:number;delta:number}[]=[]
+  function add(label:string,x:number|null,y:number|null){
+    if(x===null || y===null || !Number.isFinite(x)||!Number.isFinite(y)) throw Error('사용량 정보가 불완전해요.')
+    rows.push({label,base:x,current:y,delta:y-x})
+  }
+  add(a.suite==='adaptive'?'조건부 검토 성공률 (%)':'선발 공정 E 성공률 (%)',left.rate,right.rate)
+  add('전체 요청 (회)',base.usage.calls,current.usage.calls)
+  add('전체 토큰',base.usage.tokens,current.usage.tokens)
+  if(a.mode==='api') add('전체 추정 비용 (USD)',base.usage.usd,current.usage.usd)
+  const restored=!!(base.stages?.restored || current.stages?.restored)
+  const stages={discovery:'탐색',screen:'중간 검증',holdout:'독립 평가'} as const
+  if(!restored) for(const key of Object.keys(stages) as (keyof typeof stages)[]){
+    const x=base.stages?.[key],y=current.stages?.[key]
+    if(x&&y) add(stages[key]+' 토큰',x.tokens,y.tokens)
+  }
+  return {suite:a.suite,rows,restored}
+}

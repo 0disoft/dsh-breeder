@@ -83,7 +83,7 @@ async function api(data: Record<string, any>) {
       if(!race) throw Error('실행 기록 없음')
       return race.status(scope,input.id,operation==='cancel')
     }
-    if (operation==='status'||operation==='report') return workflow(key,operation,input)
+    if (operation==='status'||operation==='report'||operation==='diff') return workflow(key,operation,input)
     if (job.running) throw Error('이미 실행 중입니다.')
     if (demo && (['deploy','run','compare','rollback'].includes(operation)||input.config)) throw Error('실제 환경에서 진행하세요.')
     if (!demo && operation==='race' && !input.config) throw Error('모델 설정이 필요합니다.')

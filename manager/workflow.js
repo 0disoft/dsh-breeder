@@ -124,7 +124,21 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     if (!ids.length) runs.add(new Option('저장된 기록 없음', ''))
     if (ids.includes(selected)) runs.value = selected
     for (const id of ['wfReport','wfDeploy','wfExport']) $(id).disabled = !ids.length
-    runs.onchange=()=>{ $('wfDeploy').disabled=!ids.length || stopped.includes(runs.value) || diagnostics.includes(runs.value) }
+    const base=$('wfBase')
+    function clearDiff(){
+      if(!$('wfComparison').hidden) output.textContent=''
+      $('wfComparison').hidden=true
+    }
+    base.onchange=clearDiff
+    runs.onchange=()=>{
+      clearDiff()
+      $('wfDeploy').disabled=!ids.length || stopped.includes(runs.value) || diagnostics.includes(runs.value)
+      const previous=base.value
+      const options=ids.filter(id=>id!==runs.value && !stopped.includes(id) && diagnostics.includes(id)===diagnostics.includes(runs.value))
+      base.replaceChildren(...options.map(id=>new Option(id,id)))
+      if(options.includes(previous)) base.value=previous
+      base.disabled=$('wfDiff').disabled=!options.length || stopped.includes(runs.value)
+    }
     runs.onchange()
     $('wfDeployment').textContent = deployment?.percent ? deployment.id + ' · ' + deployment.percent + '% 적용' : '적용 중인 공정 없음'
     $('wfRecheck').textContent='재검증 후보로 선택'
@@ -164,6 +178,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
       (range?'\n예상 요청 '+range.minimum+'~'+range.maximum+'회'+(budget.requests<range.maximum?' · 수정 횟수에 따라 중단될 수 있어요.':''):'')
   }
   function render(result) {
+    $('wfComparison').hidden=true
     const usageLine=result.plan?.execution?.budget && result.usage && !result.plan.offline && !result.summary?.offline
       ? budgetLabel(result.plan.execution,result.usage) : ''
     const labels={restored:'재개 전 누적',discovery:'탐색',screen:'중간 검증',holdout:'독립 평가'}
@@ -323,6 +338,24 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     if (!item || item.size>1048576) throw Error('1MiB 이하 JSON 파일을 선택하세요.')
     return JSON.parse(await item.text())
   }
+  bind('wfDiff',async()=>{
+    const base=$('wfBase').value,id=runs.value,view=generation
+    const result=await call('diff',{base,id})
+    if(view!==generation || base!==$('wfBase').value || id!==runs.value) return
+    $('wfTable').hidden=true
+    $('wfChanges').replaceChildren(...result.rows.map(({label,base,current,delta})=>{
+      const tr=document.createElement('tr')
+      const format=n=>n.toLocaleString('ko-KR',{maximumFractionDigits:6})
+      for(const value of [label,format(base),format(current),(delta>0?'+':'')+format(delta)+(label.endsWith('(%)')?'%p':'')]){
+        const cell=document.createElement('td')
+        cell.textContent=value
+        tr.append(cell)
+      }
+      return tr
+    }))
+    $('wfComparison').hidden=false
+    output.textContent='전체 사용량에는 모든 실험군이 포함돼요.'+(result.restored?' 재개 기록은 단계별 비교에서 제외해요.':'')
+  })
   bind('wfReport',async ()=>render(await call('report',{id:runs.value})))
   bind('wfRefresh',()=>list())
   bind('wfExport',async ()=>download(await call('report',{id:runs.value}),runs.value+'.json'))
