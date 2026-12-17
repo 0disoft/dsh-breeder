@@ -92,9 +92,10 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
     if (config && !account && (!model || ![model.inputPrice,model.outputPrice,config.cost,config.requests].every(n=>typeof n==='number'&&Number.isFinite(n)&&n>0))) throw Error('Positive prices and per-model caps required')
     const spending=account && config?new Spending({requests:config.requests}):new Spending({requests:config?.requests??1,cost:config?.cost,inputPrice:model?.inputPrice,outputPrice:model?.outputPrice})
     const online=model && client(model,spending,fetch,role==='optimizer',false,event=>log({id,role,...event}))
-    const solve:Solve=async (task,instruction,index,partial)=>{
+    const solve:Solve=async (task,instruction,index,partial,taskId)=>{
       if (!online) {
-        const item=[...discovery,...screen,...holdout].find(t=>t.prompt===task.prompt)!
+        const item=[...discovery,...screen,...holdout].find(t=>t.id===taskId)
+        if(!item) throw Error('Unknown offline task')
         const corrected=/boundary|counterexample|regression|correct/i.test(instruction)
         return {files:simulate && role==='worker' && !corrected?item.files:item.answer}
       }

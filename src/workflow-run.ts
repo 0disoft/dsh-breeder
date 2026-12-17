@@ -4,7 +4,7 @@ import { executeFlow, type Task, type Files, type Workflow, type Output, type St
 import { matches, type Result, type Check } from './graders'
 
 export type Challenge = Pick<Task,'prompt'|'files'|'example'>
-export type Solve = (task:Challenge,instruction:string,index:number,partial?:boolean) => Promise<Output>
+export type Solve = (task:Challenge,instruction:string,index:number,partial?:boolean,taskId?:string) => Promise<Output>
 export type Grade = (files:Files, inputs:unknown[]) => Promise<Result[]>
 export { branches } from './workflow-plan'
 
@@ -128,7 +128,7 @@ export async function trial(flow:Workflow|import('./graph').Graph, task:Task, so
     const feedback=task.publicProbes && before ? task.publicProbes.filter((_,i)=>before.failed.has('boundary:'+(i+1))) : []
     const instruction=[guide,node.instruction,hints,feedback.length?'Failed public checks: '+JSON.stringify(feedback):''].filter(Boolean).join(' ')
     if(flow.schema===2 && ++calls>flow.limits.maxCalls) throw Error('Graph call limit reached')
-    const out=await (reviewing?reviewer:solve)(structuredClone({prompt,files:previous,example}),instruction,index,partial)
+    const out=await (reviewing?reviewer:solve)(structuredClone({prompt,files:previous,example}),instruction,index,partial,task.id)
     const valid=!out.invalidPatch && out.files && typeof out.files==='object' && !Array.isArray(out.files) &&
       Object.keys(out.files).every(k=>Object.hasOwn(files,k) && typeof out.files[k]==='string' && out.files[k].length<=4096)
     if(!valid || (!partial && Object.keys(out.files).length!==names.length)){

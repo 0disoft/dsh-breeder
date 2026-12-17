@@ -243,6 +243,32 @@ test('document probes only use the public filename and skip unnecessary repair',
 })
 
 import {compete} from '../scripts/competition'
+import {randomUUID} from 'node:crypto'
+import {storage} from '../src/project-state'
+import {importCases} from '../src/observations'
+import type {Virtual} from '../src/virtual'
+
+test('offline competition keeps separate answers for tasks with identical prompts',async()=>{
+  const root=mkdtempSync(join(tmpdir(),'offline-competition-'))
+  const key=fingerprint(randomUUID())
+  const registry=storage(true)
+  const cases:Virtual[]=['first','second'].map(name=>({
+    schema:4,task:name,split:'holdout',family:'docs',prompt:'Remove the prefix',
+    files:{'note.txt':'prefix '+name},answer:{'note.txt':name},
+    example:['note.txt',name],checks:[['note.txt','prefix','notContains@1']]
+  }))
+  try{
+    const {approval}=importCases(registry,key,cases)
+    importCases(registry,key,cases,approval)
+    const summary=await compete(root,key,single('baseline'))
+    if(!('scores' in summary)) throw Error('Expected completed offline competition')
+    for(const score of summary.scores) expect(score.rate,score.id).toBe(1)
+  }finally{
+    rmSync(join(registry,'cases',key+'.jsonl'),{force:true})
+    rmSync(root,{recursive:true,force:true})
+  }
+},60000)
+
 test('optional controls require four worker solves per repetition and task',async()=>{
   const model={provider:'openai' as const,model:'test',inputPrice:1,outputPrice:1}
   const plan=(requests:number,controls:boolean)=>compete('.','e'.repeat(64),single('baseline'),
