@@ -112,6 +112,18 @@ test('project revalidation, staged activation, comparison, rollback and model dr
     await expect(deploy()).rejects.toThrow('five')
     const deployment=join(root,'deployment.json')
     const promoted=readFileSync(deployment)
+    const regression:Virtual={
+      ...task(17),prompt:'Set the status to bad',answer:{'file17.txt':'bad'},
+      example:['file17.txt','bad'],checks:[['file17.txt','bad','contains@1']]
+    }
+    expect(await execute('compare',regression)).toMatchObject({
+      baseline:{passed:true},candidate:{passed:false},recheck:true
+    })
+    expect(JSON.parse(readFileSync(deployment,'utf8'))).toMatchObject({
+      percent:0,blockedRuns:[run],recheck:{id:run,reason:'기존 공정 통과 · 정책 실패'}
+    })
+    await expect(deploy()).rejects.toThrow('중단')
+    writeFileSync(deployment,promoted)
     expect(await execute('run',failingCandidate())).toMatchObject({candidate:true,passed:false,percent:0,recheck:true})
     expect(JSON.parse(readFileSync(deployment,'utf8')).recheck.reason).toBe('최근 5회 중 2회 실패')
     writeFileSync(deployment,promoted)
