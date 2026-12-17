@@ -1,7 +1,8 @@
 import {runPlan,runUsage,stageUsage} from '../src/run-contract'
 import {validateSavings,savingsDecision,type Savings} from '../src/savings'
 import {expanded} from '../src/expanded-suite'
-import {armIds,armRate,candidate as candidateArm,type ArmId} from '../src/competition-arms'
+import {graphOf} from '../src/experiment'
+import {armIds,baselines,armRate,candidate as candidateArm,type ArmId} from '../src/competition-arms'
 import {trackModel} from '../src/model-version'
 import {workflowContract} from '../src/versions'
 import { sandbox } from './project-sandbox'
@@ -45,7 +46,7 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   if (!Number.isInteger(candidates)||candidates<2||candidates>64) throw Error('Use 2..64 candidates')
   const source=config?.seed
   if (source && !/^[a-f0-9]{64}$/.test(source.key)) throw Error('Invalid seed project')
-  const prior=source && loadReport(join(root,'..',source.key),source.id,source.key,true)
+  const prior=source && loadReport(join(root,'..',source.key),source.id,source.key,true,true)
   const seed=prior?.search.winner.genome
   if (prior && (!Array.isArray(seed?.prompts) || !seed.prompts.length || seed.prompts.length>4 ||
     !seed.prompts.every((p:unknown)=>typeof p==='string' && p.length<=1024) || typeof seed.review!=='boolean')) throw Error('Unsupported seed')
@@ -68,7 +69,9 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   const execution=runPlan(extended?'expanded':'competition',{discovery,screen,holdout},config,{
     worker:config?.worker.model??'fixture',frontier:config?.frontier.model??'fixture',
     reviewer:config?.reviewer?.model,optimizer:config?.optimizer?.model},!!data&&!extended)
-  const plan={execution,api:2,selection,contract:workflowContract,simulate,estimate,version,key,legacy,config,seed,adaptive:true,candidates,repeats:execution.repeats,dataset:execution.dataset,extended,custom:!!data&&!extended}
+  const experiment={arms:[...armIds(config?.controls)],candidate:candidateArm,baselines:[...baselines],
+    repeats:execution.repeats,tasks:holdout.map(t=>t.id)}
+  const plan={execution,experiment,api:3,selection,contract:workflowContract,simulate,estimate,version,key,legacy,config,seed,adaptive:true,candidates,repeats:execution.repeats,dataset:execution.dataset,extended,custom:!!data&&!extended}
   const signature=fingerprint(plan)
   if (config && !approval) return {plan,signature}
   if (config && (signature!==approval || (data && !extended && !sources))) throw Error('Recheck plan and --approve-sources')
@@ -83,23 +86,19 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   const recover=config?.checkpoint?recovery(path,signature):undefined
   const journal=join(root,id+'.jsonl')
   const log=(event:unknown)=>appendFileSync(journal,JSON.stringify(event)+'\n',{mode:0o600})
-  log({schema:4,plan,signature})
+  log({schema:5,id,plan,signature})
   const resolved:Record<string,string>={}
   function connect(role:string,model?:Model) {
     if (config && !account && (!model || ![model.inputPrice,model.outputPrice,config.cost,config.requests].every(n=>typeof n==='number'&&Number.isFinite(n)&&n>0))) throw Error('Positive prices and per-model caps required')
     const spending=account && config?new Spending({requests:config.requests}):new Spending({requests:config?.requests??1,cost:config?.cost,inputPrice:model?.inputPrice,outputPrice:model?.outputPrice})
-    const online=model && client(model,spending,fetch,role==='optimizer')
+    const online=model && client(model,spending,fetch,role==='optimizer',false,event=>log({id,role,...event}))
     const solve:Solve=async (task,instruction,index,partial)=>{
       if (!online) {
         const item=[...discovery,...screen,...holdout].find(t=>t.prompt===task.prompt)!
         const corrected=/boundary|counterexample|regression|correct/i.test(instruction)
         return {files:simulate && role==='worker' && !corrected?item.files:item.answer}
       }
-      const call=randomUUID()
-      log({call,index,model:model!.model,status:'pending'})
-      const result=await online(task,instruction,index,partial)
-      log({call,index,status:'settled',usage:result.usage,model:result.model})
-      return result
+      return online(task,instruction,index,partial)
     }
     const run=recover?recover(role,solve,spending):solve
     return {model:model?.model??'fixture',solve:model?trackModel(role,resolved,run):run,spending,cost:()=>account?spending.tokens:spending.cost}
@@ -153,7 +152,7 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   const screening=await score(winner,screen)
   finish('screen')
   if (screening.passed!==screen.length) {
-    const report={format:'breeder-screening-v1',id,stopped:true,at:new Date().toISOString(),plan,signature,
+    const report={api:3,kind:'screening',format:'breeder-screening-v1',id,stopped:true,at:new Date().toISOString(),plan,signature,
       screening,search,resolved,usage:runUsage(execution,spending,shared),stages}
     publishReport(join(root,id+'.stopped.json'),report,log)
     if(recover) unlinkSync(path)
@@ -177,11 +176,13 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   }
   const arms=armIds(config?.controls).map(id=>({
     ...(id==='F'||id==='G'?frontier:worker),
-    reviewer:reviewer?.solve,id,flow:variants[id](),adaptive:true
+    reviewer:reviewer?.solve,id,flow:graphOf(variants[id]()),adaptive:true
   }))
   if (config) {
     const dir=join(root,'..','used')
     mkdirSync(dir,{recursive:true,mode:0o700})
+    const archive=join(root,'..','..','v2','used')
+    if(config.final && holdoutIds.some(task=>existsSync(join(archive,task)))) throw Error('Final evaluation requires unused tasks')
     reserveHoldouts(dir,holdoutIds,id,!!config.final,!!resume)
   }
   const result=await arena(holdout,arms,grade,execution.repeats,config?.parallel??1,verify,config?.caps,(task,arm)=>progress?.("최종 평가 "+arm,task,spent()))
@@ -192,7 +193,8 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   const transfer=prior?{project:source?.key,version:prior.plan.version,at:prior.at,
     previousRate:armRate(prior.summary.scores,candidateArm),currentRate,changedModel:prior.plan.config.worker.model!==config?.worker.model || prior.resolved?.worker!==resolved.worker}:null
   finish('holdout')
-  const report={stages,usage:runUsage(execution,spending,shared),resolved,transfer,lineage:[...lineage,...holdoutIds],at:new Date().toISOString(),format:'breeder-review-v3',plan,signature,summary,search,screening,rows:result.rows,
+  const graphs=Object.fromEntries(arms.map(arm=>[arm.id,arm.flow]))
+  const report={api:3,kind:'competition',id,graphs,stages,usage:runUsage(execution,spending,shared),resolved,transfer,lineage:[...lineage,...holdoutIds],at:new Date().toISOString(),format:'breeder-review-v4',plan,signature,summary,search,screening,rows:result.rows,
     spending}
   publishReport(join(root,id+'.json'),report,log)
   if (recover) unlinkSync(path)

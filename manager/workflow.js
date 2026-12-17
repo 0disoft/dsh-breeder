@@ -117,10 +117,10 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     }
   })
   async function list(selected = runs.value) {
-    const { key, runs: ids, stopped=[], diagnostics=[], deployment, pending, environment } = await call('status')
+    const { key, runs: ids, archived=[], stopped=[], diagnostics=[], deployment, pending, environment } = await call('status')
     $('wfResume').replaceChildren(new Option('새 실험',''),...pending.map(id=>new Option(id,id)))
     $('wfKey').textContent = environment.platform+' · Bun '+environment.bun+' · 하네스 '+(environment.desktop?'감지':'미감지')+' · Docker '+(environment.docker?'감지':'미감지')+' · 프로젝트 키 '+key
-    runs.replaceChildren(...ids.map(id => new Option((stopped.includes(id)?'중간 탈락 · ':diagnostics.includes(id)?'진단 · ':'')+id, id)))
+    runs.replaceChildren(...ids.map(id => new Option((archived.includes(id)?'v2 · ':stopped.includes(id)?'중간 탈락 · ':diagnostics.includes(id)?'진단 · ':'')+id, id)))
     if (!ids.length) runs.add(new Option('저장된 기록 없음', ''))
     if (ids.includes(selected)) runs.value = selected
     for (const id of ['wfReport','wfDeploy','wfExport']) $(id).disabled = !ids.length
@@ -132,9 +132,9 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     base.onchange=clearDiff
     runs.onchange=()=>{
       clearDiff()
-      $('wfDeploy').disabled=!ids.length || stopped.includes(runs.value) || diagnostics.includes(runs.value)
+      $('wfDeploy').disabled=!ids.length || archived.includes(runs.value) || stopped.includes(runs.value) || diagnostics.includes(runs.value)
       const previous=base.value
-      const options=ids.filter(id=>id!==runs.value && !stopped.includes(id) && diagnostics.includes(id)===diagnostics.includes(runs.value))
+      const options=ids.filter(id=>id!==runs.value && archived.includes(id)===archived.includes(runs.value) && !stopped.includes(id) && diagnostics.includes(id)===diagnostics.includes(runs.value))
       base.replaceChildren(...options.map(id=>new Option(id,id)))
       if(options.includes(previous)) base.value=previous
       base.disabled=$('wfDiff').disabled=!options.length || stopped.includes(runs.value)
@@ -267,7 +267,9 @@ export function workflowPanel({ $, api, bind, toast, download }) {
         return tr
       }))
     }
+    const experiment=result.plan?.experiment
     output.textContent = result.summary ? [
+      ...(experiment?['v3 · 후보 '+experiment.candidate+' · 기준 '+experiment.baselines.join(', ')+' · '+experiment.tasks.length+'과제 × '+experiment.repeats+'회']:[]),
       summary.offline ? '오프라인 · 실제 성능 측정 제외' : (summary.account?'DeepSeek 계정':'API 키')+' · 격차 해소율 ' + (summary.gap?.closed == null ? '계산 불가' : (summary.gap.closed*100).toFixed(1)+'%'),
       ...(usageLine?[usageLine,...stageLines]:[]),
       ...(result.plan?.extended?['확장 평가 100개 · 배포 제외']:[]),
@@ -303,7 +305,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
         const label = operation==='race' ? budgetLabel(plan.execution) :
           usesAccount && ['run','compare'].includes(operation)
           ? 'DeepSeek 계정 사용량 차감 가능 · 최대 '+plan.requests*(plan.reviewer?2:1)+'회 · API 키 전환 없음' :
-          ['run','compare'].includes(operation) ? '유료 과제 실행 · 합계 상한 $'+plan.cost*(plan.reviewer?2:1) : operation === 'deploy' ? '공정 적용 ' + plan.percent + '%' : '기존 지침의 비활성 사본 저장'
+          ['run','compare'].includes(operation) ? '유료 과제 실행 · 합계 상한 $'+plan.cost*(plan.reviewer?2:1) : operation === 'deploy' ? '공정 적용 ' + plan.percent + '%' : 'v3 공정과 과제 사본 저장 · 배포 비활성'
         const routing=plan.route?'분류 '+plan.route.inferred+' · 선택 '+plan.route.scope+' · '+(plan.compare?'비교':plan.candidate?'선발 공정':'기본 공정')+'\n':''
         if (!confirm(routing + label + '\n' + JSON.stringify(plan,null,2))) return
         result = await call(operation,input,signature,transmit)
@@ -329,7 +331,6 @@ export function workflowPanel({ $, api, bind, toast, download }) {
   }
   form.onsubmit = event => event.preventDefault()
   bind('wfDemo',()=>execute('demo'))
-  bind('wfImport',()=>execute('migrate'))
   bind('wfRace',async ()=>{
     const mode=suite.value==='adaptive'?'quality':policy.value
     const field=mode==='balanced'?$('wfDelta'):$('wfMinimum')
@@ -395,6 +396,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     output.textContent=lines.join('\n')
   })
   bind('wfReport',async ()=>render(await call('report',{id:runs.value})))
+  bind('wfMigrate',()=>execute('migrate'))
   bind('wfRefresh',()=>list())
   bind('wfExport',async ()=>download(await call('report',{id:runs.value}),runs.value+'.json'))
   bind('wfDeploy',()=>execute('deploy',{id:runs.value}))
@@ -407,7 +409,11 @@ export function workflowPanel({ $, api, bind, toast, download }) {
       ...($('wfPublic').value.trim()?{publicProbes:JSON.parse($('wfPublic').value)}:{}),
       example:JSON.parse($('wfExample').value),checks:JSON.parse($('wfChecks').value)
     }
-    if ($('wfRequest').value.trim()) task.prompt=$('wfRequest').value.trim()
+    if(task.flow){
+      if($('wfAction').value!=='verify') throw Error('사용자 그래프는 오프라인 검증만 지원해요.')
+      return execute('verify',task)
+    }
+    if (task.schema!==5 && $('wfRequest').value.trim()) task.prompt=$('wfRequest').value.trim()
     await execute($('wfAction').value,{task,auto:$('wfAutoRoute').checked})
   })
   bind('wfHarbor',async()=>render(await call('harbor',await file('wfReward'))))

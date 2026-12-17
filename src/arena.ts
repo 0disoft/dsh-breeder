@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto'
 import {accountRequest} from './account-client'
 import {ModelChange} from './model-version'
 import {budgets as activeBudget,TrialBudget,Exhausted,type Caps} from './trial-budget'
@@ -8,7 +9,7 @@ import { trial,type Grade,type Solve } from './workflow-run'
 import type { Task,Workflow } from './workflow'
 
 export type Model = {provider:'deepseek'|'openai'|'deepseek-account'; model:string; inputPrice:number; outputPrice:number}
-export function client(config:Model, spending:Spending, send=fetch,optimizer:boolean|'probes'=false,hard=false):Solve {
+export function client(config:Model, spending:Spending, send=fetch,optimizer:boolean|'probes'=false,hard=false,journal?:(event:object)=>void):Solve {
   const {provider,model} = config
   const account=provider==='deepseek-account'
   if (!['deepseek','openai','deepseek-account'].includes(provider) || !/^[a-zA-Z0-9._-]{1,100}$/.test(model)) throw Error('Invalid provider or model')
@@ -28,6 +29,8 @@ export function client(config:Model, spending:Spending, send=fetch,optimizer:boo
     const budget=activeBudget.getStore()
     const charge=budget?.reserve(Buffer.byteLength(body)+512,2048,config)
     const settle = spending.reserve(Buffer.byteLength(body)+512,2048,hard && optimizer?'optimizer':'worker')
+    const callId=randomUUID()
+    journal?.({callId,index:_index,model,status:'reserved',input:Buffer.byteLength(body)+512,output:2048})
     const remaining=budget?.remaining()??Infinity
     const signal=AbortSignal.timeout(Math.max(1,Math.ceil(Math.min(60000,remaining))))
     const request=account
@@ -46,17 +49,18 @@ export function client(config:Model, spending:Spending, send=fetch,optimizer:boo
     const usage = {inputTokens:result.usage?.prompt_tokens,outputTokens:result.usage?.completion_tokens}
     settle(usage)
     if ((hard || spending.ledger.worker?.unknown) && ![usage.inputTokens,usage.outputTokens].every(n=>Number.isSafeInteger(n)&&n>=0)) throw Error('Unpriced response')
+    journal?.({callId,index:_index,status:'settled',model:result.model,usage})
     charge?.(usage.inputTokens,usage.outputTokens)
     if (!result.model || (resolved && resolved!==result.model)) throw new ModelChange('Model changed')
     resolved=result.model
     let invalidPatch=false
     let files:Record<string,string> = {}
     try { files=JSON.parse(result.choices[0].message.content) } catch { invalidPatch=!!partial }
-    return {files,...(invalidPatch?{invalidPatch}:{}),usage,model:resolved,usd:account?undefined:(usage.inputTokens*config.inputPrice+usage.outputTokens*config.outputPrice)/1e6}
+    return {callId,files,...(invalidPatch?{invalidPatch}:{}),usage,model:resolved,usd:account?undefined:(usage.inputTokens*config.inputPrice+usage.outputTokens*config.outputPrice)/1e6}
   }
 }
 
-export type Arm = {hard?:boolean;id:string; model:string; flow:Workflow; solve:Solve; reviewer?:Solve; cost:()=>number; adaptive?:boolean}
+export type Arm = {hard?:boolean;id:string; model:string; flow:Workflow|import('./graph').Graph; solve:Solve; reviewer?:Solve; cost:()=>number; adaptive?:boolean}
 export async function arena(tasks:Task[],arms:Arm[],grade:Grade,repeats=2,parallel=1,verify?:(task:Task,files:Task['files'])=>Promise<boolean>,caps?:Caps,progress?:(task:string,arm:string)=>void) {
   const rows:{exhausted:boolean;arm:string;model:string;task:string;repeat:number;ms:number;passed:boolean;hash:string;steps:import('./workflow').Step[];cost:number}[] = []
   for (let repeat=0;repeat<repeats;repeat++) for (const task of tasks) {

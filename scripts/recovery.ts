@@ -6,7 +6,7 @@ import { fingerprint,type Output } from '../src/workflow'
 import type {Solve} from '../src/workflow-run'
 import type {Spending} from '../src/spending'
 
-type Saved={signature:string;calls:Record<string,{role:string;output:Output;hash:string;elapsed:number}|null>}
+type Saved={schema:3;signature:string;calls:Record<string,{role:string;output:Output;hash:string;elapsed:number}|null>}
 export function recovery(path:string,signature:string) {
   const keyFile=join(dirname(path),'recovery.key')
   if (!existsSync(keyFile)) writeFileSync(keyFile,randomBytes(32),{mode:0o600,flag:'wx'})
@@ -14,8 +14,8 @@ export function recovery(path:string,signature:string) {
   const sign=(value:Saved)=>createHmac('sha256',key).update(JSON.stringify([path,value])).digest('hex')
   const saved=existsSync(path)?JSON.parse(readFileSync(path,'utf8')):undefined
   if (saved && (!saved.state || saved.mac!==sign(saved.state))) throw Error('Invalid checkpoint signature')
-  const state:Saved=saved?.state??{signature,calls:{}}
-  if (state.signature!==signature || Object.values(state.calls).some(c=>!c||fingerprint(c.output)!==c.hash)) throw Error('Changed plan, corrupt output or uncertain charge')
+  const state:Saved=saved?.state??{schema:3,signature,calls:{}}
+  if (state.schema!==3 || state.signature!==signature || Object.values(state.calls).some(c=>!c||fingerprint(c.output)!==c.hash)) throw Error('Changed plan, corrupt output or uncertain charge')
   function save(){
     writeFileSync(path+'.tmp',JSON.stringify({state,mac:sign(state)}),{mode:0o600})
     renameSync(path+'.tmp',path)

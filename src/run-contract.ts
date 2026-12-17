@@ -21,7 +21,10 @@ export function runPlan(suite:Suite,sets:{discovery:Task[];screen:Task[];holdout
   const range=suite==='adaptive' && config?{minimum:2*pairs+2,maximum:3*pairs+2}:undefined
   const budget={pools,requests,usd,range}
   return {
-    budget,schema:1,suite,mode,roles,grader:'quickjs',repeats:repeats[suite],
+    budget,schema:2,manifests:[discovery,screen,holdout].map(tasks=>tasks.map(t=>({
+      id:t.id,task:fingerprint([t.id,t.prompt,t.files,t.example]),probes:fingerprint(t.publicProbes??[]),
+      evaluation:fingerprint([t.checks,t.answer]),grader:'quickjs@3'
+    }))),suite,mode,roles,grader:'quickjs',repeats:repeats[suite],
     dataset:fingerprint([discovery,screen,holdout]),
     counts:{discovery:discovery.length,screen:screen.length,holdout:holdout.length},
     limits:{scope:diagnostic?'shared':'per-role',requests:config?.requests??0,usd:config?.cost,caps:suite==='hard'?hardCaps(!!config?.account):config?.caps},

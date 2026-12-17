@@ -1,3 +1,4 @@
+import {checkEvidence,graphOf} from '../src/experiment'
 import {recommend,type Observation} from '../src/workflow-routing'
 import {savingsDecision} from '../src/savings'
 import {armIds,baselines,candidate as candidateArm,rolloutArms} from '../src/competition-arms'
@@ -61,11 +62,34 @@ function qualifiesIndexed(index:ReturnType<typeof indexResults>) {
   return true
 }
 
-export function loadReport(root:string,id:string,key:string,seedOnly=false) {
+export function loadReport(root:string,id:string,key:string,seedOnly=false,requireV3=false) {
   if (!/^[a-f0-9-]{36}$/.test(id)) throw Error('Invalid run')
   const report=JSON.parse(readFileSync(join(root,id+'.json'),'utf8'))
   if(report.plan?.extended || report.format==='breeder-diagnostic-v1') throw Error('진단 결과는 배포할 수 없어요.')
   const receipt=JSON.parse(readFileSync(join(root,id+'.jsonl'),'utf8').trim().split('\n').at(-1)!)
+  if(report.api===3 || requireV3){
+    const {plan,graphs,rows}=report
+    if(report.api!==3 || report.kind!=='competition'||report.id!==id||plan.api!==3||
+      report.format!=='breeder-review-v4'||plan.key!==key||!plan.config||report.summary.offline!==false||
+      plan.execution?.deploymentCandidate!==true||plan.execution.suite!=='competition'||
+      plan.execution.mode!==(plan.config.account?'account':'api')||!plan.custom||plan.config.final!==true||
+      !receipt.completed||receipt.hash!==fingerprint(report)||report.signature!==fingerprint(plan)||
+      fingerprint(plan.contract)!==fingerprint(workflowContract)) throw Error('Unverified workflow')
+    const spec=plan.experiment
+    const quality=checkEvidence(spec,rows)
+    if(spec.repeats!==plan.execution.repeats || spec.tasks.length!==plan.execution.counts.holdout ||
+      fingerprint(spec.tasks)!==fingerprint(plan.execution.manifests[2].map((t:{id:string})=>t.id)) ||
+      spec.arms.some((arm:string)=>graphs[arm]?.schema!==2) ||
+      rows.some((row:{arm:string;hash:string})=>row.hash!==compile(graphs[row.arm]))) throw Error('Changed experiment')
+    const winner=materialize(report.search.winner.genome)
+    if(compile(winner)!==report.search.winner.hash || compile(graphOf(winner))!==compile(graphs[spec.candidate]))
+      throw Error('Changed workflow')
+    const savings=plan.config.savings
+    if(savings===undefined?!quality:
+      spec.candidate!==candidateArm||fingerprint(spec.baselines)!==fingerprint(baselines)||
+      spec.repeats!==2||!savingsDecision(rows,savings).eligible) throw Error('Unverified workflow')
+    return report
+  }
   const index=indexResults(report.rows)
   const ids=armIds(report.plan.config?.controls)
   if (report.rows.some((r:any)=>r.exhausted && rolloutArms.includes(r.arm))) throw Error('Incomplete budget comparison')
@@ -112,12 +136,12 @@ export async function rollout(root:string,key:string,legacy:Workflow,action:stri
       return 'Restored legacy workflow'
     }
     const id=action==='deploy'?arg:state.id
-    const report=loadReport(root,id,key)
+    const report=loadReport(root,id,key,false,true)
     const dataset=validationPlan(storage(false),key)
     if (!dataset || fingerprint([dataset.discovery,dataset.screen,dataset.holdout])!==report.plan.dataset) throw Error('Dataset changed')
     if (compile(legacy)!==compile(report.plan.legacy)) throw Error('Baseline changed')
-    const flow=materialize(report.search.winner.genome)
-    if (compile(flow)!==report.search.winner.hash) throw Error('Changed workflow')
+    const flow=report.graphs[report.plan.experiment.candidate]
+    if (state.percent && action!=='deploy' && state.graphHash!==compile(flow)) throw Error('Changed workflow')
     const config=report.plan.config
     if (action==='deploy') {
       if(blockedRuns(state).includes(id)) throw Error('중단된 공정은 새 실험으로 재검증하세요.')
@@ -127,7 +151,7 @@ export async function rollout(root:string,key:string,legacy:Workflow,action:stri
       const signature=fingerprint(plan)
       if (!confirmation) return {plan,signature}
       if (signature!==confirmation) throw Error('Review deployment again')
-      save({id,percent,history:[],samples:state.id===id?state.samples:[],advice:state.id===id?state.advice:[],evidence:plan.evidence,previous:state.percent?{...state,previous:undefined}:undefined})
+      save({api:3,id,percent,graphHash:compile(flow),history:[],samples:state.id===id?state.samples:[],advice:state.id===id?state.advice:[],evidence:plan.evidence,previous:state.percent?{...state,previous:undefined}:undefined})
       return {percent}
     }
     if (!state.percent || state.evidence!==fingerprint(report)) throw Error('No active workflow')

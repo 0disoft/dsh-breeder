@@ -19,7 +19,7 @@ export function registerWorkflow(commands:Commands,getLlm?:()=>HarnessLlm|undefi
   const servers=new Map<string,ChildProcess>()
   commands.register({
     definitionId:'dsh-breeder/workflow',name:'breeder',recordInput:false,
-    description:'Breeder 공정 관리 · 오프라인 검증',input:{hint:'[demo | race | status | run | compare | verify | stop]'},
+    description:'Breeder 공정 관리 · 오프라인 검증',input:{hint:'[demo | race | status | migrate | run | compare | verify | stop]'},
     async handler({agent,rawInput}) {
       const cwd=agent.session.header?.cwd
       if (!cwd || !isAbsolute(cwd)) return {kind:'error',text:'프로젝트를 먼저 여세요.'}
@@ -32,12 +32,12 @@ export function registerWorkflow(commands:Commands,getLlm?:()=>HarnessLlm|undefi
           const stopped=servers.get(cwd)?.kill()
           return {kind:'success',text:stopped?'관리 서버 종료 요청 완료':'열린 관리 서버 없음'}
         }
-        if (['demo','race','status'].includes(action)) {
+        if (['demo','race','status','migrate'].includes(action)) {
           const result=await promisify(execFile)(bun,[join(base,'scripts/workflow.ts'),action,cwd],{...options,timeout:300000})
           return {kind:'success',text:result.stdout.slice(0,8000)}
         }
         const request=/^(run|compare|verify) +(.{1,1000})$/.exec(action)
-        if (action && !request) return {kind:'error',text:'/breeder [demo | race | status | run | compare | verify | stop]'}
+        if (action && !request) return {kind:'error',text:'/breeder [demo | race | status | migrate | run | compare | verify | stop]'}
         if (servers.has(cwd)) return {kind:'success',text:'관리 서버가 이미 실행 중입니다. /breeder stop 으로 종료할 수 있습니다.'}
         const llm=getLlm?.()
         const sessionId=agent.session.id

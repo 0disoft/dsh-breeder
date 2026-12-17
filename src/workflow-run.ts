@@ -7,8 +7,9 @@ export type Solve = (task:Challenge,instruction:string,index:number,partial?:boo
 export type Grade = (files:Files, inputs:unknown[]) => Promise<Result[]>
 export { branches } from './workflow-plan'
 
-export async function trial(flow:Workflow, task:Task, solve:Solve, grade:Grade, log?:(step:Step)=>void, adaptive=false, reviewer:Solve=solve,hard=false) {
+export async function trial(flow:Workflow|import('./graph').Graph, task:Task, solve:Solve, grade:Grade, log?:(step:Step)=>void, adaptive=false, reviewer:Solve=solve,hard=false) {
   const {prompt,files,example} = task
+  let calls=0
   const diagnostics:Record<string,number>={}
   const record=(key:string)=>{diagnostics[key]=(diagnostics[key]??0)+1}
   const events = (result:Files) => Object.keys(files).filter(name=>files[name]!==result[name]).map(file=>({op:'write',file}))
@@ -103,6 +104,7 @@ export async function trial(flow:Workflow, task:Task, solve:Solve, grade:Grade, 
       'Public diagnostics: '+before.reasons.join(', ')+'. Check '+(before.reasons.includes('helper')?'rule.js and probe handling':'solution.js')+' first.':''
     const feedback=task.publicProbes && before ? task.publicProbes.filter((_,i)=>before.failed.has('boundary:'+(i+1))) : []
     const instruction=[guide,node.instruction,hints,feedback.length?'Failed public checks: '+JSON.stringify(feedback):''].filter(Boolean).join(' ')
+    if(flow.schema===2 && ++calls>flow.limits.maxCalls) throw Error('Graph call limit reached')
     const out=await (reviewing?reviewer:solve)(structuredClone({prompt,files:previous,example}),instruction,index,partial)
     const valid=!out.invalidPatch && out.files && typeof out.files==='object' && !Array.isArray(out.files) &&
       Object.keys(out.files).every(k=>Object.hasOwn(files,k) && typeof out.files[k]==='string' && out.files[k].length<=4096)

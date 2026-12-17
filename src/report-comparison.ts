@@ -82,7 +82,7 @@ export function compareReports(base:Report,current:Report){
     throw Error('평가 종류, 과제 구성과 반복 수가 같아야 해요.')
   if(a.mode!==b.mode || !isDeepStrictEqual(a.roles,b.roles) || !isDeepStrictEqual(base.resolved,current.resolved))
     throw Error('실행 모드 또는 역할별 모델이 달라요.')
-  if(a.grader!==b.grader || !isDeepStrictEqual(base.plan.contract,current.plan.contract) ||
+  if(a.schema!==b.schema || !isDeepStrictEqual(a.manifests,b.manifests) || a.grader!==b.grader || !isDeepStrictEqual(base.plan.contract,current.plan.contract) ||
     base.plan.config?.image!==current.plan.config?.image || !!base.plan.config?.controls!==!!current.plan.config?.controls ||
     !isDeepStrictEqual(a.limits.caps,b.limits.caps)) throw Error('채점 환경, 실험군 또는 과제별 한도가 달라요.')
   const left=outcome(base),right=outcome(current)
