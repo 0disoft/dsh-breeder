@@ -94,7 +94,32 @@ test('project revalidation, staged activation, comparison, rollback and model dr
     expect(await deploy()).toEqual({percent:5})
     await expect(deploy()).rejects.toThrow('five')
     expect(await execute('compare',task(15))).toMatchObject({candidate:{passed:true},baseline:{passed:false}})
+    const deployment=join(root,'deployment.json')
+    const active=readFileSync(deployment,'utf8')
+    const atBucket=(bucket:number)=>{
+      for(let n=0;n<10000;n++){
+        const name='boundary-'+n
+        if(parseInt(fingerprint([run,name]).slice(0,8),16)%100===bucket)
+          return {...task(18),task:name}
+      }
+      throw Error('Missing rollout boundary fixture')
+    }
+    const outside=atBucket(5)
+    expect(await execute('run',outside)).toMatchObject({
+      candidate:false,passed:false,percent:5,artifact:{'file18.txt':'bad'}
+    })
+    expect(readFileSync(deployment,'utf8')).toBe(active)
+    const inside=atBucket(4)
+    const previewRun=await rollout(root,key,legacy,'run','',undefined,undefined,inside)
+    if(typeof previewRun==='string'||!('signature' in previewRun)) throw Error('Missing task approval')
+    expect(previewRun).toMatchObject({plan:{candidate:true,percent:5}})
     await rollout(root,key,legacy,'rollback','')
+    expect(JSON.parse(readFileSync(deployment,'utf8'))).toMatchObject({percent:0,history:[],samples:[]})
+    const calls=mock.mock.calls.length
+    await expect(rollout(root,key,legacy,'run','',previewRun.signature,'--approve-sources',inside))
+      .rejects.toThrow('No active workflow')
+    await expect(execute('compare',inside)).rejects.toThrow('No active workflow')
+    expect(mock.mock.calls.length).toBe(calls)
     expect(await deploy()).toEqual({percent:5})
     let i=0
     for(let j=0;j<5;j++){
@@ -110,7 +135,6 @@ test('project revalidation, staged activation, comparison, rollback and model dr
     expect(await execute('run',failingCandidate())).toMatchObject({candidate:true,passed:false,percent:5})
     expect(await deploy()).toEqual({percent:20})
     await expect(deploy()).rejects.toThrow('five')
-    const deployment=join(root,'deployment.json')
     const promoted=readFileSync(deployment)
     const regression:Virtual={
       ...task(17),prompt:'Set the status to bad',answer:{'file17.txt':'bad'},
