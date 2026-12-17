@@ -1,3 +1,4 @@
+import {type Selection,validateSelection} from '../src/workflow-search'
 import {randomUUID} from 'node:crypto'
 import {join} from 'node:path'
 import {writeFileSync} from 'node:fs'
@@ -10,14 +11,15 @@ import type {Progress} from './race-job'
 import {version} from '../package.json'
 
 type Config={account?:boolean;model:string;requests:number;cost?:number}
-export async function diagnose(root:string,key:string,suite:string,config?:Config,approval?:string,simulate=false,progress?:Progress){
+export async function diagnose(root:string,key:string,suite:string,config?:Config,approval?:string,simulate=false,progress?:Progress,selection:Selection={mode:'quality'}){
+  validateSelection(selection)
   if(suite!=='hard' && suite!=='adaptive') throw Error('Unknown diagnostic')
   const account=config?.account===true
   const model=account?{...flash,provider:'deepseek-account' as const,model:config!.model,inputPrice:0,outputPrice:0}:flash
   if(config && (!Number.isSafeInteger(config.requests)||config.requests<1||
     (account?config.cost!==undefined||!/^[a-zA-Z0-9._-]*flash[a-zA-Z0-9._-]*$/i.test(config.model)||/pro/i.test(config.model):
       config.model!==flash.model||!Number.isFinite(config.cost)||!(config.cost!>0)))) throw Error('Flash 모델과 실행 상한을 확인하세요.')
-  const plan={version,key,suite,config,simulate,offline:!config,dataset:fingerprint([discovery,screen,holdout]),
+  const plan={version,key,suite,selection,config,simulate,offline:!config,dataset:fingerprint([discovery,screen,holdout]),
     repeats:suite==='hard'?2:4,holdout:holdout.length,model:config?model.model:'fixture',deployable:false}
   const signature=fingerprint(plan)
   if(config && !approval) return {plan,signature}
@@ -27,7 +29,7 @@ export async function diagnose(root:string,key:string,suite:string,config?:Confi
   const dir=join(root,id+'.diagnostic')
   const spend=new Spending({requests:config?.requests??1,...(account||!config?{}:
     {cost:config.cost,inputPrice:flash.inputPrice,outputPrice:flash.outputPrice})})
-  const run=hardEngine(dir,model,spend,!config,simulate,progress)
+  const run=hardEngine(dir,model,spend,!config,simulate,progress,selection)
   if(suite==='hard'){
     await run('search')
     await run('evaluate')

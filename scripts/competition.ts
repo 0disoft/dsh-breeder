@@ -15,12 +15,13 @@ import { arena,client,gap,type Model } from '../src/arena'
 import { Spending } from '../src/spending'
 import { cachedGrade,branches,trial,type Solve } from '../src/workflow-run'
 import { fingerprint,single,type Workflow,type Task } from '../src/workflow'
-import { dominated, materialize, searchFlows } from '../src/workflow-search'
+import { validateSelection,type Selection,dominated, materialize, searchFlows } from '../src/workflow-search'
 import { grade,checkIsolation } from './harness-runner'
 
 import {TrialBudget,type Caps} from '../src/trial-budget'
 type Config = {account?:boolean;caps?:Caps;controls?:boolean;image?:string;parallel?:number;optimizer?:Model;reviewer?:Model;checkpoint?:boolean;seed?:{key:string;id:string}; final?:boolean; worker:Model; frontier:Model; requests:number; cost?:number; candidates:number}
-export async function compete(root:string,key:string,legacy:Workflow,config?:Config,approval?:string,sources=false,simulate=false,resume?:string,progress?:import('./race-job').Progress) {
+export async function compete(root:string,key:string,legacy:Workflow,config?:Config,approval?:string,sources=false,simulate=false,resume?:string,progress?:import('./race-job').Progress,selection:Selection={mode:"quality"}) {
+  validateSelection(selection)
   const account=config?.account===true
   if(config) {
     for(const role of [config.worker,config.frontier,config.reviewer,config.optimizer]){
@@ -58,7 +59,7 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   const estimate={minimum,maximum,outputLimit:2048,holdout:holdout.length,
     warning:holdout.length<8?'독립 과제 8개 미만 · 배포 불가':null}
   if (config && (!Number.isSafeInteger(config.requests) || config.requests<minimum.worker)) throw Error('최소 요청 수 미달 · 역할별 '+minimum.worker+'회 이상 필요')
-  const plan={api:2,contract:workflowContract,simulate,estimate,version,key,legacy,config,seed,adaptive:true,candidates,repeats:2,dataset:fingerprint([discovery,screen,holdout]),custom:!!data}
+  const plan={api:2,selection,contract:workflowContract,simulate,estimate,version,key,legacy,config,seed,adaptive:true,candidates,repeats:2,dataset:fingerprint([discovery,screen,holdout]),custom:!!data}
   const signature=fingerprint(plan)
   if (config && !approval) return {plan,signature}
   if (config && (signature!==approval || (data && !sources))) throw Error('Recheck plan and --approve-sources')
@@ -133,7 +134,7 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
     progress?.("후보 제안",String(candidate),spent())
     const proposal=await optimizer.solve({prompt:JSON.stringify({parent,score}),files:{},example:[null,null]},'',0)
     return proposal.files
-  }:undefined)
+  }:undefined,selection,discovery.length)
   const {prompts}=search.winner.genome
   const winner=materialize(search.winner.genome)
   const screening=await score(winner,screen)

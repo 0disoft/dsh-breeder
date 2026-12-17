@@ -63,7 +63,13 @@ export function workflowPanel({ $, api, bind, toast, download }) {
   }
   let demo = true
   const suite=$('wfSuite')
+  const policy=$('wfPolicy')
+  policy.onchange=()=>{
+    $('wfTolerance').hidden=policy.value!=='balanced'
+    $('wfFloor').hidden=policy.value!=='economy'
+  }
   function displaySuite(){
+    $('wfSelection').hidden=suite.value==='adaptive'
     form.hidden=demo || !!suite.value
     $('wfDiagnostic').hidden=demo || !suite.value
     $('wfFlashPicker').hidden=!account
@@ -119,6 +125,11 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     for(const option of $('wfAction').options) option.disabled=option.value!=='verify'&&!deployment?.percent
     if(!deployment?.percent) $('wfAction').value='verify'
   }
+  function policyLabel(selection){
+    if(selection?.mode==='balanced') return '균형 · 최고 성공률 대비 '+selection.percent+'%p 이내'
+    if(selection?.mode==='economy') return '절약 · 최소 성공률 '+selection.percent+'%'
+    return '품질 우선'
+  }
   function render(result) {
     if(result.format==='breeder-diagnostic-v1'){
       $('wfTable').hidden=true
@@ -143,6 +154,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
           lines.push('검토 사유별 건수 (중복 가능)',Object.entries(data.counts).map(([k,n])=>names[k]+' '+n).join(' · ')||'없음')
         }
       }else{
+        lines.push(policyLabel(plan.selection),'선발 공정 '+JSON.stringify(search.result.winner.genome))
         lines.push('중간 검증 '+(search.screening?'통과':'실패'))
         const prompts=data.genome.prompts
         const labels=['기본','강화 지침',prompts.at(-1)?'선발 지침':'추가 지침 없음',prompts.some(Boolean)?'공정만':'선발 공정과 동일','선발 공정']
@@ -169,6 +181,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     }
     output.textContent = result.summary ? [
       summary.offline ? '오프라인 · 실제 성능 측정 제외' : (summary.account?'DeepSeek 계정':'API 키')+' · 격차 해소율 ' + (summary.gap?.closed == null ? '계산 불가' : (summary.gap.closed*100).toFixed(1)+'%'),
+      policyLabel(result.plan?.selection),
       ...result.search.history.map((h,i)=>'후보 '+(i+1)+' · '+h.score.passed+'건 성공 · '+(h.score.pruned?'조기 종료':summary.offline?h.score.cost+'단계':summary.account?h.score.cost+' 토큰':'$'+h.score.cost.toFixed(6))),
       ...(result.transfer?['이전 과제 성공률 '+(result.transfer.previousRate*100).toFixed(1)+'% · 새 과제 '+(result.transfer.currentRate*100).toFixed(1)+'% · 모델 변경 '+(result.transfer.changedModel?'있음':'없음')]:[]),
       ...summary.scores.map((s,i)=>s.id+' · 상한 초과 '+(s.exhausted??0)+'회 · 기본 A 대비 동등성 '+(summary.paired?.[i]?.equivalent?'확인':'미확인')),
@@ -215,21 +228,25 @@ export function workflowPanel({ $, api, bind, toast, download }) {
   bind('wfDemo',()=>execute('demo'))
   bind('wfImport',()=>execute('migrate'))
   bind('wfRace',async ()=>{
+    const mode=suite.value==='adaptive'?'quality':policy.value
+    const field=mode==='balanced'?$('wfDelta'):$('wfMinimum')
+    if(mode!=='quality' && !field.reportValidity()) return
+    const selection=mode==='quality'?{mode}:{mode,percent:+field.value}
     if(suite.value){
-      if(demo) return execute('race',{suite:suite.value,simulate:$('simulate').checked})
+      if(demo) return execute('race',{selection,suite:suite.value,simulate:$('simulate').checked})
       if(!$('wfLimit').reportValidity() || (!account && !$('wfBudget').reportValidity())) return
       if(account && !$('wfFlash').value) throw Error('계정에서 사용 가능한 Flash 모델이 없어요.')
-      return execute('race',{suite:suite.value,config:{account,model:account?$('wfFlash').value:'deepseek-flash',
+      return execute('race',{selection,suite:suite.value,config:{account,model:account?$('wfFlash').value:'deepseek-flash',
         requests:+$('wfLimit').value,cost:account?undefined:+$('wfBudget').value}})
     }
-    if (demo) return execute('race',{simulate:$('simulate').checked})
+    if (demo) return execute('race',{selection,simulate:$('simulate').checked})
     if (!form.reportValidity()) return
     const fields = Object.fromEntries(new FormData(form))
     const role = name => account
       ? {provider:'deepseek-account',model:$(name==='worker'?'accountWorker':'accountFrontier').value,inputPrice:0,outputPrice:0}
       : ({provider:fields[name+'Provider'],model:fields[name+'Model'],inputPrice:+fields[name+'Input'],outputPrice:+fields[name+'Output']})
     const seed = fields.seedKey || fields.seedId ? {key:fields.seedKey.trim(),id:fields.seedId.trim()} : undefined
-    return execute('race',{resume:$('wfResume').value||undefined,config:{
+    return execute('race',{selection,resume:$('wfResume').value||undefined,config:{
       account:account||undefined,controls:!!fields.controls,caps:fields.calls||fields.tokens||fields.usd||fields.ms?{calls:+fields.calls||12,tokens:+fields.tokens||undefined,usd:+fields.usd||undefined,ms:+fields.ms||undefined}:undefined,
       reviewer:fields.review?role(fields.review):undefined,optimizer:fields.optimizer?role(fields.optimizer):undefined,
       parallel:+fields.parallel,image:fields.image.trim()||undefined,checkpoint:!!fields.checkpoint,worker:role('worker'),frontier:role('frontier'),requests:+fields.requests,cost:account?undefined:+fields.cost,candidates:+fields.candidates,seed,final:!!fields.final}})

@@ -29,13 +29,28 @@ export function mutations(parent:Genome,partner:Genome) {
     vary(routes(partner)[0])
   })
   if(prompts.length<4) edits.push({...parent,prompts:[...prompts,partner.prompts[0]],routes:[...paths,routes(partner)[0]]})
+  for(const when of ['failure','evidence'] as const){
+    const first=paths[0]
+    if(!first) continue
+    const conditional:Route={start:first.start,steps:['review'],when}
+    edits.splice(1,0,{...parent,review:true,routes:[conditional,...paths.slice(1)]})
+    edits.push({...parent,review:true,routes:[{...conditional,steps:['review','repair']},...paths.slice(1)]})
+  }
   const options=edits.filter(valid)
   const probe=options.findIndex(g=>g.prompts.length>=prompts.length && g.routes?.some(r=>r.steps.includes('repair')))
-  if(probe>1) options.splice(1,0,...options.splice(probe,1))
+  if(probe>3) options.splice(3,0,...options.splice(probe,1))
   return options
 }
 export type Score = {evaluated?:number; failures?:Record<string,number>;pruned?:boolean; passed:number; cost:number}
-export async function searchFlows(score:(flow:Workflow)=>Promise<Score>,limit=10,seed:Genome={prompts:[''],review:false},suggest?:(parent:Genome,score:Score)=>Promise<unknown>) {
+export type Selection={mode:'quality'|'balanced'|'economy';percent?:number}
+export function validateSelection(value:Selection){
+  if(!value || !['quality','balanced','economy'].includes(value.mode) ||
+    (value.mode!=='quality' && (typeof value.percent!=='number'||!Number.isFinite(value.percent)||value.percent<0||value.percent>100)))
+    throw Error('선발 정책과 백분율을 확인하세요.')
+}
+export async function searchFlows(score:(flow:Workflow)=>Promise<Score>,limit=10,seed:Genome={prompts:[''],review:false},suggest?:(parent:Genome,score:Score)=>Promise<unknown>,selection:Selection={mode:'quality'},total=0) {
+  validateSelection(selection)
+  if(selection.mode!=='quality' && (!Number.isSafeInteger(total)||total<1)) throw Error('Missing discovery size')
   const history:{genome:Genome; hash:string; score:Score; parent?:string}[] = []
   const ranked = () => history.filter(h=>!h.score.pruned).sort((a,b)=>b.score.passed-a.score.passed || a.score.cost-b.score.cost)
   function survivors() {
@@ -55,7 +70,7 @@ export async function searchFlows(score:(flow:Workflow)=>Promise<Score>,limit=10
           idea.prompts.length>=1 && idea.prompts.length<=4 &&
           idea.prompts.every(p=>typeof p==='string' && p.length<=768) &&
           valid(idea) && !history.some(h=>h.hash===compile(materialize(idea)))) {
-        next={prompts:idea.prompts,review:idea.review,routes:idea.routes?.map(({start,steps})=>({start,steps}))}
+        next={prompts:idea.prompts,review:idea.review,routes:idea.routes?.map(({start,steps,when})=>({start,steps,...(when?{when}:{})}))}
         parent=order[0].hash
       }
     }
@@ -71,7 +86,14 @@ export async function searchFlows(score:(flow:Workflow)=>Promise<Score>,limit=10
     const flow = materialize(next)
     history.push({genome:next,hash:compile(flow),score:await score(flow),parent})
   }
-  const winner = ranked()[0]
+  const complete=ranked()
+  if(!complete.length) throw Error('완료한 후보가 없어요.')
+  const best=complete[0].score.passed
+  const percent=selection.percent??0
+  const eligible=complete.filter(({score})=>selection.mode==='quality'?score.passed===best:
+    selection.mode==='balanced'?(best-score.passed)*100<=percent*total:score.passed*100>=percent*total)
+  if(!eligible.length) throw Error('품질 하한을 만족하는 후보가 없어요.')
+  const winner=eligible.sort((a,b)=>a.score.cost-b.score.cost || b.score.passed-a.score.passed)[0]
   const effects = []
   for (const edit of mutations(winner.genome,seed)) {
     if (!(edit.prompts.length<winner.genome.prompts.length || (winner.genome.review && !edit.review))) continue
@@ -82,7 +104,7 @@ export async function searchFlows(score:(flow:Workflow)=>Promise<Score>,limit=10
     effects.push({hash,passes:winner.score.passed-other.passed,cost:winner.score.cost-other.cost})
   }
   const frontier=survivors().map(h=>h.hash)
-  return {history,winner,effects,frontier}
+  return {history,winner,effects,frontier,selection}
 }
 
 // At each promotion boundary, give the candidate every remaining win at zero cost.

@@ -1,3 +1,4 @@
+import {inspectDraft} from './hard-probes'
 import { executeFlow, type Task, type Files, type Workflow, type Output, type Step } from './workflow'
 import { matches, type Result, type Check } from './graders'
 
@@ -6,7 +7,7 @@ export type Solve = (task:Challenge,instruction:string,index:number) => Promise<
 export type Grade = (files:Files, inputs:unknown[]) => Promise<Result[]>
 export { branches } from './workflow-plan'
 
-export async function trial(flow:Workflow, task:Task, solve:Solve, grade:Grade, log?:(step:Step)=>void, adaptive=false, reviewer:Solve=solve) {
+export async function trial(flow:Workflow, task:Task, solve:Solve, grade:Grade, log?:(step:Step)=>void, adaptive=false, reviewer:Solve=solve,hard=false) {
   const {prompt,files,example} = task
   const diagnostics:Record<string,number>={}
   const record=(key:string)=>{diagnostics[key]=(diagnostics[key]??0)+1}
@@ -50,7 +51,23 @@ export async function trial(flow:Workflow, task:Task, solve:Solve, grade:Grade, 
     if (reviewing) {
       const passed = await test(inputs[0].files,[example])
       before=passed
-      if (adaptive && passed && Object.keys(files).length===1 && events(inputs[0].files).length===0) return {files:inputs[0].files,pass:true}
+      if(node.when){
+        let needed=!passed
+        if(passed && node.when==='evidence'){
+          if(hard){
+            const probe=await inspectDraft({id:task.id,prompt,files,example},inputs[0].files,grade)
+            needed=probe.reasons.length>0
+          }else {
+            const x=example[0]
+            const extra=typeof x==='number'?[x-1,x+1,0]:typeof x==='string' && Object.keys(files).every(k=>/[.][jt]s$/.test(k))?['',x.trim()]:[]
+            needed=events(inputs[0].files).length===0 || (extra.length>0 &&
+              (await grade(inputs[0].files,extra)).some(r=>r.kind==='invalid'||r.kind==='throw'))
+          }
+        }
+        record(needed?'reviewRequested':'reviewSkipped')
+        if(!needed) return {files:inputs[0].files,pass:true}
+      }
+      if (!node.when && adaptive && passed && Object.keys(files).length===1 && events(inputs[0].files).length===0) return {files:inputs[0].files,pass:true}
       if (!passed) node = {...node,instruction:'The public example failed. Trace the mismatch and fix the cause. '+node.instruction}
     }
     const out = await (reviewing?reviewer:solve)(structuredClone({prompt,files:inputs[0]?.files ?? files,example}),[guide,node.instruction].filter(Boolean).join(' '),index)

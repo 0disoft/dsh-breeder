@@ -1,7 +1,7 @@
 import {mkdirSync,writeFileSync,appendFileSync,existsSync} from 'node:fs'
 import {discovery,screen,holdout} from '../src/hard-suite'
 import {trial,branches,cachedGrade,type Grade,type Solve} from '../src/workflow-run'
-import {searchFlows,materialize} from '../src/workflow-search'
+import {type Selection,searchFlows,materialize} from '../src/workflow-search'
 import {single,fingerprint,type Task} from '../src/workflow'
 import {arena,client,type Model} from '../src/arena'
 import {Spending} from '../src/spending'
@@ -21,7 +21,7 @@ export async function verify(tasks:Task[]){
   console.log('Verified',tasks.length)
 }
 
-export function hardEngine(dir:string,model:Model,spend:Spending,offline=false,simulate=false,progress?:Progress) {
+export function hardEngine(dir:string,model:Model,spend:Spending,offline=false,simulate=false,progress?:Progress,selection?:Selection) {
   const account=model.provider==='deepseek-account'
   if(!offline && !(account ? /flash/i.test(model.model) && !/pro/i.test(model.model) :
     model.provider==='deepseek' && model.model===flash.model)) throw Error('Flash 전용 진단입니다.')
@@ -70,14 +70,14 @@ export function hardEngine(dir:string,model:Model,spend:Spending,offline=false,s
       let i=0
       const result=await searchFlows(async flow=>{
         tick('탐색',String(i+1))
-        const runs=await Promise.all(discovery.map(task=>trial(flow,task,worker,evaluate,undefined,true)))
+        const runs=await Promise.all(discovery.map(task=>trial(flow,task,worker,evaluate,undefined,true,worker,true)))
         const score={passed:runs.filter(r=>r.passed).length,cost:runs.flatMap(r=>r.steps).reduce((a,s)=>a+(s.usd??((s.usage?.inputTokens??0)+(s.usage?.outputTokens??0))),0),
           failures:{public:runs.filter(r=>r.steps.at(-1)?.pass===false).length,private:runs.filter(r=>!r.passed&&r.steps.at(-1)?.pass).length}}
         console.log(++i,score.passed,spend.requests,spend.cost)
         record({flow,score})
         return score
-      },16,undefined,offline?undefined:async(parent,score)=>(await suggest({prompt:JSON.stringify({parent,score}),files:{},example:[null,null]},'',0)).files)
-      const screening=await trial(materialize(result.winner.genome),screen[0],worker,evaluate,undefined,true)
+      },16,undefined,offline?undefined:async(parent,score)=>(await suggest({prompt:JSON.stringify({parent,score}),files:{},example:[null,null]},'',0)).files,selection,discovery.length)
+      const screening=await trial(materialize(result.winner.genome),screen[0],worker,evaluate,undefined,true,worker,true)
       writeFileSync(path,JSON.stringify({model:model.model,dataset,result,screening:screening.passed,spend,invalid}))
       console.log('screen',screening.passed,result.winner.genome)
     } else {
@@ -89,7 +89,7 @@ export function hardEngine(dir:string,model:Model,spend:Spending,offline=false,s
       const flows=[baseline,single('full'),branches([genome.prompts.at(-1)]),
         materialize({...genome,prompts:genome.prompts.map(()=>'')}),winner]
       const arms=flows.map((flow,i)=>({id:'ABCDE'[i],flow,model:model.model,
-        solve:worker,cost:()=>account?spend.tokens:spend.cost,adaptive:true}))
+        solve:worker,hard:true,cost:()=>account?spend.tokens:spend.cost,adaptive:true}))
       const caps=account?{calls:4}:{calls:4,usd:0.035}
       const reports=[]
       writeFileSync(log,'',{flag:'wx'})

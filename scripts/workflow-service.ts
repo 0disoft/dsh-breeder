@@ -49,9 +49,9 @@ export async function workflow(key:string,action:string,input:any={},approval?:s
   }
   if (action==='sandbox') return project(input)
   if(action==='harbor') return harbor(input)
-  if(action==='race' && input.suite) return diagnose(root,key,input.suite,input.config,approval,!input.config && input.simulate===true,progress)
+  if(action==='race' && input.suite) return diagnose(root,key,input.suite,input.config,approval,!input.config && input.simulate===true,progress,input.selection)
   const legacy=single(active(readState(storage(false),key)))
-  if (action==='race') return compete(root,key,legacy,input.config,approval,sources,!input.config && input.simulate===true,input.resume,progress)
+  if (action==='race') return compete(root,key,legacy,input.config,approval,sources,!input.config && input.simulate===true,input.resume,progress,input.selection)
   if (action==='verify') return {...await quick(input.task),offline:true}
   if (['deploy','rollback','run','compare'].includes(action)) {
     if (action==='deploy' && typeof input.id!=='string') throw Error('Select a run')

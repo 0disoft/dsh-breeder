@@ -17,7 +17,7 @@ export function client(config:Model, spending:Spending, send=fetch,optimizer=fal
     const key = account?undefined:process.env[provider==='deepseek'?'DEEPSEEK_API_KEY':'OPENAI_API_KEY']
     if (!account && !key) throw Error('Missing provider key')
     const url = provider==='deepseek'?'https://api.deepseek.com/chat/completions':'https://api.openai.com/v1/chat/completions'
-    const messages = [{role:'system',content:optimizer?'Design a coding workflow based on the failure statistics. Return JSON with prompts (1 to 4 short independent solver instructions) and review (boolean). Optional routes array, one per prompt, with start (solve, inspect, specify or hypothesize) and steps (up to two distinct values from review, repair, finalize). Repair only runs on a failed probe.': 'Repair solve(x) or the requested document. JS/TS files share scope. Return only a JSON object mapping all original filenames to full source strings. '+instruction},
+    const messages = [{role:'system',content:optimizer?'Design a coding workflow based on the failure statistics. Return JSON with prompts (1 to 4 short independent solver instructions) and review (boolean). Optional routes array, one per prompt, with start (solve, inspect, specify or hypothesize) and steps (up to two distinct values from review, repair, finalize). Repair only runs on a failed probe. Routes with review may set when to failure (failed public example) or evidence (also check additional signals).': 'Repair solve(x) or the requested document. JS/TS files share scope. Return only a JSON object mapping all original filenames to full source strings. '+instruction},
       {role:'user',content:JSON.stringify(task)}]
     if(hard) messages[0].content+=optimizer?' Prefer one concise prompt and at most one review stage. No tools.':
       ' Return JSON with exactly keys rule.js and solution.js, both complete JS strings, no modules. Keep functions in their own files.'
@@ -52,7 +52,7 @@ export function client(config:Model, spending:Spending, send=fetch,optimizer=fal
   }
 }
 
-export type Arm = {id:string; model:string; flow:Workflow; solve:Solve; reviewer?:Solve; cost:()=>number; adaptive?:boolean}
+export type Arm = {hard?:boolean;id:string; model:string; flow:Workflow; solve:Solve; reviewer?:Solve; cost:()=>number; adaptive?:boolean}
 export async function arena(tasks:Task[],arms:Arm[],grade:Grade,repeats=2,parallel=1,verify?:(task:Task,files:Task['files'])=>Promise<boolean>,caps?:Caps,progress?:(task:string,arm:string)=>void) {
   const rows:{exhausted:boolean;arm:string;model:string;task:string;repeat:number;ms:number;passed:boolean;hash:string;steps:import('./workflow').Step[];cost:number}[] = []
   for (let repeat=0;repeat<repeats;repeat++) for (const task of tasks) {
@@ -66,7 +66,7 @@ export async function arena(tasks:Task[],arms:Arm[],grade:Grade,repeats=2,parall
       const trace:Step[]=[]
       const execute=async()=>{
 
-      const {passed:local,artifact,hash,steps}=await trial(arm.flow,task,arm.solve,grade,s=>trace.push(s),arm.adaptive,arm.reviewer)
+      const {passed:local,artifact,hash,steps}=await trial(arm.flow,task,arm.solve,grade,s=>trace.push(s),arm.adaptive,arm.reviewer,arm.hard)
       const passed=local && (!verify || await verify(task,artifact))
       return {passed,hash,steps}
       }

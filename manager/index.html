@@ -10,6 +10,9 @@
 <div class="tab" id="workflow" hidden>
 <section><div class="row"><h2>공정 경쟁</h2><button id="wfDemo">단일 과제 연습</button><button id="wfImport">현재 전략 이관</button></div>
 <div class="row"><label>평가 방식<select id="wfSuite"><option value="">기본 경쟁 · 등록한 사용자 과제 우선</option><option value="hard">Hard v1 · 고난도 공정 평가</option><option value="adaptive">Hard v1 · 조건부 검토 비교</option></select></label></div>
+<div class="row" id="wfSelection"><label>선발 정책<select id="wfPolicy"><option value="quality">품질 우선</option><option value="balanced">균형</option><option value="economy">절약</option></select></label>
+<label hidden id="wfTolerance">최고 성공률 대비 허용 차이(%p)<input id="wfDelta" type="number" min="0" max="100" step="any" value="5" required></label>
+<label hidden id="wfFloor">최소 성공률(%)<input id="wfMinimum" type="number" min="0" max="100" step="any" value="75" required></label></div>
 <div id="wfDiagnostic" hidden><p id="wfDiagnosticInfo"></p>
 <div class="row"><label id="wfFlashPicker">계정 Flash 모델<select id="wfFlash"></select></label>
 <label>전체 요청 상한<input type="number" id="wfLimit" min="1" required value="2000"></label>

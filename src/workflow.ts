@@ -5,7 +5,8 @@ import type { Usage } from './index'
 
 export type Task = typeof codeTasks[number]
 export type Files = Task['files']
-export type Node = {kind:'specify'|'inspect'|'hypothesize'|'probe'|'repair'|'finalize'|'solve'|'review'|'test'|'select'; from:number[]; instruction?:string}
+export type ReviewCondition='failure'|'evidence'
+export type Node = {when?:ReviewCondition; kind:'specify'|'inspect'|'hypothesize'|'probe'|'repair'|'finalize'|'solve'|'review'|'test'|'select'; from:number[]; instruction?:string}
 export type Workflow = {schema:1; nodes:Node[]}
 export type Step = {index:number; kind:Node['kind']; hash:string; ms:number; usd?:number; model?:string; usage?:Usage; pass?:boolean; cached?:boolean}
 export type Output = {files:Files; pass?:boolean; usd?:number; model?:string; usage?:Usage; cached?:boolean}
@@ -22,8 +23,9 @@ export function compile(flow:Workflow) {
   const {nodes} = flow
   if (flow.schema !== 1 || !Array.isArray(nodes) || !nodes.length || nodes.length > 24) throw Error('Invalid workflow')
   const used = new Set<number>()
-  nodes.forEach(({kind,from,instruction},i) => {
+  nodes.forEach(({kind,from,instruction,when},i) => {
     if (!['specify','inspect','hypothesize','probe','repair','finalize','solve','test','select','review'].includes(kind) || !Array.isArray(from) ||
+        (when!==undefined && (kind!=='review' || !['failure','evidence'].includes(when))) ||
         (instruction !== undefined && (typeof instruction !== 'string' || instruction.length > 1024)) ||
         new Set(from).size !== from.length || from.length > 4 ||
         from.some(j => !Number.isInteger(j) || j < 0 || j >= i) ||
