@@ -10,7 +10,7 @@ import {client} from '../src/arena'
 import {Spending} from '../src/spending'
 import {cachedGrade,type Solve} from '../src/workflow-run'
 import {diagnosticModel} from './hard-service'
-import {executeDraft,metrics,rankGates,freezePolicy,type Policy} from './hard-adaptive'
+import {executeDraft,metrics,freezeProjectPolicy,type Policy} from './hard-adaptive'
 import {grade,checkIsolation} from './harness-runner'
 import type {Progress} from './race-job'
 
@@ -49,7 +49,7 @@ export async function projectPolicy(root:string,key:string,cases:(Virtual|Bundle
   const online=config&&client(model,spending)
   const evaluate=cachedGrade(grade)
   const {stages,finish}=stageUsage(execution,[spending])
-  async function collect(stage:keyof typeof sets,pack?:ReturnType<typeof freezePolicy>){
+  async function collect(stage:keyof typeof sets,pack?:ReturnType<typeof freezeProjectPolicy>){
     const rows=[]
     for(const task of sets[stage]){
       progress?.(stage,task.id,account?spending.tokens:spending.cost)
@@ -62,8 +62,7 @@ export async function projectPolicy(root:string,key:string,cases:(Virtual|Bundle
   }
   const discovery=await collect('discovery')
   const screen=await collect('screen')
-  const selection=rankGates(discovery,screen)
-  const pack=freezePolicy(mode,{...selection,families:{}},{},worker)
+  const pack=freezeProjectPolicy(mode,discovery,screen,worker)
   const holdout=await collect('holdout',pack)
   const validation={count:holdout.length,passed:holdout.filter(r=>r.full.passed).length,
     baseline:holdout.filter(r=>r.base.passed).length,reviews:holdout.filter(r=>r.decision?.selected).length}

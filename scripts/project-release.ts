@@ -11,7 +11,7 @@ import {trackModel} from '../src/model-version'
 import {trial,type Solve} from '../src/workflow-run'
 import {signEvidence} from '../src/objective'
 import {diagnosticModel} from './hard-service'
-import {executeDraft,metrics,freezePolicy,rankGates} from './hard-adaptive'
+import {executeDraft,metrics,freezeProjectPolicy} from './hard-adaptive'
 import {grade,checkIsolation} from './harness-runner'
 import type {Progress} from './race-job'
 import {publishReport,reserveHoldouts} from './experiment-storage'
@@ -29,8 +29,7 @@ function source(root:string,key:string,id:string){
     plan.key!==key||plan.offline!==false||plan.suite!=='project'||signature!==fingerprint(plan))
     throw Error('온라인 프로젝트 맞춤 검토 기록을 선택하세요.')
   const {digest,...pack}=report.package
-  const selection=rankGates(discovery,screen)
-  const frozen=freezePolicy(plan.policy,{...selection,families:{}},{},plan.execution.roles.worker)
+  const frozen=freezeProjectPolicy(plan.policy,discovery,screen,plan.execution.roles.worker)
   if(pack.id!==id||report.id!==id||pack.key!==key||pack.schema!==1||pack.grader!=='quickjs@3'||
     pack.mode!==plan.execution.mode||pack.dataset!==plan.execution.dataset||digest!==fingerprint(pack)||
     pack.evidence!==fingerprint([signature,discovery,screen,holdout])||fingerprint(pack.policy)!==frozen.digest)
@@ -57,7 +56,7 @@ export function releaseSummary(rows:Pair[]){
     eligible:rows.length>=8&&!losses&&signEvidence(wins,losses,1)==='verified'}
 }
 
-export async function applyPolicy(task:Task,worker:Solve,policy:ReturnType<typeof freezePolicy>['policy']){
+export async function applyPolicy(task:Task,worker:Solve,policy:ReturnType<typeof freezeProjectPolicy>['policy']){
   const {result,decision}=await executeDraft(task,worker,grade,[],policy,false,policy,true)
   return {...result,decision}
 }

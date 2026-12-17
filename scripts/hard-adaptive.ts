@@ -176,6 +176,11 @@ export function freezePolicy(mode:Policy,selection:ReturnType<typeof selectGate>
   return {policy,digest:fingerprint(policy)}
 }
 
+export function freezeProjectPolicy(mode:Policy,discovery:Comparison[],screen:Comparison[],model:string){
+  const selection=rankGates(discovery,screen)
+  return freezePolicy(mode,{...selection,families:{}},{},model)
+}
+
 export async function runPolicy(task:Task,repeat:number,worker:Solve,grade:Grade,pack:ReturnType<typeof freezePolicy>){
   const {policy,digest}=pack
   if(fingerprint(policy)!==digest) throw Error('Changed review policy')
