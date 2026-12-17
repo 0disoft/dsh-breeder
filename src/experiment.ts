@@ -65,13 +65,18 @@ export function checkEvidence(spec:Experiment,rows:Trial[]){
     if(required.includes(row.arm)&&row.exhausted!==false) throw Error('Incomplete budget comparison')
     index.set(k,row.passed)
   }
+  return qualifiesForRelease(tasks,baselines,candidate,repeats,(task,arm,i)=>index.get(key(task,arm,i)))
+}
+
+export function qualifiesForRelease(tasks:readonly string[],baselines:readonly string[],candidate:string,
+  repeats:number,passed:(task:string,arm:string,repeat:number)=>boolean|undefined){
   return tasks.length>=8&&baselines.every(b=>{
     let wins=0
     for(const t of tasks){
       let gain=false
       for(let i=0;i<repeats;i++){
-        const before=index.get(key(t,b,i)),after=index.get(key(t,candidate,i))
-        if(before&&!after) return false
+        const before=passed(t,b,i),after=passed(t,candidate,i)
+        if(before===undefined || after===undefined || (before&&!after)) return false
         if(!before&&after) gain=true
       }
       if(gain) wins++

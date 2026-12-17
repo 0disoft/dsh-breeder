@@ -1,11 +1,10 @@
 import {applyPolicy,projectRelease} from './project-release'
-import {checkEvidence,graphOf} from '../src/experiment'
+import {checkEvidence,graphOf,qualifiesForRelease} from '../src/experiment'
 import {recommend,type Observation} from '../src/workflow-routing'
 import {savingsDecision} from '../src/savings'
 import {armIds,baselines,candidate as candidateArm,rolloutArms} from '../src/competition-arms'
 import {trackModel,ModelChange} from '../src/model-version'
 import {workflowContract} from '../src/versions'
-import {signEvidence} from '../src/objective'
 import { sandbox } from './project-sandbox'
 import { join } from 'node:path'
 import { existsSync,readFileSync,writeFileSync,renameSync,unlinkSync } from 'node:fs'
@@ -45,22 +44,9 @@ export function qualifies(rows:Row[]) {
 }
 
 function qualifiesIndexed(index:ReturnType<typeof indexResults>) {
-  if(!index?.valid || index.tasks.size<8) return false
-  for (const arm of baselines) {
-    let wins=0
-    for (const repetitions of index.tasks.values()) {
-      let gain=false
-      for (const pair of repetitions) {
-        const a=pair.get(arm)
-        const b=pair.get(candidateArm)
-        if (!a || !b || (a.passed && !b.passed)) return false
-        if (!a.passed && b.passed) gain=true
-      }
-      if (gain) wins++
-    }
-    if (wins<6 || signEvidence(wins,0,2)!=="verified") return false
-  }
-  return true
+  if(!index?.valid) return false
+  return qualifiesForRelease([...index.tasks.keys()],baselines,candidateArm,2,
+    (task,arm,i)=>index.tasks.get(task)?.[i].get(arm)?.passed)
 }
 
 export function loadReport(root:string,id:string,key:string,seedOnly=false,requireV3=false) {
