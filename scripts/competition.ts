@@ -1,3 +1,4 @@
+import {validateSavings,savingsDecision,type Savings} from '../src/savings'
 import {expanded} from '../src/expanded-suite'
 import {armIds,armRate,candidate as candidateArm,type ArmId} from '../src/competition-arms'
 import {trackModel} from '../src/model-version'
@@ -20,7 +21,7 @@ import { validateSelection,type Selection,dominated, materialize, searchFlows } 
 import { grade,checkIsolation } from './harness-runner'
 
 import {TrialBudget,type Caps} from '../src/trial-budget'
-type Config = {shareDraft?:boolean;account?:boolean;caps?:Caps;controls?:boolean;image?:string;parallel?:number;optimizer?:Model;reviewer?:Model;checkpoint?:boolean;seed?:{key:string;id:string}; final?:boolean; worker:Model; frontier:Model; requests:number; cost?:number; candidates:number}
+type Config = {savings?:Savings;shareDraft?:boolean;account?:boolean;caps?:Caps;controls?:boolean;image?:string;parallel?:number;optimizer?:Model;reviewer?:Model;checkpoint?:boolean;seed?:{key:string;id:string}; final?:boolean; worker:Model; frontier:Model; requests:number; cost?:number; candidates:number}
 export async function compete(root:string,key:string,legacy:Workflow,config?:Config,approval?:string,sources=false,simulate=false,resume?:string,progress?:import('./race-job').Progress,selection:Selection={mode:"quality"},extended=false) {
   validateSelection(selection)
   const account=config?.account===true
@@ -35,6 +36,10 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   const discovery=data?.discovery.length ? data.discovery : codeTasks.slice(0,2)
   const screen=data?.screen.length ? data.screen : projects.slice(0,1)
   const holdout=data?.holdout ?? projects.slice(1)
+  if(config?.savings!==undefined){
+    if(config.final!==true || extended || !data) throw Error('비용 절감형은 미사용 프로젝트 독립 과제가 필요합니다.')
+    validateSavings(config.savings,holdout.map(t=>t.id))
+  }
   const candidates=config?.candidates ?? 3
   if (!Number.isInteger(candidates)||candidates<2||candidates>64) throw Error('Use 2..64 candidates')
   const source=config?.seed
@@ -168,7 +173,8 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   const result=await arena(holdout,arms,grade,2,config?.parallel??1,verify,config?.caps,(task,arm)=>progress?.("최종 평가 "+arm,task,spent()))
   progress?.('집계',id,spent())
   const currentRate=armRate(result.scores,candidateArm)
-  const summary={account,shared,spent:spent(),paired:result.paired,matched:config?(account?{calls:result.matched.calls,ms:result.matched.ms}:result.matched):null,id,offline:!config,scores:account?result.scores.map(s=>({...s,perSuccess:null})):result.scores,gap:config?gap(armRate(result.scores,'A'),currentRate,armRate(result.scores,'F')):null}
+  const savings=config?.savings?savingsDecision(result.rows,config.savings):undefined
+  const summary={savings,account,shared,spent:spent(),paired:result.paired,matched:config?(account?{calls:result.matched.calls,ms:result.matched.ms}:result.matched):null,id,offline:!config,scores:account?result.scores.map(s=>({...s,perSuccess:null})):result.scores,gap:config?gap(armRate(result.scores,'A'),currentRate,armRate(result.scores,'F')):null}
   const transfer=prior?{project:source?.key,version:prior.plan.version,at:prior.at,
     previousRate:armRate(prior.summary.scores,candidateArm),currentRate,changedModel:prior.plan.config.worker.model!==config?.worker.model || prior.resolved?.worker!==resolved.worker}:null
   const report={resolved,transfer,lineage:[...lineage,...holdoutIds],at:new Date().toISOString(),format:'breeder-review-v3',plan,signature,summary,search,screening,rows:result.rows,

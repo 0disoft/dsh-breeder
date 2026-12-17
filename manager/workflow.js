@@ -68,11 +68,20 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     $('wfTolerance').hidden=policy.value!=='balanced'
     $('wfFloor').hidden=policy.value!=='economy'
   }
+  function releaseFields(){
+    const enabled=!suite.value && $('wfRelease').value==='savings'
+    $('wfRelease').disabled=!!suite.value
+    $('wfMarginBox').hidden=form.elements.margin.disabled=!enabled
+    $('wfRequiredBox').hidden=form.elements.requiredTasks.disabled=!enabled
+    if(enabled) form.elements.final.checked=true
+    form.elements.final.disabled=enabled || suite.value==='expanded'
+  }
+  $('wfRelease').onchange=releaseFields
   function displaySuite(){
     $('wfSelection').hidden=suite.value==='adaptive'
     const diagnostic=suite.value==='hard'||suite.value==='adaptive'
     form.hidden=demo || diagnostic
-    form.elements.final.disabled=suite.value==='expanded'
+    releaseFields()
     $('wfDiagnostic').hidden=demo || !diagnostic
     $('wfFlashPicker').hidden=!account
     $('wfPrice').hidden=account
@@ -178,8 +187,10 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     if (summary.scores) {
       $('wfScores').replaceChildren(...summary.scores.map(({ id, rate, perSuccess, regression, latency, tokensPerPass }) => {
         const tr = document.createElement('tr')
+        const paired=summary.paired?.find(row=>row.id===id)
+        const interval=paired?.ci95?paired.ci95.map(n=>(n*100).toFixed(1)).join(' ~ ')+'%p':'—'
         const model = result.rows?.find(row => row.arm === id)?.model
-        for (const value of [id + ' · ' + names[id], model ?? '—', (rate*100).toFixed(1)+'%', summary.offline ? '—' : perSuccess?.toFixed(6) ?? '—',regression==null?'—':(100*regression).toFixed(1)+'%',latency?Math.round(latency.p95):'—',tokensPerPass?.toFixed(1)??'—']) {
+        for (const value of [id + ' · ' + names[id], model ?? '—', (rate*100).toFixed(1)+'%', summary.offline ? '—' : perSuccess?.toFixed(6) ?? '—',regression==null?'—':(100*regression).toFixed(1)+'%',latency?Math.round(latency.p95):'—',tokensPerPass?.toFixed(1)??'—',id==='A'?'기준':interval]) {
           tr.insertCell().textContent = value
         }
         return tr
@@ -188,6 +199,11 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     output.textContent = result.summary ? [
       summary.offline ? '오프라인 · 실제 성능 측정 제외' : (summary.account?'DeepSeek 계정':'API 키')+' · 격차 해소율 ' + (summary.gap?.closed == null ? '계산 불가' : (summary.gap.closed*100).toFixed(1)+'%'),
       ...(result.plan?.extended?['확장 평가 100개 · 배포 제외']:[]),
+      ...(summary.savings?[
+        '토큰 절감형 · '+(summary.savings.eligible?'배포 검토 가능':'판정 보류')+' · 독립 과제 '+summary.savings.tasks+'개',
+        ...summary.savings.reasons,
+        ...summary.savings.comparisons.map(c=>c.arm+' 대비 성공률 차이 '+(100*c.mean).toFixed(2)+'%p · 95% 동시 하한 '+(100*c.lower).toFixed(2)+'%p · 토큰 절감 '+(c.saved==null?'측정 불가':(100*c.saved).toFixed(1)+'%'))
+      ]:[]),
       policyLabel(result.plan?.selection),
       ...(summary.shared && !summary.offline ? [
         '누적 사용량 '+(summary.account?summary.spent+' 토큰':'$'+summary.spent.toFixed(6))+
@@ -252,6 +268,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     if (demo) return execute('race',{selection,suite:suite.value,simulate:$('simulate').checked})
     if (!form.reportValidity()) return
     const fields = Object.fromEntries(new FormData(form))
+    const savings=fields.release==='savings'?{margin:+fields.margin,required:fields.requiredTasks.split(',').map(s=>s.trim()).filter(Boolean)}:undefined
     const role = name => account
       ? {provider:'deepseek-account',model:$(name==='worker'?'accountWorker':'accountFrontier').value,inputPrice:0,outputPrice:0}
       : ({provider:fields[name+'Provider'],model:fields[name+'Model'],inputPrice:+fields[name+'Input'],outputPrice:+fields[name+'Output']})
@@ -259,7 +276,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     return execute('race',{selection,suite:suite.value,resume:$('wfResume').value||undefined,config:{
       account:account||undefined,controls:!!fields.controls,caps:fields.calls||fields.tokens||fields.usd||fields.ms?{calls:+fields.calls||12,tokens:+fields.tokens||undefined,usd:+fields.usd||undefined,ms:+fields.ms||undefined}:undefined,
       reviewer:fields.review?role(fields.review):undefined,optimizer:fields.optimizer?role(fields.optimizer):undefined,
-      parallel:+fields.parallel,image:fields.image.trim()||undefined,shareDraft:fields.shareDraft?true:undefined,checkpoint:!!fields.checkpoint,worker:role('worker'),frontier:role('frontier'),requests:+fields.requests,cost:account?undefined:+fields.cost,candidates:+fields.candidates,seed,final:!!fields.final}})
+      parallel:+fields.parallel,image:fields.image.trim()||undefined,shareDraft:fields.shareDraft?true:undefined,checkpoint:!!fields.checkpoint,worker:role('worker'),frontier:role('frontier'),requests:+fields.requests,cost:account?undefined:+fields.cost,candidates:+fields.candidates,seed,savings,final:!!savings||!!fields.final}})
   })
   async function file(id) {
     const item = $(id).files[0]

@@ -1,3 +1,4 @@
+import {savingsDecision} from '../src/savings'
 import {armIds,baselines,candidate as candidateArm,rolloutArms} from '../src/competition-arms'
 import {trackModel,ModelChange} from '../src/model-version'
 import {workflowContract} from '../src/versions'
@@ -73,9 +74,14 @@ export function loadReport(root:string,id:string,key:string,seedOnly=false) {
       for(const arm of ids) if(!pair.has(arm)) throw Error('Incomplete experiment')
     }
   }
+  const config=report.plan.config
+  const eligible=config?.savings===undefined?qualifiesIndexed(index):
+    config.final===true && report.plan.custom===true && report.signature===fingerprint(report.plan) &&
+    index.valid && index.tasks.size===report.plan.estimate?.holdout &&
+    savingsDecision(report.rows,config.savings).eligible
   if (!receipt.completed || receipt.hash!==fingerprint(report) || (report.plan.version!==version && fingerprint(report.plan.contract??null)!==fingerprint(workflowContract) &&
       !(seedOnly && report.format==='breeder-review-v3' && /^2[.](?:1[0-9]|2[0-7])[.][0-9]+$/.test(report.plan.version))) ||
-      report.plan.key!==key || report.summary.offline || !report.plan.config || !qualifiesIndexed(index)) throw Error('Unverified workflow')
+      report.plan.key!==key || report.summary.offline || !report.plan.config || !eligible) throw Error('Unverified workflow')
   return report
 }
 
