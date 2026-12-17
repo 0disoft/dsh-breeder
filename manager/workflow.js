@@ -310,6 +310,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     const task=$('wfTask').files.length?await file('wfTask'):{
       schema:4,task:'session-'+crypto.randomUUID(),family:'session',split:'discovery',prompt,
       files:{[$('wfName').value.trim()]:$('wfSource').value},
+      ...($('wfPublic').value.trim()?{publicProbes:JSON.parse($('wfPublic').value)}:{}),
       example:JSON.parse($('wfExample').value),checks:JSON.parse($('wfChecks').value)
     }
     if ($('wfRequest').value.trim()) task.prompt=$('wfRequest').value.trim()
@@ -341,7 +342,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     form.hidden = $('wfLive').hidden = demo
     $('wfMode').textContent = demo ? '고정 정답으로 실행 · 유료 호출 없음' : account?'계정 사용량이 차감될 수 있어요. 요청 수는 역할별로 제한하며 후보 비용은 토큰으로 비교해요.':'입력한 요청 수와 금액은 각 역할에 따로 적용됩니다.'
     displaySuite()
-    $('wfTask').value = $('wfPatch').value = output.textContent = ''
+    $('wfPublic').value = $('wfTask').value = $('wfPatch').value = output.textContent = ''
     $('wfTable').hidden = true
     await list('')
   }

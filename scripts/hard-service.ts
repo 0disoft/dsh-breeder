@@ -1,3 +1,4 @@
+import {runPlan,runUsage} from '../src/run-contract'
 import {type Selection,validateSelection} from '../src/workflow-search'
 import {randomUUID} from 'node:crypto'
 import {join} from 'node:path'
@@ -19,8 +20,10 @@ export async function diagnose(root:string,key:string,suite:string,config?:Confi
   if(config && (!Number.isSafeInteger(config.requests)||config.requests<1||
     (account?config.cost!==undefined||!/^[a-zA-Z0-9._-]*flash[a-zA-Z0-9._-]*$/i.test(config.model)||/pro/i.test(config.model):
       config.model!==flash.model||!Number.isFinite(config.cost)||!(config.cost!>0)))) throw Error('Flash 모델과 실행 상한을 확인하세요.')
-  const plan={version,key,suite,selection,config,simulate,offline:!config,dataset:fingerprint([discovery,screen,holdout]),
-    repeats:suite==='hard'?2:4,holdout:holdout.length,model:config?model.model:'fixture',deployable:false}
+  const worker=config?model.model:'fixture'
+  const execution=runPlan(suite,{discovery,screen,holdout},config,{worker,optimizer:suite==='hard'&&config?worker:undefined})
+  const plan={execution,version,key,suite,selection,config,simulate,offline:!config,dataset:execution.dataset,
+    repeats:execution.repeats,holdout:holdout.length,model:config?model.model:'fixture',deployable:false}
   const signature=fingerprint(plan)
   if(config && !approval) return {plan,signature}
   if(config && approval!==signature) throw Error('진단 계획을 다시 승인하세요.')
@@ -36,7 +39,7 @@ export async function diagnose(root:string,key:string,suite:string,config?:Confi
   }else await run('adaptive')
   const search=await Bun.file(join(dir,'search.json')).json()
   const result=await Bun.file(join(dir,suite==='hard'?'evaluate.json':'result.json')).json()
-  const report={format:'breeder-diagnostic-v1',id,plan,signature,search,result,spend}
+  const report={usage:runUsage(execution,[spend]),format:'breeder-diagnostic-v1',id,plan,signature,search,result,spend}
   writeFileSync(join(root,id+'.json'),JSON.stringify(report),{flag:'wx',mode:0o600})
   return {id,scores:true}
 }

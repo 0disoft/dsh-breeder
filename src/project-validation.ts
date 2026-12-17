@@ -17,7 +17,7 @@ export function validationPlan(root: string, key: string) {
   const custom = rows.some(r => r.schema === 4)
   const hash = digest(JSON.stringify(custom ? ['virtual@1',rows,tasks] : ['harness-graders@1', tasks]))
   const focus = tasks.map(t => t.id)
-  const sizes = tasks.map(t => 1 + t.checks.length)
+  const sizes = tasks.map(t => 1 + (t.publicProbes?.length??0) + t.checks.length)
   const partitions = custom ? { discovery:discovery.length, screen:screen.length } : undefined
   return { tasks, discovery, screen, holdout, spec: { hash, focus, sizes, ...(partitions && {partitions}) } }
 }

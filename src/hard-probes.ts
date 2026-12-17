@@ -6,7 +6,7 @@ type PublicTask=Pick<Task,'id'|'prompt'|'files'|'example'>
 type Contract={helper:Check,inputs:unknown[],exact?:Check[]}
 
 // Only properties stated by the public Hard v1 contract. No reference execution.
-function contract({id,prompt}:PublicTask):Contract {
+function contract({id}:PublicTask):Contract {
   switch(id){
     case 'weighted-bookings': return {helper:[[17,-5],[-5,17]],inputs:[[],[[1,3,2],[3,5,1]]]}
     case 'window-count': return {helper:[' B ','b'],inputs:[[],[[2,'x'],[2,'x'],[7,'X']]]}
@@ -14,18 +14,18 @@ function contract({id,prompt}:PublicTask):Contract {
     case 'ledger': return {helper:[-9,9],inputs:[[],[['x',4],['y','x'],['z','x']]]}
     case 'batching': return {helper:[11,true],inputs:[[]],exact:[[[10,11,1],[[10],[11],[1]]]]}
   }
-  if(prompt.includes('integer array of length')){
+  if(['ring-gain', 'smooth-cut', 'increasing-paths', 'balanced-split', 'pair-distance', 'paint-blocks', 'min-product', 'cooldown', 'mod-window', 'rank-stream'].includes(id)){
     const empty:Record<string,unknown>={'ring-gain':null,'min-product':null,'balanced-split':null,
       'increasing-paths':[0,1],'paint-blocks':[0,1],cooldown:[0,0]}
     return {helper:[-8,1],inputs:[[-7],[0,6,6,-2]],exact:[[[],Object.hasOwn(empty,id)?empty[id]:[]]]}
   }
-  if(prompt.includes('Unicode code points. Case sensitive')){
+  if(['pal-cut', 'nonoverlap', 'one-swap', 'rotation', 'erase-runs', 'distinct-cover', 'prefix-borders', 'edit-pal', 'alternating', 'unique-token'].includes(id)){
     return {helper:['😀 x',3],inputs:['',' ','😀😀Z']}
   }
-  if(prompt.includes('Directed graph')){
+  if(['shortest-simple', 'cycle-members', 'topo-count', 'feedback', 'dominators'].includes(id)){
     return {helper:[[3,1],[1,3]],inputs:[[],[[2,2]],[[0,3],[0,3]]]}
   }
-  if(prompt.includes('integer event array')){
+  if(['lfu', 'undo-redo', 'queue-aging', 'nested', 'lease'].includes(id)){
     return {helper:[-9,9],inputs:[[],[5,5,0,-5,0,0,0]]}
   }
   throw Error('Missing public contract for '+id)

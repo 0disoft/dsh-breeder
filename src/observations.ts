@@ -48,7 +48,7 @@ export function caseList(root: string, key: string): Scenario[] {
 }
 function compile(rows: Scenario[], split: Virtual['split'] = 'holdout') {
   checkPartitions(rows.filter((r): r is Virtual => r.schema === 4))
-  const tasks = new Map<string, typeof codeTasks[number]>()
+  const tasks = new Map<string, import('./workflow').Task>()
   for (const row of rows) {
     if (row.split !== split) continue
     if (row.schema === 4) {

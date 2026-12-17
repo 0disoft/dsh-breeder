@@ -16,11 +16,28 @@ export async function trial(flow:Workflow, task:Task, solve:Solve, grade:Grade, 
     const outputs = await grade(result,checks.map(c=>c[0]))
     return checks.every((check,i)=>matches(check,outputs[i] ?? {kind:'invalid'},events(result)))
   }
+  function boundaryInputs(selection=false){
+    const x=example[0]
+    if(typeof x==='number') return [x-1,x+1,0]
+    if(typeof x==='string' && Object.keys(files).every(k=>/[.][jt]s$/.test(k)))
+      return selection?['',x.trim(),x+' ']:['',x.trim()]
+    return []
+  }
   async function inspect(result:Files){
     if(hard) return inspectDraft({id:task.id,prompt,files,example},result,grade)
+    if(task.publicProbes){
+      const probes=[example,...task.publicProbes]
+      const outputs=await grade(result,probes.map(c=>c[0]))
+      if(outputs.length!==probes.length) throw Error('Incomplete public probe results')
+      const failed=new Set<string>()
+      const changes=events(result)
+      probes.forEach((c,i)=>{
+        if(!matches(c,outputs[i],changes)) failed.add(i?'boundary:'+i:'example')
+      })
+      return {publicFailed:failed.has('example'),failed,reasons:[...failed]}
+    }
     const x=example[0]
-    const extra=typeof x==='number'?[x-1,x+1,0]:
-      typeof x==='string' && Object.keys(files).every(k=>/[.][jt]s$/.test(k))?['',x.trim()]:[]
+    const extra=boundaryInputs()
     const checks=await grade(result,[x,...extra])
     const publicFailed=!matches(example,checks[0]??{kind:'invalid'},events(result))
     const failed=new Set<string>()
@@ -34,9 +51,11 @@ export async function trial(flow:Workflow, task:Task, solve:Solve, grade:Grade, 
     if (node.kind==='test') return {files:inputs[0].files,pass:await test(inputs[0].files,[example])}
     if (node.kind==='select') {
       const valid=inputs.filter(i=>i.pass)
-      const x=example[0]
-      const probes=typeof x==='number'?[x-1,x+1,0]:typeof x==='string' && Object.keys(files).every(k=>/[.][jt]s$/.test(k))?['',x.trim(),x+' ']:[]
+      const probes=boundaryInputs(true)
       const ranked=await Promise.all(valid.map(async item=>{
+        if(valid.length>1 && (hard || task.publicProbes)){
+          return {item,invalid:(await inspect(item.files)).failed.size,changes:events(item.files).length}
+        }
         const results=valid.length>1 && probes.length?await grade(item.files,probes):[]
         return {item,invalid:results.filter(r=>r.kind==='invalid').length,changes:events(item.files).length}
       }))
@@ -45,8 +64,11 @@ export async function trial(flow:Workflow, task:Task, solve:Solve, grade:Grade, 
       return {files:selected.files,pass:selected.pass}
     }
     if (node.kind==='probe') {
-      const x=example[0]
-      const extra=typeof x==='number'?[x-1,x+1,0]:typeof x==='string' && Object.keys(files).every(k=>/[.][jt]s$/.test(k))?['',x.trim()]:[]
+      if(hard || task.publicProbes){
+        const report=await inspect(inputs[0].files)
+        return {files:inputs[0].files,pass:report.failed.size===0}
+      }
+      const extra=boundaryInputs()
       const pass=await test(inputs[0].files,[example])
       const invalid=extra.length && (await grade(inputs[0].files,extra)).some(r=>r.kind==='invalid')
       return {files:inputs[0].files,pass:pass && !invalid}
@@ -72,14 +94,15 @@ export async function trial(flow:Workflow, task:Task, solve:Solve, grade:Grade, 
         record(needed?'reviewRequested':'reviewSkipped')
         if(!needed) return {files:previous,pass:true}
       }
-      if(!node.when && adaptive && passed && names.length===1 && events(previous).length===0)
+      if(!node.when && adaptive && passed && (!task.publicProbes || !before.failed.size) && names.length===1 && events(previous).length===0)
         return {files:previous,pass:true}
       if(!passed) node={...node,instruction:'The public example failed. Trace the mismatch and fix the cause. '+node.instruction}
     }
     const partial=reviewing && names.length>1
     const hints=hard && partial && before?.reasons.length?
       'Public diagnostics: '+before.reasons.join(', ')+'. Check '+(before.reasons.includes('helper')?'rule.js and probe handling':'solution.js')+' first.':''
-    const instruction=[guide,node.instruction,hints].filter(Boolean).join(' ')
+    const feedback=task.publicProbes && before ? task.publicProbes.filter((_,i)=>before.failed.has('boundary:'+(i+1))) : []
+    const instruction=[guide,node.instruction,hints,feedback.length?'Failed public checks: '+JSON.stringify(feedback):''].filter(Boolean).join(' ')
     const out=await (reviewing?reviewer:solve)(structuredClone({prompt,files:previous,example}),instruction,index,partial)
     const valid=!out.invalidPatch && out.files && typeof out.files==='object' && !Array.isArray(out.files) &&
       Object.keys(out.files).every(k=>Object.hasOwn(files,k) && typeof out.files[k]==='string' && out.files[k].length<=4096)
@@ -101,7 +124,7 @@ export async function trial(flow:Workflow, task:Task, solve:Solve, grade:Grade, 
     return {...out,files:merged}
   },log)
   // Hidden checks never participate in branch selection.
-  const checks=[example,...task.checks]
+  const checks=[example,...(task.publicProbes??[]),...task.checks]
   const results=await grade(run.output.files,checks.map(c=>c[0]))
   let passed=true
   checks.forEach((check,i)=>{

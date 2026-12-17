@@ -4,12 +4,13 @@ import { sortableInput, validateGrader, type Check } from './graders'
 
 export type Virtual = {
   schema: 4; task: string; family: string; split: 'discovery' | 'screen' | 'holdout'
+  publicProbes?:Check[]
   prompt: string; files: Record<string,string>; answer: Record<string,string>; example: Check; checks: Check[]
 }
 
 export function virtualTask(row:Virtual, live=false) {
   const invalid = () => { throw Error('Invalid virtual project: ' + row.task) }
-  if (row.schema!==4 || Object.keys(row).sort().join() !== 'answer,checks,example,family,files,prompt,schema,split,task' ||
+  if (row.schema!==4 || Object.keys(row).filter(k=>k!=='publicProbes').sort().join() !== 'answer,checks,example,family,files,prompt,schema,split,task' ||
       ![row.task,row.family].every(id => typeof id === 'string' && /^[a-z][a-z0-9-]{0,47}$/.test(id)) ||
       harnessTasks.some(t => t.id === row.task) || !['discovery','screen','holdout'].includes(row.split) ||
       typeof row.prompt !== 'string' || !row.prompt.trim() || row.prompt.length > 1000 || JSON.stringify(row).length > 12000) invalid()
@@ -26,14 +27,16 @@ export function virtualTask(row:Virtual, live=false) {
     }
   }
   if (!Array.isArray(example) || example.length !== 2 || !Array.isArray(checks) || !checks.length || checks.length > 12) invalid()
-  for (const check of [example,...checks]) {
+  const {publicProbes}=row
+  if(publicProbes!==undefined && (!Array.isArray(publicProbes)||!publicProbes.length||publicProbes.length>12)) invalid()
+  for (const check of [example,...checks,...(publicProbes??[])]) {
     if (!Array.isArray(check) || ![2,3].includes(check.length)) invalid()
     const [input,expected,grader = 'equals@1'] = check
     const tool = grader === 'fileScope@1' || grader === 'maxToolCalls@1'
     if (!validateGrader(grader,expected,files) || (tool && input !== null) ||
         (!code && !tool && (typeof input !== 'string' || !Object.hasOwn(files,input)))) invalid()
   }
-  return { id:row.task, prompt:row.prompt, files, answer, example, checks }
+  return { id:row.task, prompt:row.prompt, files, answer, example, checks, ...(publicProbes?{publicProbes}:{}) }
 }
 
 export function checkPartitions(rows: Virtual[]) {
@@ -50,7 +53,7 @@ export function checkPartitions(rows: Virtual[]) {
 
 export function validateNewChecks(row:Virtual) {
   const exact:Check[]=[]
-  for(const check of [row.example,...row.checks]) {
+  for(const check of [row.example,...(row.publicProbes??[]),...row.checks]) {
     const [input,expected,grader='equals@1']=check
     if(grader==='sortedPermutation@1' && !sortableInput(input)) throw Error('Expected numeric array for sortedPermutation@1')
     if(grader!=='equals@1' && grader!=='preserves@1') continue

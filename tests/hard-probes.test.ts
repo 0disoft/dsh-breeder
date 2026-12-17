@@ -26,6 +26,8 @@ test('public example alone cannot mask broken boundaries, helper or output type'
   const files={...task.answer,'rule.js':task.files['rule.js'],
     'solution.js':'function solve(x){if(x===null)return null;if(x.probe)return rule(x.probe);if(!x.length)return [];if(x.length===1)throw Error();if(x.length===4)return 1;return [9,2,2]}'}
   const result=await inspectDraft(task,files,grade)
+  const translated=await inspectDraft({...task,prompt:'설명이 변경된 과제'},files,grade)
+  expect(translated.reasons).toEqual(result.reasons)
   expect(result.publicFailed).toBe(false)
   expect(result.reasons.sort()).toEqual(['boundary','file','format','helper','throw'])
   await expect(inspectDraft(task,files,async()=>[])).rejects.toThrow('Incomplete')

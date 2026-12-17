@@ -3,7 +3,7 @@ import { strategies } from './strategy'
 import type { codeTasks } from './code-tasks'
 import type { Usage } from './index'
 
-export type Task = typeof codeTasks[number]
+export type Task = typeof codeTasks[number] & {publicProbes?:import('./graders').Check[]}
 export type Files = Task['files']
 export type ReviewCondition='failure'|'evidence'
 export type Node = {when?:ReviewCondition; kind:'specify'|'inspect'|'hypothesize'|'probe'|'repair'|'finalize'|'solve'|'review'|'test'|'select'; from:number[]; instruction?:string}

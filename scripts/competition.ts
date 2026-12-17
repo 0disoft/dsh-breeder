@@ -1,3 +1,4 @@
+import {runPlan,runUsage} from '../src/run-contract'
 import {validateSavings,savingsDecision,type Savings} from '../src/savings'
 import {expanded} from '../src/expanded-suite'
 import {armIds,armRate,candidate as candidateArm,type ArmId} from '../src/competition-arms'
@@ -64,7 +65,10 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   const estimate={minimum,maximum,outputLimit:2048,holdout:holdout.length,
     warning:holdout.length<8?'독립 과제 8개 미만 · 배포 불가':null}
   if (config && (!Number.isSafeInteger(config.requests) || config.requests<minimum.worker)) throw Error('최소 요청 수 미달 · 역할별 '+minimum.worker+'회 이상 필요')
-  const plan={api:2,selection,contract:workflowContract,simulate,estimate,version,key,legacy,config,seed,adaptive:true,candidates,repeats:2,dataset:fingerprint([discovery,screen,holdout]),extended,custom:!!data&&!extended}
+  const execution=runPlan(extended?'expanded':'competition',{discovery,screen,holdout},config,{
+    worker:config?.worker.model??'fixture',frontier:config?.frontier.model??'fixture',
+    reviewer:config?.reviewer?.model,optimizer:config?.optimizer?.model},!!data&&!extended)
+  const plan={execution,api:2,selection,contract:workflowContract,simulate,estimate,version,key,legacy,config,seed,adaptive:true,candidates,repeats:execution.repeats,dataset:execution.dataset,extended,custom:!!data&&!extended}
   const signature=fingerprint(plan)
   if (config && !approval) return {plan,signature}
   if (config && (signature!==approval || (data && !extended && !sources))) throw Error('Recheck plan and --approve-sources')
@@ -170,15 +174,16 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
     mkdirSync(dir,{recursive:true,mode:0o700})
     reserveHoldouts(dir,holdoutIds,id,!!config.final,!!resume)
   }
-  const result=await arena(holdout,arms,grade,2,config?.parallel??1,verify,config?.caps,(task,arm)=>progress?.("최종 평가 "+arm,task,spent()))
+  const result=await arena(holdout,arms,grade,execution.repeats,config?.parallel??1,verify,config?.caps,(task,arm)=>progress?.("최종 평가 "+arm,task,spent()))
   progress?.('집계',id,spent())
   const currentRate=armRate(result.scores,candidateArm)
   const savings=config?.savings?savingsDecision(result.rows,config.savings):undefined
   const summary={savings,account,shared,spent:spent(),paired:result.paired,matched:config?(account?{calls:result.matched.calls,ms:result.matched.ms}:result.matched):null,id,offline:!config,scores:account?result.scores.map(s=>({...s,perSuccess:null})):result.scores,gap:config?gap(armRate(result.scores,'A'),currentRate,armRate(result.scores,'F')):null}
   const transfer=prior?{project:source?.key,version:prior.plan.version,at:prior.at,
     previousRate:armRate(prior.summary.scores,candidateArm),currentRate,changedModel:prior.plan.config.worker.model!==config?.worker.model || prior.resolved?.worker!==resolved.worker}:null
-  const report={resolved,transfer,lineage:[...lineage,...holdoutIds],at:new Date().toISOString(),format:'breeder-review-v3',plan,signature,summary,search,screening,rows:result.rows,
-    spending:[worker.spending,frontier.spending,reviewer?.spending,optimizer?.spending]}
+  const spending=[worker.spending,frontier.spending,reviewer?.spending,optimizer?.spending]
+  const report={usage:runUsage(execution,spending,shared),resolved,transfer,lineage:[...lineage,...holdoutIds],at:new Date().toISOString(),format:'breeder-review-v3',plan,signature,summary,search,screening,rows:result.rows,
+    spending}
   publishReport(join(root,id+'.json'),report,log)
   if (recover) unlinkSync(path)
   return summary

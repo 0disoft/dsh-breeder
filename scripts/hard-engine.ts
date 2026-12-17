@@ -1,3 +1,4 @@
+import {repeats,hardCaps} from '../src/run-contract'
 import {mkdirSync,writeFileSync,appendFileSync,existsSync} from 'node:fs'
 import {discovery,screen,holdout} from '../src/hard-suite'
 import {trial,branches,cachedGrade,type Grade,type Solve} from '../src/workflow-run'
@@ -90,13 +91,13 @@ export function hardEngine(dir:string,model:Model,spend:Spending,offline=false,s
         materialize({...genome,prompts:genome.prompts.map(()=>'')}),winner]
       const arms=flows.map((flow,i)=>({id:'ABCDE'[i],flow,model:model.model,
         solve:worker,hard:true,cost:()=>account?spend.tokens:spend.cost,adaptive:true}))
-      const caps=account?{calls:4}:{calls:4,usd:0.035}
+      const caps=hardCaps(account)
       const reports=[]
       writeFileSync(log,'',{flag:'wx'})
       for(let i=0;i<holdout.length;i+=4){
         tick('독립 평가',String(i+1))
         const group=await Promise.all(holdout.slice(i,i+4).map(async task=>{
-          const run=await arena([task],arms,evaluate,2,4,undefined,caps)
+          const run=await arena([task],arms,evaluate,repeats.hard,4,undefined,caps)
           record({task:task.id,rows:run.rows})
           console.log(task.id,spend.requests,spend.cost.toFixed(4))
           return run.rows

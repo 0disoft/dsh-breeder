@@ -65,6 +65,7 @@
 <label>세션 작업 지시<input id="wfRequest" maxlength="1000" placeholder="과제 지시문 변경 (선택)"></label><label>개별 과제 JSON (schema 4)<input id="wfTask" type="file" accept=".json"></label></div>
 <div class="row"><label>파일명<input id="wfName" value="solve.js"></label><label>현재 내용<textarea id="wfSource" maxlength="4096" placeholder="function solve(x) { return x }"></textarea></label>
 <label>공개 예시 [입력, 기대값]<input id="wfExample" placeholder="[1,2]"></label>
+<label>추가 공개 검사 (선택)<input id="wfPublic" placeholder="[[0,1]]"></label>
 <label>비공개 검사 목록<input id="wfChecks" placeholder="[[2,3],[3,4]]"></label></div>
 <div class="row"><button id="wfRun">과제 실행 검토</button><button id="wfFailure" hidden>실패 과제를 탐색 사례로 등록</button></div></section>
 <section><h2>외부 평가</h2><div class="row"><label>Harbor reward.json<input type="file" id="wfReward" accept=".json"></label><button id="wfHarbor">외부 점수 확인</button></div><div class="row"><label>Docker 이미지와 파일 JSON<input id="wfPatch" type="file" accept=".json"></label><button id="wfSandbox">격리 실행</button></div></section></div>

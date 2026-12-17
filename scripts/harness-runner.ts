@@ -4,7 +4,7 @@ import { execFile } from 'node:child_process'
 import { join } from 'node:path'
 import { requireDesktop, hostScript } from './desktop'
 import { matches, type Result, type ToolEvent } from '../src/graders'
-import { codeTasks } from '../src/code-tasks'
+import type { Task } from '../src/workflow'
 function child(script: string, payload: object, timeout: number): Promise<any> {
   const args = script === hostScript ? ['--expose-internals', script, '--replay'] : [script]
   return new Promise((resolve, reject) => {
@@ -26,13 +26,13 @@ export async function checkIsolation() {
   const probe = await grade({ 'solution.ts': 'function solve(x:number){return typeof process+typeof fetch === "undefinedundefined" ? x+1 : 0}' }, [1])
   if (probe[0].kind !== 'value' || probe[0].value !== 2) throw Error('Isolation unavailable')
 }
-export async function runHarness(tasks: typeof codeTasks, ids: string[], model?: string, concurrency = 1, spending?: Spending) {
+export async function runHarness(tasks: Task[], ids: string[], model?: string, concurrency = 1, spending?: Spending) {
   const rows = []
   let version: string | undefined
   for (const task of tasks) {
     const names = Object.keys(task.files)
     const instruction = /[.][jt]s$/.test(names[0]) ? 'Edit solve(x). Files share scope in list order, no imports.' : 'Edit the named file. Test input is a filename; JSON is compared as parsed data, other files as text.'
-    const checks = [task.example, ...task.checks]
+    const checks = [task.example,...(task.publicProbes??[]), ...task.checks]
     const originals = checks.filter(check => check[2] === 'preserves@1')
     if (originals.length) {
       const initial = await grade(task.files, originals.map(check => check[0]))

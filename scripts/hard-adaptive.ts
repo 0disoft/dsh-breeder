@@ -1,3 +1,4 @@
+import {repeats} from '../src/run-contract'
 import {appendFileSync, writeFileSync} from 'node:fs'
 import {discovery, screen, holdout} from '../src/hard-suite'
 import {inspectDraft} from '../src/hard-probes'
@@ -98,7 +99,7 @@ export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()
   const validation=await collect('screen',screen,4,gate)
   const search={gate,candidates,train:score(train),validation:score(validation,gate),control:score(validation)}
   writeFileSync(dir+'/search.json',JSON.stringify(search))
-  const rows=await collect('holdout',holdout,4,gate)
+  const rows=await collect('holdout',holdout,repeats.adaptive,gate)
   const counts:Record<string,number>={}
   for(const row of rows) for(const reason of row.reasons) counts[reason]=(counts[reason]??0)+1
   const evidence=score(rows,'evidence')
