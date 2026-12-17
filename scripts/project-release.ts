@@ -14,7 +14,7 @@ import {diagnosticModel} from './hard-service'
 import {executeDraft,metrics,freezePolicy,rankGates} from './hard-adaptive'
 import {grade,checkIsolation} from './harness-runner'
 import type {Progress} from './race-job'
-import {publishReport,reserveHoldouts} from './competition'
+import {publishReport,reserveHoldouts} from './experiment-storage'
 import {version} from '../package.json'
 
 function read(root:string,id:string){
