@@ -9,9 +9,10 @@ import {grade} from './harness-runner'
 import type {Spending} from '../src/spending'
 
 type Signals = {failed:boolean, length:number, branches:number}
-type Gate = {length:number, branches:number}
-export function review(s:Signals, gate:Gate) {
-  return s.failed || s.length >= gate.length || s.branches >= gate.branches
+type Gate = {length:number, branches:number, probes?:true}
+export function review(s:Signals, gate:Gate, flagged?:boolean) {
+  if(gate.probes && typeof flagged!=='boolean') throw Error('Missing public probe decision')
+  return (gate.probes && flagged===true) || s.failed || s.length >= gate.length || s.branches >= gate.branches
 }
 
 const full = materialize({prompts:[''],review:true,routes:[{start:'solve',steps:['review','repair']}]})
@@ -32,8 +33,8 @@ async function pair(task:Task, repeat:number, worker:Solve, grade:Grade, gate?:G
     branches:(code.match(/\b(if|for|while|case|catch)\b|\?|&&|\|\|/g)??[]).length
   }
   // Freeze routing before any private grading. The control always runs, sharing the draft.
-  const selected=gate && review(signals,gate)
   const flagged=reasons.length>0
+  const selected=gate && review(signals,gate,flagged)
   const solve:Solve=async()=>draft
   const always=await trial(full,task,solve,grade,undefined,true,worker,true)
   const base=await trial(single('baseline'),task,solve,grade)
@@ -46,7 +47,7 @@ export function score(rows:Comparison[],gate?:Gate | false | 'evidence') {
   let passed=0,tokens=0,cost=0,reviews=0
   for(const row of rows) {
     if(gate==='evidence' && row.flagged===undefined) throw Error('Missing public probe decision')
-    const use=gate==='evidence'?row.flagged:gate===undefined || (gate!==false && review(row.signals,gate))
+    const use=gate==='evidence'?row.flagged:gate===undefined || (gate!==false && review(row.signals,gate,row.flagged))
     const result=use?row.full:row.base
     if(use) reviews++
     if(result.passed) passed++
@@ -54,6 +55,17 @@ export function score(rows:Comparison[],gate?:Gate | false | 'evidence') {
     cost+=result.cost
   }
   return {gate,passed,tokens,cost,reviews}
+}
+
+export function selectGate(train:Comparison[]){
+  if(!train.length) throw Error('Missing review samples')
+  const thresholds=[180,250,350,500,2049].flatMap(length=>
+    [4,7,10,15,9999].map(branches=>({length,branches})))
+  const gates:Gate[]=[...thresholds,...thresholds.map(g=>({...g,probes:true as const}))]
+  const candidates=gates.map(gate=>({...score(train,gate),gate}))
+    .sort((a,b)=>b.passed-a.passed || a.tokens-b.tokens)
+  const legacyGate=candidates.find(c=>!c.gate.probes)!.gate
+  return {gate:candidates[0].gate,legacyGate,candidates}
 }
 
 export function detection(rows:Pick<Row,'base'|'full'|'selected'|'flagged'>[],key:'selected'|'flagged'){
@@ -91,15 +103,11 @@ export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()
   }
   const train=await collect('search',discovery,adaptiveRounds.discovery)
   finish?.('discovery')
-  const candidates=[180,250,350,500,2049].flatMap(length=>
-    [4,7,10,15,9999].map(branches=>score(train,{length,branches})))
-  const ranked=candidates.sort((a,b)=>b.passed-a.passed || a.tokens-b.tokens)
-  const gate=ranked[0]?.gate
-  if(!gate || gate==='evidence') throw Error('Missing review policy')
-  console.log('winner',ranked[0],'always',score(train))
+  const {gate,legacyGate,candidates}=selectGate(train)
+  console.log('winner',candidates[0],'always',score(train))
   const validation=await collect('screen',screen,adaptiveRounds.screen,gate)
   finish?.('screen')
-  const search={gate,candidates,train:score(train),validation:score(validation,gate),control:score(validation)}
+  const search={gate,legacyGate,candidates,train:score(train),validation:score(validation,gate),control:score(validation)}
   writeFileSync(dir+'/search.json',JSON.stringify(search))
   const rows=await collect('holdout',holdout,adaptiveRounds.holdout,gate)
   const counts:Record<string,number>={}
@@ -115,8 +123,9 @@ export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()
   const conditionalTrials=rows.map(({id,repeat,selected,base,full})=>({
     task:id,repeat,passed:(selected?full:base).passed,tokens:(selected?full:base).tokens
   }))
-  const summary={conditionalTrials,revisions,model,dataset:fingerprint(holdout),count:rows.length,
-    evidence,counts,detection:{legacy:detection(rows,'selected'),evidence:detection(rows,'flagged')},
+  const legacyRows=rows.map(row=>({...row,selected:review(row.signals,legacyGate)}))
+  const summary={legacy:score(rows,legacyGate),conditionalTrials,revisions,model,dataset:fingerprint(holdout),count:rows.length,
+    evidence,counts,detection:{legacy:detection(legacyRows,'selected'),chosen:detection(rows,'selected'),evidence:detection(rows,'flagged')},
     base:score(rows,false),always:score(rows),conditional:score(rows,gate),spend,invalid:invalid()}
   writeFileSync(dir+'/result.json',JSON.stringify(summary,null,2))
   console.log(summary)
