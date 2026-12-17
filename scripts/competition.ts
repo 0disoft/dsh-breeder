@@ -191,7 +191,8 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
     if(config.final && holdoutIds.some(task=>existsSync(join(archive,task)))) throw Error('Final evaluation requires unused tasks')
     reserveHoldouts(dir,holdoutIds,id,!!config.final,!!resume)
   }
-  const result=await arena(holdout,arms,grade,execution.repeats,config?.parallel??1,verify,config?.caps,(task,arm)=>progress?.("최종 평가 "+arm,task,spent()))
+  const holdoutGrade=!config && (extended || !data) ? cachedGrade(grade) : grade
+  const result=await arena(holdout,arms,holdoutGrade,execution.repeats,config?.parallel??1,verify,config?.caps,(task,arm)=>progress?.("최종 평가 "+arm,task,spent()))
   progress?.('집계',id,spent())
   const currentRate=armRate(result.scores,candidateArm)
   const savings=config?.savings?savingsDecision(result.rows,config.savings):undefined
