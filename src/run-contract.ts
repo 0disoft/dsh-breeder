@@ -8,7 +8,7 @@ export const adaptiveRounds={discovery:6,screen:2,holdout:repeats.adaptive} as c
 export const hardCaps=(account:boolean)=>account?{calls:4}:{calls:4,usd:0.035}
 type Config={final?:boolean;account?:boolean;requests:number;cost?:number;caps?:Caps}
 export function runPlan(suite:Suite,sets:{discovery:Task[];screen:Task[];holdout:Task[]},
-  config:Config|undefined,roles:Record<string,string|undefined>,custom=false){
+  config:Config|undefined,roles:Record<string,string|undefined>,custom=false,policy?:string){
   const {discovery,screen,holdout}=sets
   const diagnostic=suite==='hard'||suite==='adaptive'
   const mode=!config?'offline':config.account?'account':'api'
@@ -18,7 +18,7 @@ export function runPlan(suite:Suite,sets:{discovery:Task[];screen:Task[];holdout
   if(!Number.isSafeInteger(requests) || (usd!==null && !Number.isFinite(usd))) throw Error('전체 실행 상한을 확인하세요.')
   // Each pair shares the draft, always reviews it, and may repair it once.
   const pairs=discovery.length*adaptiveRounds.discovery+screen.length*adaptiveRounds.screen+holdout.length*adaptiveRounds.holdout
-  const range=suite==='adaptive' && config?{minimum:2*pairs+2,maximum:3*pairs+2}:undefined
+  const range=suite==='adaptive' && config?{minimum:2*pairs+2-(policy?holdout.length*adaptiveRounds.holdout:0),maximum:3*pairs+2}:undefined
   const budget={pools,requests,usd,range}
   return {
     budget,schema:2,manifests:[discovery,screen,holdout].map(tasks=>tasks.map(t=>({

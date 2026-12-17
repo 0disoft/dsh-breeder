@@ -7,7 +7,7 @@ type Trial={task:string;repeat:number;passed:boolean;exhausted?:boolean;tokens?:
 type Row=Trial & {arm:string}
 type Report={
   format:string
-  plan:{execution:ReturnType<typeof runPlan>;simulate?:boolean;contract?:unknown;config?:{image?:string;controls?:boolean}}
+  plan:{policy?:string;execution:ReturnType<typeof runPlan>;simulate?:boolean;contract?:unknown;config?:{image?:string;controls?:boolean}}
   usage:Usage
   stages?:ReturnType<typeof stageUsage>['stages']
   resolved?:Record<string,string>
@@ -77,6 +77,7 @@ export function compareReports(base:Report,current:Report){
       throw Error('공통 실행 기록이 있는 2.38 이상 보고서를 선택하세요.')
     if(report.plan.execution.mode==='offline') throw Error('오프라인 연습은 실측 비교에서 제외해요.')
   }
+  if(!!base.plan.policy!==!!current.plan.policy) throw Error('실행 결과와 사후 추정치는 비교할 수 없어요.')
   const a=base.plan.execution,b=current.plan.execution
   if(a.suite!==b.suite || a.dataset!==b.dataset || a.repeats!==b.repeats || !isDeepStrictEqual(a.counts,b.counts))
     throw Error('평가 종류, 과제 구성과 반복 수가 같아야 해요.')
@@ -115,7 +116,7 @@ export function compareReports(base:Report,current:Report){
   if(efficiency && !efficiency.excluded){
     const before=efficiency.details.reduce((sum,row)=>sum+row.base,0)
     const after=efficiency.details.reduce((sum,row)=>sum+row.current,0)
-    add(a.suite==='adaptive'?'조건부 정책 추정 토큰':'선발 공정 E 토큰',before,after)
+    add(a.suite==='adaptive'?(base.plan.policy?'조건부 정책 실행 토큰':'조건부 정책 추정 토큰'):'선발 공정 E 토큰',before,after)
   }
   add('전체 요청 (회)',base.usage.calls,current.usage.calls)
   add('전체 토큰',base.usage.tokens,current.usage.tokens)

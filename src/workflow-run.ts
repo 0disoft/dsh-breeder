@@ -1,3 +1,4 @@
+import {isDeepStrictEqual} from 'node:util'
 import {inspectDraft} from './hard-probes'
 import { executeFlow, type Task, type Files, type Workflow, type Output, type Step } from './workflow'
 import { matches, type Result, type Check } from './graders'
@@ -7,7 +8,7 @@ export type Solve = (task:Challenge,instruction:string,index:number,partial?:boo
 export type Grade = (files:Files, inputs:unknown[]) => Promise<Result[]>
 export { branches } from './workflow-plan'
 
-export async function trial(flow:Workflow|import('./graph').Graph, task:Task, solve:Solve, grade:Grade, log?:(step:Step)=>void, adaptive=false, reviewer:Solve=solve,hard=false) {
+export async function trial(flow:Workflow|import('./graph').Graph, task:Task, solve:Solve, grade:Grade, log?:(step:Step)=>void, adaptive=false, reviewer:Solve=solve,hard=false,probes:{input:unknown;value:unknown}[]=[]) {
   const {prompt,files,example} = task
   let calls=0
   const diagnostics:Record<string,number>={}
@@ -25,7 +26,20 @@ export async function trial(flow:Workflow|import('./graph').Graph, task:Task, so
     return []
   }
   async function inspect(result:Files){
-    if(hard) return inspectDraft({id:task.id,prompt,files,example},result,grade)
+    if(hard){
+      const report=await inspectDraft({id:task.id,prompt,files,example},result,grade)
+      if(probes.length){
+        const outputs=await grade(result,probes.map(p=>p.input))
+        if(outputs.length!==probes.length) throw Error('Incomplete evolved probes')
+        for(const [i,probe] of probes.entries()){
+          if(!isDeepStrictEqual(outputs[i],{kind:'value',value:probe.value})){
+            report.failed.add('evolved:'+i)
+            report.reasons.push('evolved:'+i)
+          }
+        }
+      }
+      return report
+    }
     if(task.publicProbes){
       const probes=[example,...task.publicProbes]
       const outputs=await grade(result,probes.map(c=>c[0]))

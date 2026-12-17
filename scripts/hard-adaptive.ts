@@ -1,3 +1,4 @@
+import {graphOf} from '../src/experiment'
 import {extendPool,prepareProbes,probeFailure,probePrompt,type ProbePool} from '../src/evolved-probes'
 import {adaptiveRounds} from '../src/run-contract'
 import {appendFileSync, writeFileSync} from 'node:fs'
@@ -24,7 +25,8 @@ function metrics(passed:boolean, steps:Step[]) {
     cost:steps.reduce((n,s)=>n+(s.usd??0),0)}
 }
 
-async function pair(task:Task, repeat:number, worker:Solve, grade:Grade, checks:Awaited<ReturnType<typeof prepareProbes>>, gate?:Gate) {
+type Checks=Awaited<ReturnType<typeof prepareProbes>>
+async function draftSignals(task:Task,worker:Solve,grade:Grade,checks:Checks) {
   const {prompt,files,example}=task
   const draft=await worker({prompt,files,example},'',0)
   if(!draft.usage) throw Error('Missing usage')
@@ -39,6 +41,11 @@ async function pair(task:Task, repeat:number, worker:Solve, grade:Grade, checks:
   const evolved=await probeFailure(draft.files,checks,grade)
   if(evolved) reasons.push('evolved')
   const flagged=reasons.length>0
+  return {draft,signals,reasons,flagged}
+}
+
+async function pair(task:Task, repeat:number, worker:Solve, grade:Grade, checks:Checks, gate?:Gate) {
+  const {draft,signals,reasons,flagged}=await draftSignals(task,worker,grade,checks)
   const selected=gate && review(signals,gate,flagged)
   const solve:Solve=async()=>draft
   const always=await trial(full,task,solve,grade,undefined,true,worker,true)
@@ -134,7 +141,33 @@ export function detection(rows:Pick<Row,'base'|'full'|'selected'|'flagged'>[],ke
   return {missed,detected,unnecessary,recovered,damaged}
 }
 
-export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()=>number,model='deepseek-flash',tick?:(phase:string,task:string)=>void,evaluate:Grade=grade,finish?:(stage:'discovery'|'screen')=>void,propose?:Solve) {
+export const policies=['quality','economy','balanced','family','evidence'] as const
+export type Policy=typeof policies[number]
+export function freezePolicy(mode:Policy,selection:ReturnType<typeof selectGate>,pool:ProbePool,model:string){
+  const gate:Gate=mode==='quality'?selection.gate:mode==='economy'?selection.economyGate:
+    mode==='evidence'?{evidenceOnly:true}:selection.balancedGate
+  const families:Partial<Record<Family,Gate>>=mode==='family'?selection.families:{}
+  const policy=structuredClone({schema:1,mode,model,gate,families,pool,
+    skip:graphOf(single('baseline')),review:graphOf(full)})
+  return {policy,digest:fingerprint(policy)}
+}
+
+export async function runPolicy(task:Task,repeat:number,worker:Solve,grade:Grade,pack:ReturnType<typeof freezePolicy>){
+  const {policy,digest}=pack
+  if(fingerprint(policy)!==digest) throw Error('Changed review policy')
+  const checks=await prepareProbes(task,policy.pool,grade)
+  const {draft,signals,reasons,flagged}=await draftSignals(task,worker,grade,checks)
+  const family=taskFamily(task.id)
+  const gate=(family && policy.families[family])??policy.gate
+  const selected=review(signals,gate,flagged)
+  const path=selected?policy.review:policy.skip
+  const result=await trial(path,task,async()=>draft,grade,undefined,true,worker,true,checks)
+  const {steps,hash,diagnostics}=result
+  return {task:task.id,repeat,digest,hash,gate,selected,signals,reasons,diagnostics,steps,
+    repaired:steps.some(step=>step.kind==='repair' && !!step.usage),...metrics(result.passed,steps)}
+}
+
+export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()=>number,model='deepseek-flash',tick?:(phase:string,task:string)=>void,evaluate:Grade=grade,finish?:(stage:'discovery'|'screen')=>void,propose?:Solve,mode?:Policy) {
   const log=dir+'/pairs.jsonl'
   writeFileSync(log,'',{flag:'wx'})
   let pool:ProbePool={}
@@ -173,7 +206,30 @@ export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()
   const {gate,legacyGate,economyGate}=selection
   const search={...selection,generations,trainingCount:train.length,validationCount:validation.length,train:score(train),validation:score(validation,gate),
     economyValidation:score(validation,economyGate),control:score(validation)}
-  writeFileSync(dir+'/search.json',JSON.stringify(search))
+  const pack=mode?freezePolicy(mode,selection,pool,model):undefined
+  writeFileSync(dir+'/search.json',JSON.stringify({...search,pack}))
+  if(pack){
+    const conditionalTrials=[]
+    for(const task of holdout){
+      tick?.('독립 평가',task.id)
+      for(let repeat=0;repeat<adaptiveRounds.holdout;repeat++){
+        const row=await runPolicy(task,repeat,worker,evaluate,pack)
+        appendFileSync(log,JSON.stringify({name:'holdout',...row})+'\n')
+        conditionalTrials.push(row)
+      }
+    }
+    const conditional={passed:0,reviews:0,repairs:0,tokens:0,cost:0}
+    for(const row of conditionalTrials){
+      conditional.passed+=Number(row.passed)
+      conditional.reviews+=Number(row.selected)
+      conditional.repairs+=Number(row.repaired)
+      conditional.tokens+=row.tokens
+      conditional.cost+=row.cost
+    }
+    const result={mode,model,digest:pack.digest,count:conditionalTrials.length,conditional,conditionalTrials,invalid:invalid()}
+    writeFileSync(dir+'/result.json',JSON.stringify(result))
+    return
+  }
   const rows=await collect('holdout',holdout,adaptiveRounds.holdout,gate)
   const counts:Record<string,number>={}
   for(const row of rows) for(const reason of row.reasons) counts[reason]=(counts[reason]??0)+1

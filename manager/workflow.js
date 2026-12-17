@@ -63,6 +63,8 @@ export function workflowPanel({ $, api, bind, toast, download }) {
   }
   let demo = true
   const suite=$('wfSuite')
+  const reviewMode=$('wfReview')
+  const reviewNames={quality:'품질',economy:'가성비',balanced:'균형',family:'유형별',evidence:'공개 검사 전용'}
   const policy=$('wfPolicy')
   policy.onchange=()=>{
     $('wfTolerance').hidden=policy.value!=='balanced'
@@ -78,6 +80,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
   }
   $('wfRelease').onchange=releaseFields
   function displaySuite(){
+    $('wfReviewBox').hidden=suite.value!=='adaptive'
     $('wfSelection').hidden=suite.value==='adaptive'
     const diagnostic=suite.value==='hard'||suite.value==='adaptive'
     form.hidden=demo || diagnostic
@@ -86,9 +89,10 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     $('wfFlashPicker').hidden=!account
     $('wfPrice').hidden=account
     $('wfDiagnosticInfo').textContent=(account?'계정 Flash':'deepseek-flash · 100만 토큰당 입력 $0.30, 출력 $1.20')+
-      (suite.value==='hard'?' · 후보 16개, 30과제 × 5개 공정 × 2회':' · 조건 51개 · 2세대 탐색 48건 · 중간 검증 8건 · 검사 생성 2회 · 독립 30과제 × 4회 · 첫 풀이 공유')+' · 배포 제외'
+      (suite.value==='hard'?' · 후보 16개, 30과제 × 5개 공정 × 2회':' · 조건 51개 · 2세대 탐색 48건 · 중간 검증 8건 · 검사 생성 2회 · 독립 30과제 × 4회 · '+(reviewMode.value?'선택 정책 실행':'첫 풀이 공유'))+' · 배포 제외'
     $('wfMode').hidden=diagnostic && !demo
   }
+  reviewMode.onchange=displaySuite
   suite.onchange=displaySuite
   let failedTask
   bind('wfFailure',async ()=>{
@@ -202,6 +206,17 @@ export function workflowPanel({ $, api, bind, toast, download }) {
       }
       if(plan.suite==='adaptive'){
         const rule=g=>g.evidenceOnly?'공개 검사 실패만':(g.probes?'확장 공개 검사 실패 또는 ':'')+'기본 검사 실패 또는 출력 '+g.length+'토큰 이상 또는 분기 '+g.branches+'개 이상'
+        if(plan.policy){
+          const row=data.conditional
+          const pack=search.pack.policy
+          lines.push(reviewNames[plan.policy]+' 공정 실행 · '+rule(pack.gate))
+          for(const [name,gate] of Object.entries(pack.families)) lines.push(name+' · '+rule(gate))
+          show('독립 평가',row.passed,data.count,row.tokens,row.reviews)
+          lines.push('검토 생략 '+(data.count-row.reviews)+'회 · 추가 수정 '+row.repairs+'회')
+          if(!plan.offline) lines.push('독립 평가 '+row.tokens+' 토큰 · 모델 호출 '+(data.count+row.reviews+row.repairs)+'회')
+          output.textContent=lines.join('\n')
+          return
+        }
         lines.push('품질 기준 · '+rule(search.gate),
           '중간 검증 '+search.validation.passed+'/'+(search.validationCount??4)+' · 같은 첫 풀이를 공유한 비교')
         for(const g of search.generations??[]) lines.push(g.generation+'세대 · 탐색 '+g.samples+'건 · 생성 검사 실패 '+g.detected+'건 · '+rule(g.gate))
@@ -337,10 +352,11 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     if(mode!=='quality' && !field.reportValidity()) return
     const selection=mode==='quality'?{mode}:{mode,percent:+field.value}
     if(suite.value && suite.value!=='expanded'){
-      if(demo) return execute('race',{selection,suite:suite.value,simulate:$('simulate').checked})
+      const policy=suite.value==='adaptive'?reviewMode.value||undefined:undefined
+      if(demo) return execute('race',{selection,policy,suite:suite.value,simulate:$('simulate').checked})
       if(!$('wfLimit').reportValidity() || (!account && !$('wfBudget').reportValidity())) return
       if(account && !$('wfFlash').value) throw Error('계정에서 사용 가능한 Flash 모델이 없어요.')
-      return execute('race',{selection,suite:suite.value,config:{account,model:account?$('wfFlash').value:'deepseek-flash',
+      return execute('race',{selection,policy,suite:suite.value,config:{account,model:account?$('wfFlash').value:'deepseek-flash',
         requests:+$('wfLimit').value,cost:account?undefined:+$('wfBudget').value}})
     }
     if (demo) return execute('race',{selection,suite:suite.value,simulate:$('simulate').checked})
@@ -386,7 +402,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
       }
       const efficiency=result.efficiency
       if(efficiency){
-        lines.push(result.suite==='adaptive'?'조건부 정책 추정 토큰 · 반복 합계':'선발 공정 E 토큰 · 반복 합계')
+        lines.push(result.suite==='adaptive'?'조건부 정책 토큰 · 반복 합계':'선발 공정 E 토큰 · 반복 합계')
         if(efficiency.excluded) lines.push('기록 부족 또는 예산 초과로 '+efficiency.excluded+'개 과제 제외')
         for(const row of efficiency.details){
           lines.push(row.task+' · '+row.base+' → '+row.current+' 토큰 ('+(row.delta>0?'+':'')+row.delta+') · 통과 '+row.baseWins+' → '+row.current+'회')

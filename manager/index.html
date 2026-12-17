@@ -9,7 +9,12 @@
 <nav><button data-tab="overview" aria-pressed="true">개요</button><button data-tab="workflow">진화 공정</button><button data-tab="experiment">실험</button><button data-tab="strategies">전략</button><button data-tab="cases">평가 사례</button><button data-tab="settings">설정</button></nav>
 <div class="tab" id="workflow" hidden>
 <section><div class="row"><h2>공정 경쟁</h2><button id="wfDemo">단일 과제 연습</button></div>
-<div class="row"><label>평가 방식<select id="wfSuite"><option value="">기본 경쟁 · 등록한 사용자 과제 우선</option><option value="expanded">확장 평가 100개 · 배포 제외</option><option value="hard">Hard v1 · 고난도 공정 평가</option><option value="adaptive">Hard v1 · 조건부 검토 비교</option></select></label></div>
+<div class="row"><label>평가 방식<select id="wfSuite"><option value="">기본 경쟁 · 등록한 사용자 과제 우선</option><option value="expanded">확장 평가 100개 · 배포 제외</option><option value="hard">Hard v1 · 고난도 공정 평가</option><option value="adaptive">Hard v1 · 조건부 검토</option></select></label>
+<label id="wfReviewBox" hidden>독립 평가<select id="wfReview">
+<option value="">전체 검토 후 정책별 추정 비교</option><option value="quality">품질 공정 실행</option>
+<option value="economy">가성비 공정 실행</option><option value="balanced">균형 공정 실행</option>
+<option value="family">유형별 공정 실행</option><option value="evidence">공개 검사 전용 공정 실행</option>
+</select></label></div>
 <div class="row" id="wfSelection"><label>선발 정책<select id="wfPolicy"><option value="quality">품질 우선</option><option value="balanced">균형</option><option value="economy">절약</option></select></label>
 <label hidden id="wfTolerance">최고 성공률 대비 허용 차이(%p)<input id="wfDelta" type="number" min="0" max="100" step="any" value="5" required></label>
 <label hidden id="wfFloor">최소 성공률(%)<input id="wfMinimum" type="number" min="0" max="100" step="any" value="75" required></label></div>

@@ -58,8 +58,8 @@ export function hardEngine(dir:string,model:Model,spend:Spending,offline=false,s
   }
   const worker=solver(),suggest=solver(true),propose=offline?undefined:solver('probes')
   const dataset=fingerprint([...discovery,...screen])
-  return async (action:'search'|'evaluate'|'adaptive')=>{
-    if(action==='adaptive') return adaptive(dir,worker,spend,()=>invalid,model.model,tick,evaluate,finish,propose)
+  return async (action:'search'|'evaluate'|'adaptive',mode?:import('./hard-adaptive').Policy)=>{
+    if(action==='adaptive') return adaptive(dir,worker,spend,()=>invalid,model.model,tick,evaluate,finish,propose,mode)
     const searchMode=action==='search'
     const path=dir+'/'+action+'.json'
     if(existsSync(path))throw Error('Already completed')
