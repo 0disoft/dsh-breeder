@@ -1,3 +1,4 @@
+import {applyPolicy,projectRelease} from './project-release'
 import {checkEvidence,graphOf} from '../src/experiment'
 import {recommend,type Observation} from '../src/workflow-routing'
 import {savingsDecision} from '../src/savings'
@@ -136,12 +137,24 @@ export async function rollout(root:string,key:string,legacy:Workflow,action:stri
       return 'Restored legacy workflow'
     }
     const id=action==='deploy'?arg:state.id
-    const report=loadReport(root,id,key,false,true)
-    const dataset=validationPlan(storage(false),key)
-    if (!dataset || fingerprint([dataset.discovery,dataset.screen,dataset.holdout])!==report.plan.dataset) throw Error('Dataset changed')
-    if (compile(legacy)!==compile(report.plan.legacy)) throw Error('Baseline changed')
-    const flow=report.graphs[report.plan.experiment.candidate]
-    if (state.percent && action!=='deploy' && state.graphHash!==compile(flow)) throw Error('Changed workflow')
+    let release
+    try {
+      release=projectRelease(root,key,id,legacy)
+      if(action!=='deploy' && state.projectSource && !release) throw Error('Missing project release')
+    } catch(error) {
+      if(action!=='deploy' && state.percent && state.projectSource)
+        save({...state,percent:0,recheck:{id,reason:'재검증 조건 변경',at:Date.now()}})
+      throw error
+    }
+    const report=release??loadReport(root,id,key,false,true)
+    if(!release){
+      const dataset=validationPlan(storage(false),key)
+      if (!dataset || fingerprint([dataset.discovery,dataset.screen,dataset.holdout])!==report.plan.dataset) throw Error('Dataset changed')
+      if (compile(legacy)!==compile(report.plan.legacy)) throw Error('Baseline changed')
+    }
+    const flow=release?release.policy:report.graphs[report.plan.experiment.candidate]
+    const graphHash=release?fingerprint(flow):compile(flow)
+    if (state.percent && action!=='deploy' && state.graphHash!==graphHash) throw Error('Changed workflow')
     const config=report.plan.config
     if (action==='deploy') {
       if(blockedRuns(state).includes(id)) throw Error('중단된 공정은 새 실험으로 재검증하세요.')
@@ -151,7 +164,7 @@ export async function rollout(root:string,key:string,legacy:Workflow,action:stri
       const signature=fingerprint(plan)
       if (!confirmation) return {plan,signature}
       if (signature!==confirmation) throw Error('Review deployment again')
-      save({api:3,id,percent,graphHash:compile(flow),history:[],samples:state.id===id?state.samples:[],advice:state.id===id?state.advice:[],evidence:plan.evidence,previous:state.percent?{...state,previous:undefined}:undefined})
+      save({api:3,id,percent,graphHash,projectSource:release?.plan.source,history:[],samples:state.id===id?state.samples:[],advice:state.id===id?state.advice:[],evidence:plan.evidence,previous:state.percent?{...state,previous:undefined}:undefined})
       return {percent}
     }
     if (!state.percent || state.evidence!==fingerprint(report)) throw Error('No active workflow')
@@ -161,7 +174,7 @@ export async function rollout(root:string,key:string,legacy:Workflow,action:stri
     const candidate=compare||parseInt(fingerprint([id,task.id]).slice(0,8),16)%100<state.percent
     const selected=candidate?flow:legacy
     const model=config.worker
-    const plan={key,id,route,candidate,account:config.account,compare,baseline:compare?compile(legacy):undefined,image:config.image,percent:state.percent,model,reviewer:config.reviewer,flow:compile(selected),task:fingerprint(task),cost:config.cost,requests:config.requests}
+    const plan={key,id,route,candidate,account:config.account,compare,baseline:compare?compile(legacy):undefined,image:config.image,percent:state.percent,model,reviewer:config.reviewer,flow:candidate?graphHash:compile(legacy),projectSource:release?.plan.source,task:fingerprint(task),cost:config.cost,requests:config.requests}
     const signature=fingerprint(plan)
     if (!confirmation) return {plan,signature}
     if (signature!==confirmation || consent!=='--approve-sources') throw Error('Confirm task and sources')
@@ -172,11 +185,16 @@ export async function rollout(root:string,key:string,legacy:Workflow,action:stri
       const seen={...report.resolved}
       const worker=trackModel('worker',seen,client(model,spending))
       const reviewer=reviewSpend && trackModel('reviewer',seen,client(config.reviewer,reviewSpend))
-      const result=await trial(selected,task,worker,grade,undefined,true,reviewer)
+      const result=release&&candidate?await applyPolicy(task,worker,flow):
+        await trial(selected,task,worker,grade,undefined,true,reviewer)
       if (config.image && result.passed) result.passed=(await sandbox(config.image,result.artifact)).passed
       if (compare) {
         const baseline=await trial(legacy,task,worker,grade)
         if(config.image && baseline.passed) baseline.passed=(await sandbox(config.image,baseline.artifact)).passed
+        if(release && baseline.passed && !result.passed) {
+          save({...state,percent:0,recheck:{id,reason:'기존 공정 통과 · 정책 실패',at:Date.now()}})
+          return {route,baseline,candidate:result,spending,recheck:true}
+        }
         return {route,baseline,candidate:result,spending,reviewSpend}
       }
       if (candidate) {
@@ -185,18 +203,22 @@ export async function rollout(root:string,key:string,legacy:Workflow,action:stri
         state.samples=samples
         state.advice=recommend(samples,!!config.account)
         state.history.push(result.passed)
+        if(release && state.advice.length){
+          save({...state,percent:0,recheck:{id,reason:state.advice.join(' · '),at:Date.now()}})
+          return {route,id,projectSource:state.projectSource,candidate,percent:0,recheck:true,spending,...result}
+        }
         if (state.history.slice(-5).filter((v:boolean)=>!v).length>=2) state.percent=0
         if(!state.percent) {
-          const fallback=state.previous?.id!==id?state.previous:undefined
+          const fallback=!release && state.previous?.id!==id?state.previous:undefined
           save({...fallback??state,recheck:{id,reason:'최근 5회 중 2회 실패',at:Date.now()}})
-          return {route,id,candidate,percent:fallback?.percent??0,recheck:true,spending,reviewSpend,...result}
+          return {route,id,projectSource:state.projectSource,candidate,percent:fallback?.percent??0,recheck:true,spending,reviewSpend,...result}
         }
         save(state)
       }
       return {route,id,advice:state.advice,candidate,percent:state.percent,spending,reviewSpend,...result}
     } catch(error) {
       if(error instanceof ModelChange) save({...state,percent:0,recheck:{id,reason:'응답 모델 변경',at:Date.now()}})
-      else if (candidate && !compare) save({...state,percent:0,recheck:{id,reason:'실행 오류',at:Date.now()}})
+      else if (release || (candidate && !compare)) save({...state,percent:0,recheck:{id,reason:'실행 오류',at:Date.now()}})
       throw error
     }
   } finally {unlinkSync(path+'.lock')}

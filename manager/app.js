@@ -387,6 +387,7 @@ api('launch').then(({path,type,request,mode,linked})=>{
     if (request) {
       $('wfRequest').value=request
       $('wfAction').value=mode
+      $('wfAutoRoute').checked=mode==='run'||mode==='compare'
       $('env').value=linked?'account':'live'
     }
     perform(()=>openProject('workflow'))

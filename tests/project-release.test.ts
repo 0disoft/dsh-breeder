@@ -1,0 +1,94 @@
+import {test,expect,spyOn} from 'bun:test'
+import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {projectPolicy} from '../scripts/project-policy'
+import {projectRelease,releaseSummary,revalidate} from '../scripts/project-release'
+import {rollout} from '../scripts/rollout'
+import {single,fingerprint} from '../src/workflow'
+import type {Virtual} from '../src/virtual'
+
+function task(i:number,split:Virtual['split']='holdout'):Virtual{
+  const name='file'+i+'.txt'
+  return {schema:4,task:'edit-'+i,family:'family-'+i,split,prompt:'Edit '+String.fromCharCode(65+i),
+    files:{[name]:'start '+String.fromCharCode(65+i)},answer:{[name]:'done'},
+    example:[name,'done'],checks:[[name,'don','contains@1']]}
+}
+test('project release rejects ties, insufficient gains and paired regressions',()=>{
+  const ok={passed:true,tokens:12,cost:0}
+  const bad={...ok,passed:false}
+  const rows=Array.from({length:8},(_,i)=>({task:String(i),baseline:i<4?bad:ok,candidate:ok}))
+  expect(releaseSummary(rows).eligible).toBeFalse()
+  rows[4].baseline=bad
+  expect(releaseSummary(rows).eligible).toBeTrue()
+  rows[7].candidate=bad
+  expect(releaseSummary(rows).eligible).toBeFalse()
+})
+
+test('project revalidation, staged activation, comparison, rollback and model drift',async()=>{
+  const root=mkdtempSync(join(tmpdir(),'project-release-'))
+  const key='project'
+  const legacy=single('boundary')
+  const config={model:'deepseek-flash',cost:1,requests:40}
+  const fresh=Array.from({length:8},(_,i)=>task(i+3))
+  let model='flash-fixture'
+  const previous=process.env.DEEPSEEK_API_KEY
+  const mock=spyOn(globalThis,'fetch').mockImplementation(Object.assign(async(_url:Parameters<typeof fetch>[0],init?:Parameters<typeof fetch>[1])=>{
+    const {messages}=JSON.parse(String(init?.body))
+    const {files}=JSON.parse(messages[1].content)
+    const content=JSON.stringify({[Object.keys(files)[0]]:messages[0].content.includes('boundary values')?'bad':'done'})
+    return Response.json({model,choices:[{message:{content}}],usage:{prompt_tokens:10,completion_tokens:5}})
+  },{preconnect:fetch.preconnect}))
+  process.env.DEEPSEEK_API_KEY='fixture'
+  try{
+    const train=[task(0,'discovery'),task(1,'screen'),task(2)]
+    const preview=await projectPolicy(root,key,train,config)
+    const trained=await projectPolicy(root,key,train,config,preview.signature,true)
+    if(!trained.id) throw Error('Missing package')
+    const id=trained.id
+    await expect(revalidate(root,key,legacy,id,[task(2),...fresh],config)).rejects.toThrow('중복')
+    const check=await revalidate(root,key,legacy,id,fresh,config)
+    await expect(revalidate(root,key,legacy,id,fresh,config,check.signature,false)).rejects.toThrow('승인')
+    await expect(revalidate(root,key,legacy,id,[task(12),...fresh],config,check.signature,true)).rejects.toThrow('승인')
+    const result=await revalidate(root,key,legacy,id,fresh,config,check.signature,true)
+    if(!result.id) throw Error('Missing release')
+    const run=result.id
+    await expect(revalidate(root,key,legacy,id,fresh,config)).rejects.toThrow('중복')
+    expect(projectRelease(root,key,run,legacy).summary.wins).toBe(8)
+    expect(()=>projectRelease(root,key,run,single('baseline'))).toThrow()
+    const deploy=async()=>{
+      const plan=await rollout(root,key,legacy,'deploy',run)
+      if(typeof plan==='string'||!('signature' in plan)) throw Error('Missing approval')
+      return rollout(root,key,legacy,'deploy',run,plan.signature)
+    }
+    const execute=async(action:string,row:Virtual)=>{
+      const plan=await rollout(root,key,legacy,action,'',undefined,undefined,row)
+      if(typeof plan==='string'||!('signature' in plan)) throw Error('Missing task approval')
+      return rollout(root,key,legacy,action,'',plan.signature,'--approve-sources',row)
+    }
+    expect(await deploy()).toEqual({percent:5})
+    await expect(deploy()).rejects.toThrow('five')
+    expect(await execute('compare',task(15))).toMatchObject({candidate:{passed:true},baseline:{passed:false}})
+    await rollout(root,key,legacy,'rollback','')
+    expect(await deploy()).toEqual({percent:5})
+    let i=0
+    for(let j=0;j<5;j++){
+      while(parseInt(fingerprint([run,'edit-'+i]).slice(0,8),16)%100>=5) i++
+      expect(await execute('run',task(i++))).toMatchObject({candidate:true,passed:true})
+    }
+    expect(await deploy()).toEqual({percent:20})
+    model='changed'
+    await expect(execute('compare',task(16))).rejects.toThrow('모델')
+    const state=JSON.parse(readFileSync(join(root,'deployment.json'),'utf8'))
+    expect(state.percent).toBe(0)
+    expect(state.recheck.id).toBe(run)
+    await expect(deploy()).rejects.toThrow('중단')
+    writeFileSync(join(root,run+'.release'),'invalid')
+    expect(()=>projectRelease(root,key,run,legacy)).toThrow()
+  }finally{
+    mock.mockRestore()
+    if(previous===undefined) delete process.env.DEEPSEEK_API_KEY
+    else process.env.DEEPSEEK_API_KEY=previous
+    rmSync(root,{recursive:true,force:true})
+  }
+},60000)

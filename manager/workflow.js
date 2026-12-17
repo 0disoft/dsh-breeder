@@ -153,13 +153,13 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     }
   })
   async function list(selected = runs.value) {
-    const { key, runs: ids, archived=[], stopped=[], diagnostics=[], deployment, pending, adaptivePending=[], environment } = await call('status')
+    const { key, runs: ids, archived=[], stopped=[], diagnostics=[], releases=[], deployment, pending, adaptivePending=[], environment } = await call('status')
     restoredId=''
     $('wfRemaining').textContent=''
     $('wfContinue').replaceChildren(new Option('새 실험',''),...adaptivePending.map(id=>new Option(id,id)))
     $('wfResume').replaceChildren(new Option('새 실험',''),...pending.map(id=>new Option(id,id)))
     $('wfKey').textContent = environment.platform+' · Bun '+environment.bun+' · 하네스 '+(environment.desktop?'감지':'미감지')+' · Docker '+(environment.docker?'감지':'미감지')+' · 프로젝트 키 '+key
-    runs.replaceChildren(...ids.map(id => new Option((archived.includes(id)?'v2 · ':stopped.includes(id)?'중간 탈락 · ':diagnostics.includes(id)?'진단 · ':'')+id, id)))
+    runs.replaceChildren(...ids.map(id => new Option((archived.includes(id)?'v2 · ':stopped.includes(id)?'중간 탈락 · ':releases.includes(id)?'정책 재검증 · ':diagnostics.includes(id)?'진단 · ':'')+id, id)))
     if (!ids.length) runs.add(new Option('저장된 기록 없음', ''))
     if (ids.includes(selected)) runs.value = selected
     for (const id of ['wfReport','wfDeploy','wfExport']) $(id).disabled = !ids.length
@@ -171,10 +171,11 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     base.onchange=clearDiff
     runs.onchange=()=>{
       clearDiff()
+      $('wfValidate').disabled=archived.includes(runs.value)||!diagnostics.includes(runs.value)
       $('wfReplay').disabled=archived.includes(runs.value)||!diagnostics.includes(runs.value)
       $('wfDeploy').disabled=!ids.length || archived.includes(runs.value) || stopped.includes(runs.value) || diagnostics.includes(runs.value)
       const previous=base.value
-      const options=ids.filter(id=>id!==runs.value && archived.includes(id)===archived.includes(runs.value) && !stopped.includes(id) && diagnostics.includes(id)===diagnostics.includes(runs.value))
+      const options=ids.filter(id=>!releases.includes(id)&&!releases.includes(runs.value)&&id!==runs.value && archived.includes(id)===archived.includes(runs.value) && !stopped.includes(id) && diagnostics.includes(id)===diagnostics.includes(runs.value))
       base.replaceChildren(...options.map(id=>new Option(id,id)))
       if(options.includes(previous)) base.value=previous
       base.disabled=$('wfDiff').disabled=!options.length || stopped.includes(runs.value)
@@ -191,6 +192,15 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     if(deployment?.recheck){
       $('wfDeployment').textContent+=' · 재검증 필요 · '+deployment.recheck.reason
       $('wfRecheck').onclick=()=>selectSeed(key,deployment.recheck.id)
+    }
+    if(deployment?.projectSource && deployment.recheck){
+      $('wfRecheck').onclick=()=>{
+        runs.value=deployment.projectSource
+        runs.onchange()
+        suite.value='project'
+        displaySuite()
+        $('wfFresh').focus()
+      }
     }
     $('wfRollback').disabled = !deployment?.percent
     const auto=$('wfAutoRoute')
@@ -236,6 +246,17 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     const labels={restored:'재개 전 누적',discovery:'탐색',screen:'중간 검증',holdout:'독립 평가'}
     const stageLines=usageLine?Object.entries(result.stages??{}).map(([stage,row])=>
       labels[stage]+' · '+row.calls+'회 · '+row.tokens+' 토큰'+(row.usd==null?'':' · $'+row.usd.toFixed(6))):[]
+    if(result.format==='breeder-project-release-v1'){
+      $('wfTable').hidden=true
+      const s=result.summary
+      const line=(name,row)=>name+' · '+row.passed+'/'+s.count+' 통과 · 성공당 '+(row.perPass?.toFixed(1)??'—')+' 토큰'+
+        (result.usage.usd==null||row.costPerPass==null?'':' · 성공당 $'+row.costPerPass.toFixed(6))
+      output.textContent=[s.eligible?'재검증 통과 · 적용 승인 필요':'재검증 미통과',
+        line('기존 공정',s.baseline),line('프로젝트 정책',s.candidate),
+        '개선 '+s.wins+'건 · 퇴행 '+s.losses+'건 · 통과 조건은 개선 5건 이상, 퇴행 0건',
+        '원본 '+result.plan.source,usageLine].join('\n')
+      return
+    }
     if(result.format==='breeder-project-v1'){
       $('wfTable').hidden=true
       const pack=result.package
@@ -409,7 +430,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
         $('wfFailure').hidden=!failedTask
       }
       await list(result.id)
-      if(operation==='run' && result.route && (result.recheck || result.advice?.length)){
+      if(operation==='run' && !result.projectSource && result.route && (result.recheck || result.advice?.length)){
         $('wfRecheck').hidden=false
         $('wfRecheck').textContent=result.route.scope+' 공정을 재검증 후보로 선택'
         $('wfRecheck').onclick=()=>selectSeed(result.route.key,result.id)
@@ -519,6 +540,20 @@ export function workflowPanel({ $, api, bind, toast, download }) {
   bind('wfMigrate',()=>execute('migrate'))
   bind('wfRefresh',()=>list())
   bind('wfExport',async ()=>download(await call('report',{id:runs.value}),runs.value+'.json'))
+  bind('wfValidate',async ()=>{
+    if(suite.value!=='project'){
+      suite.value='project'
+      displaySuite()
+      $('wfLimit').focus()
+      throw Error('프로젝트 맞춤 검토의 모델과 실행 상한을 확인한 뒤 재검증하세요.')
+    }
+    if(!$('wfFresh').files.length) throw Error('새 독립 과제 JSON을 선택하세요.')
+    if(!$('wfLimit').reportValidity() || (!account && !$('wfBudget').reportValidity())) return
+    const revalidate=runs.value
+    const cases=await file('wfFresh')
+    return execute('race',{suite:'project',revalidate,cases,config:{account,
+      model:account?$('wfFlash').value:'deepseek-flash',requests:+$('wfLimit').value,cost:account?undefined:+$('wfBudget').value}})
+  })
   bind('wfDeploy',()=>execute('deploy',{id:runs.value}))
   bind('wfRollback',()=>confirm('공정 적용을 중지할까요?') && execute('rollback'))
   bind('wfRun',async ()=>{
@@ -562,7 +597,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     form.hidden = $('wfLive').hidden = demo
     $('wfMode').textContent = demo ? '고정 정답으로 실행 · 유료 호출 없음' : account?'계정 사용량이 차감될 수 있어요. 요청 수는 역할별로 제한하며 후보 비용은 토큰으로 비교해요.':'입력한 요청 수와 금액은 각 역할에 따로 적용됩니다.'
     displaySuite()
-    $('wfPublic').value = $('wfTask').value = $('wfPatch').value = output.textContent = ''
+    $('wfFresh').value = $('wfPublic').value = $('wfTask').value = $('wfPatch').value = output.textContent = ''
     $('wfTable').hidden = true
     await list('')
   }

@@ -69,7 +69,7 @@ export async function projectPolicy(root:string,key:string,cases:(Virtual|Bundle
     baseline:holdout.filter(r=>r.base.passed).length,reviews:holdout.filter(r=>r.decision?.selected).length}
   const policy={schema:1,version,key,id,enabled:false,deployable:false,mode:execution.mode,
     dataset:execution.dataset,grader:'quickjs@3',policy:pack.policy,
-    checks:Object.values(sets).flat().map(t=>({id:t.id,example:t.example,probes:t.publicProbes,privateHash:fingerprint(t.checks)})),
+    checks:Object.values(sets).flat().map(t=>({id:t.id,example:t.example,probes:t.publicProbes,privateHash:fingerprint(t.checks),promptHash:fingerprint(t.prompt.trim()),filesHash:fingerprint(t.files)})),
     validation,evidence:fingerprint([signature,discovery,screen,holdout])}
   const report={api:3,kind:'diagnostic',format:'breeder-project-v1',id,plan,signature,stages,
     usage:runUsage(execution,[spending]),discovery,screen,holdout,package:{...policy,digest:fingerprint(policy)}}

@@ -74,6 +74,7 @@
 <div class="scroll"><table id="wfTable" hidden><thead><tr><th>실험군</th><th>모델</th><th>성공률</th><th>성공당 USD</th><th>회귀율</th><th>P95 ms</th><th>성공당 토큰</th><th>기본 대비 차이 · 95% 구간</th></tr></thead><tbody id="wfScores"></tbody></table></div>
 <pre id="wfResult"></pre></section>
 <section id="wfLive" hidden><h2>공정 적용</h2><p id="wfDeployment"></p><button id="wfRecheck" hidden>재검증 후보로 선택</button>
+<div class="row"><label>새 독립 과제 JSON (holdout 8~256개)<input type="file" id="wfFresh" accept=".json"></label><button id="wfValidate">선택한 프로젝트 정책 재검증</button></div>
 <div class="row"><button id="wfDeploy">선택한 공정 적용 검토</button><button class="danger" id="wfRollback">공정 적용 중지</button>
 </div>
 <div class="row"><label><input type="checkbox" id="wfAutoRoute">요청에서 작업 유형을 판별해 배포 공정 선택</label><label>처리 방식<select id="wfAction"><option value="run">배포 비율에 따라 실행</option><option value="compare">기존·선발 공정 비교</option><option value="verify">현재 파일 로컬 검증</option></select></label>

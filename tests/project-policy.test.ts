@@ -4,6 +4,8 @@ import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {projectSets,projectPolicy} from '../scripts/project-policy'
 import {fingerprint} from '../src/workflow'
+import {revalidate} from '../scripts/project-release'
+import {single} from '../src/workflow'
 import {loadReport} from '../scripts/rollout'
 
 const cases=JSON.parse(JSON.stringify([
@@ -42,6 +44,7 @@ test('offline mixed project saves a nondeployable policy excluding private answe
     expect(report.usage.calls).toBe(0)
     expect(raw).not.toContain('[12345,24690]')
     expect(pack.enabled).toBe(false)
+    await expect(revalidate(root,'demo',single('baseline'),result.id,cases,{model:'deepseek-flash',requests:30,cost:1})).rejects.toThrow('온라인')
     expect(()=>loadReport(root,result.id,'demo',false,true)).toThrow()
   }finally{rmSync(root,{recursive:true})}
 },20000)
