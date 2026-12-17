@@ -1,7 +1,7 @@
 import {appendFileSync, writeFileSync} from 'node:fs'
 import {discovery, screen, holdout} from '../src/hard-suite'
 import {matches} from '../src/graders'
-import {trial, type Solve} from '../src/workflow-run'
+import {trial, type Grade, type Solve} from '../src/workflow-run'
 import {materialize} from '../src/workflow-plan'
 import {single, fingerprint, type Task, type Step} from '../src/workflow'
 import {grade} from './harness-runner'
@@ -19,7 +19,7 @@ function metrics(passed:boolean, steps:Step[]) {
     cost:steps.reduce((n,s)=>n+(s.usd??0),0)}
 }
 
-async function pair(task:Task, repeat:number, worker:Solve, gate?:Gate) {
+async function pair(task:Task, repeat:number, worker:Solve, grade:Grade, gate?:Gate) {
   const {prompt,files,example}=task
   const draft=await worker({prompt,files,example},'',0)
   if(!draft.usage) throw Error('Missing usage')
@@ -52,15 +52,16 @@ export function score(rows:Row[],gate?:Gate | false) {
   return {gate,passed,tokens,cost,reviews}
 }
 
-export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()=>number) {
+export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()=>number,model='deepseek-flash',tick?:(phase:string,task:string)=>void,evaluate:Grade=grade) {
   const log=dir+'/pairs.jsonl'
   writeFileSync(log,'',{flag:'wx'})
   async function collect(name:string,tasks:Task[],count:number,gate?:Gate) {
     const jobs=tasks.flatMap(task=>Array.from({length:count},(_,i)=>({task,i})))
     const rows:Row[]=[]
     for(let i=0;i<jobs.length;i+=6) {
+      tick?.(name,String(i+1))
       rows.push(...await Promise.all(jobs.slice(i,i+6).map(async job=>{
-        const row=await pair(job.task,job.i,worker,gate)
+        const row=await pair(job.task,job.i,worker,evaluate,gate)
         appendFileSync(log,JSON.stringify({name,...row})+'\n')
         return row
       })))
@@ -79,7 +80,7 @@ export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()
   const search={gate,candidates,train:score(train),validation:score(validation,gate),control:score(validation)}
   writeFileSync(dir+'/search.json',JSON.stringify(search))
   const rows=await collect('holdout',holdout,4,gate)
-  const summary={model:'deepseek-flash',dataset:fingerprint(holdout),count:rows.length,
+  const summary={model,dataset:fingerprint(holdout),count:rows.length,
     base:score(rows,false),always:score(rows),conditional:score(rows,gate),spend,invalid:invalid()}
   writeFileSync(dir+'/result.json',JSON.stringify(summary,null,2))
   console.log(summary)

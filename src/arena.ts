@@ -8,7 +8,7 @@ import { trial,type Grade,type Solve } from './workflow-run'
 import type { Task,Workflow } from './workflow'
 
 export type Model = {provider:'deepseek'|'openai'|'deepseek-account'; model:string; inputPrice:number; outputPrice:number}
-export function client(config:Model, spending:Spending, send=fetch,optimizer=false):Solve {
+export function client(config:Model, spending:Spending, send=fetch,optimizer=false,hard=false):Solve {
   const {provider,model} = config
   const account=provider==='deepseek-account'
   if (!['deepseek','openai','deepseek-account'].includes(provider) || !/^[a-zA-Z0-9._-]{1,100}$/.test(model)) throw Error('Invalid provider or model')
@@ -19,10 +19,12 @@ export function client(config:Model, spending:Spending, send=fetch,optimizer=fal
     const url = provider==='deepseek'?'https://api.deepseek.com/chat/completions':'https://api.openai.com/v1/chat/completions'
     const messages = [{role:'system',content:optimizer?'Design a coding workflow based on the failure statistics. Return JSON with prompts (1 to 4 short independent solver instructions) and review (boolean). Optional routes array, one per prompt, with start (solve, inspect, specify or hypothesize) and steps (up to two distinct values from review, repair, finalize). Repair only runs on a failed probe.': 'Repair solve(x) or the requested document. JS/TS files share scope. Return only a JSON object mapping all original filenames to full source strings. '+instruction},
       {role:'user',content:JSON.stringify(task)}]
-    const body = JSON.stringify({model,messages,response_format:{type:'json_object'},...(provider==='deepseek'?{max_tokens:2048}:{max_completion_tokens:2048})})
+    if(hard) messages[0].content+=optimizer?' Prefer one concise prompt and at most one review stage. No tools.':
+      ' Return JSON with exactly keys rule.js and solution.js, both complete JS strings, no modules. Keep functions in their own files.'
+    const body = JSON.stringify({model,messages,...(hard && provider==='deepseek'?{thinking:{type:'disabled'}}:{}),response_format:{type:'json_object'},...(provider==='deepseek'?{max_tokens:2048}:{max_completion_tokens:2048})})
     const budget=activeBudget.getStore()
     const charge=budget?.reserve(Buffer.byteLength(body)+512,2048,config)
-    const settle = spending.reserve(Buffer.byteLength(body)+512,2048)
+    const settle = spending.reserve(Buffer.byteLength(body)+512,2048,hard && optimizer?'optimizer':'worker')
     const remaining=budget?.remaining()??Infinity
     const signal=AbortSignal.timeout(Math.max(1,Math.ceil(Math.min(60000,remaining))))
     const request=account
@@ -40,7 +42,7 @@ export function client(config:Model, spending:Spending, send=fetch,optimizer=fal
       }) as any
     const usage = {inputTokens:result.usage?.prompt_tokens,outputTokens:result.usage?.completion_tokens}
     settle(usage)
-    if (spending.ledger.worker?.unknown && ![usage.inputTokens,usage.outputTokens].every(n=>Number.isSafeInteger(n)&&n>=0)) throw Error('Unpriced response')
+    if ((hard || spending.ledger.worker?.unknown) && ![usage.inputTokens,usage.outputTokens].every(n=>Number.isSafeInteger(n)&&n>=0)) throw Error('Unpriced response')
     charge?.(usage.inputTokens,usage.outputTokens)
     if (!result.model || (resolved && resolved!==result.model)) throw new ModelChange('Model changed')
     resolved=result.model

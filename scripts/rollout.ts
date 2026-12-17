@@ -62,6 +62,7 @@ function qualifiesIndexed(index:ReturnType<typeof indexResults>) {
 export function loadReport(root:string,id:string,key:string,seedOnly=false) {
   if (!/^[a-f0-9-]{36}$/.test(id)) throw Error('Invalid run')
   const report=JSON.parse(readFileSync(join(root,id+'.json'),'utf8'))
+  if(report.format==='breeder-diagnostic-v1') throw Error('진단 결과는 배포할 수 없어요.')
   const receipt=JSON.parse(readFileSync(join(root,id+'.jsonl'),'utf8').trim().split('\n').at(-1)!)
   const index=indexResults(report.rows)
   const ids=armIds(report.plan.config?.controls)

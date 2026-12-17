@@ -9,6 +9,11 @@
 <nav><button data-tab="overview" aria-pressed="true">개요</button><button data-tab="workflow">진화 공정</button><button data-tab="experiment">실험</button><button data-tab="strategies">전략</button><button data-tab="cases">평가 사례</button><button data-tab="settings">설정</button></nav>
 <div class="tab" id="workflow" hidden>
 <section><div class="row"><h2>공정 경쟁</h2><button id="wfDemo">단일 과제 연습</button><button id="wfImport">현재 전략 이관</button></div>
+<div class="row"><label>평가 방식<select id="wfSuite"><option value="">기본 경쟁 · 등록한 사용자 과제 우선</option><option value="hard">Hard v1 · 고난도 공정 평가</option><option value="adaptive">Hard v1 · 조건부 검토 비교</option></select></label></div>
+<div id="wfDiagnostic" hidden><p id="wfDiagnosticInfo"></p>
+<div class="row"><label id="wfFlashPicker">계정 Flash 모델<select id="wfFlash"></select></label>
+<label>전체 요청 상한<input type="number" id="wfLimit" min="1" required value="2000"></label>
+<label id="wfPrice">전체 USD 상한<input type="number" id="wfBudget" min="0.000001" step="any" required value="1.8"></label></div></div>
 <form id="wfConfig" hidden>
 <div id="wfAccount" hidden><div class="row">
 <label>계정 작업 모델<select id="accountWorker"></select></label>

@@ -1,0 +1,40 @@
+import {randomUUID} from 'node:crypto'
+import {join} from 'node:path'
+import {writeFileSync} from 'node:fs'
+import {flash,hardEngine} from './hard-engine'
+import {checkIsolation} from './harness-runner'
+import {discovery,screen,holdout} from '../src/hard-suite'
+import {fingerprint} from '../src/workflow'
+import {Spending} from '../src/spending'
+import type {Progress} from './race-job'
+import {version} from '../package.json'
+
+type Config={account?:boolean;model:string;requests:number;cost?:number}
+export async function diagnose(root:string,key:string,suite:string,config?:Config,approval?:string,simulate=false,progress?:Progress){
+  if(suite!=='hard' && suite!=='adaptive') throw Error('Unknown diagnostic')
+  const account=config?.account===true
+  const model=account?{...flash,provider:'deepseek-account' as const,model:config!.model,inputPrice:0,outputPrice:0}:flash
+  if(config && (!Number.isSafeInteger(config.requests)||config.requests<1||
+    (account?config.cost!==undefined||!/^[a-zA-Z0-9._-]*flash[a-zA-Z0-9._-]*$/i.test(config.model)||/pro/i.test(config.model):
+      config.model!==flash.model||!Number.isFinite(config.cost)||!(config.cost!>0)))) throw Error('Flash 모델과 실행 상한을 확인하세요.')
+  const plan={version,key,suite,config,simulate,offline:!config,dataset:fingerprint([discovery,screen,holdout]),
+    repeats:suite==='hard'?2:4,holdout:holdout.length,model:config?model.model:'fixture',deployable:false}
+  const signature=fingerprint(plan)
+  if(config && !approval) return {plan,signature}
+  if(config && approval!==signature) throw Error('진단 계획을 다시 승인하세요.')
+  await checkIsolation()
+  const id=randomUUID()
+  const dir=join(root,id+'.diagnostic')
+  const spend=new Spending({requests:config?.requests??1,...(account||!config?{}:
+    {cost:config.cost,inputPrice:flash.inputPrice,outputPrice:flash.outputPrice})})
+  const run=hardEngine(dir,model,spend,!config,simulate,progress)
+  if(suite==='hard'){
+    await run('search')
+    await run('evaluate')
+  }else await run('adaptive')
+  const search=await Bun.file(join(dir,'search.json')).json()
+  const result=await Bun.file(join(dir,suite==='hard'?'evaluate.json':'result.json')).json()
+  const report={format:'breeder-diagnostic-v1',id,plan,signature,search,result,spend}
+  writeFileSync(join(root,id+'.json'),JSON.stringify(report),{flag:'wx',mode:0o600})
+  return {id,scores:true}
+}

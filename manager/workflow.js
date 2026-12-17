@@ -23,6 +23,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
         if(models.includes(last)) picker.value=last
         else picker.selectedIndex=id==='accountWorker'?0:Math.min(1,models.length-1)
       }
+      $('wfFlash').replaceChildren(...models.filter(m=>/flash/i.test(m)&&!/pro/i.test(m)).map(m=>new Option(m,m)))
       $('accountState').textContent='DeepSeek 계정 연결 · 모델 '+models.length+'개'
       $('wfRace').disabled=false
     }catch(error){
@@ -61,6 +62,17 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     }
   }
   let demo = true
+  const suite=$('wfSuite')
+  function displaySuite(){
+    form.hidden=demo || !!suite.value
+    $('wfDiagnostic').hidden=demo || !suite.value
+    $('wfFlashPicker').hidden=!account
+    $('wfPrice').hidden=account
+    $('wfDiagnosticInfo').textContent=(account?'계정 Flash':'deepseek-flash · 100만 토큰당 입력 $0.30, 출력 $1.20')+
+      (suite.value==='hard'?' · 후보 16개, 30과제 × 5개 공정 × 2회':' · 조건 25개, 30과제 × 4회 · 첫 풀이 공유')+' · 배포 제외'
+    $('wfMode').hidden=!!suite.value && !demo
+  }
+  suite.onchange=displaySuite
   let failedTask
   bind('wfFailure',async ()=>{
     if (!failedTask) return
@@ -88,13 +100,15 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     }
   })
   async function list(selected = runs.value) {
-    const { key, runs: ids, deployment, pending, environment } = await call('status')
+    const { key, runs: ids, diagnostics=[], deployment, pending, environment } = await call('status')
     $('wfResume').replaceChildren(new Option('새 실험',''),...pending.map(id=>new Option(id,id)))
     $('wfKey').textContent = environment.platform+' · Bun '+environment.bun+' · 하네스 '+(environment.desktop?'감지':'미감지')+' · Docker '+(environment.docker?'감지':'미감지')+' · 프로젝트 키 '+key
-    runs.replaceChildren(...ids.map(id => new Option(id, id)))
+    runs.replaceChildren(...ids.map(id => new Option((diagnostics.includes(id)?'진단 · ':'')+id, id)))
     if (!ids.length) runs.add(new Option('저장된 기록 없음', ''))
     if (ids.includes(selected)) runs.value = selected
     for (const id of ['wfReport','wfDeploy','wfExport']) $(id).disabled = !ids.length
+    runs.onchange=()=>{ $('wfDeploy').disabled=!ids.length || diagnostics.includes(runs.value) }
+    runs.onchange()
     $('wfDeployment').textContent = deployment?.percent ? deployment.id + ' · ' + deployment.percent + '% 적용' : '적용 중인 공정 없음'
     $('wfRecheck').hidden=!deployment?.recheck
     if(deployment?.recheck){
@@ -106,6 +120,33 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     if(!deployment?.percent) $('wfAction').value='verify'
   }
   function render(result) {
+    if(result.format==='breeder-diagnostic-v1'){
+      $('wfTable').hidden=true
+      const {plan,search,spend,result:data}=result
+      const lines=[(plan.offline?'오프라인 연습 · 실제 성능 제외':plan.model)+' · 진단 전용 · 배포 제외',
+        '총 '+spend.requests+'회 · '+spend.tokens+' 토큰'+(plan.offline||plan.config.account?'':' · 추정 $'+spend.cost.toFixed(6))]
+      function show(label,passed,count,tokens,reviews){
+        lines.push(label+' · '+passed+'/'+count+' ('+(100*passed/count).toFixed(1)+'%)'+
+          (plan.offline?'':' · 평균 '+Math.round(tokens/count)+' 토큰')+(reviews==null?'':' · 검토 '+reviews+'회'))
+      }
+      if(plan.suite==='adaptive'){
+        lines.push('검토 기준 · 공개 검사 실패 또는 출력 '+search.gate.length+'토큰 이상 또는 분기 '+search.gate.branches+'개 이상',
+          '중간 검증 '+search.validation.passed+'/4 · 같은 첫 풀이를 공유한 비교')
+        for(const [label,row] of [['첫 풀이',data.base],['상시 검토',data.always],['조건부 검토',data.conditional]])
+          show(label,row.passed,data.count,row.tokens,row.reviews)
+      }else{
+        lines.push('중간 검증 '+(search.screening?'통과':'실패'))
+        const prompts=data.genome.prompts
+        const labels=['기본','강화 지침',prompts.at(-1)?'선발 지침':'추가 지침 없음',prompts.some(Boolean)?'공정만':'선발 공정과 동일','선발 공정']
+        labels.forEach((label,i)=>{
+          const rows=data.rows.filter(r=>r.arm==='ABCDE'[i])
+          const tokens=rows.flatMap(r=>r.steps).reduce((n,s)=>n+(s.usage?s.usage.inputTokens+s.usage.outputTokens:0),0)
+          show('ABCDE'[i]+' '+label,rows.filter(r=>r.passed).length,rows.length,tokens)
+        })
+      }
+      output.textContent=lines.join('\n')
+      return
+    }
     const summary = result.summary ?? result
     $('wfTable').hidden = !summary.scores
     if (summary.scores) {
@@ -140,7 +181,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
         if(['deploy','run','compare'].includes(operation) && !!usesAccount!==account) throw Error('선택한 실험의 실행 환경으로 전환하세요.')
         const transmit = ['run','compare'].includes(operation) || (operation === 'race' && plan.custom)
         if (transmit && !confirm('과제 지시문과 예시, 파일, 중간 결과를 선택한 모델 공급자에 전송할까요?')) return
-        const roles=2+Number(!!plan.config?.optimizer)+Number(!!plan.config?.reviewer)
+        const roles=plan.suite?1:2+Number(!!plan.config?.optimizer)+Number(!!plan.config?.reviewer)
         const label = usesAccount && ['race','run','compare'].includes(operation)
           ? 'DeepSeek 계정 사용량 차감 가능 · 최대 '+(plan.config?plan.config.requests*roles:plan.requests*(plan.reviewer?2:1))+'회 · API 키 전환 없음'
           : operation === 'race' ? roles+'개 역할 합계 최대 ' + plan.config.requests*roles + '회 · 추정 상한 $' + plan.config.cost*roles :
@@ -166,6 +207,13 @@ export function workflowPanel({ $, api, bind, toast, download }) {
   bind('wfDemo',()=>execute('demo'))
   bind('wfImport',()=>execute('migrate'))
   bind('wfRace',async ()=>{
+    if(suite.value){
+      if(demo) return execute('race',{suite:suite.value,simulate:$('simulate').checked})
+      if(!$('wfLimit').reportValidity() || (!account && !$('wfBudget').reportValidity())) return
+      if(account && !$('wfFlash').value) throw Error('계정에서 사용 가능한 Flash 모델이 없어요.')
+      return execute('race',{suite:suite.value,config:{account,model:account?$('wfFlash').value:'deepseek-flash',
+        requests:+$('wfLimit').value,cost:account?undefined:+$('wfBudget').value}})
+    }
     if (demo) return execute('race',{simulate:$('simulate').checked})
     if (!form.reportValidity()) return
     const fields = Object.fromEntries(new FormData(form))
@@ -223,6 +271,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     $('wfMock').hidden=!demo
     form.hidden = $('wfLive').hidden = demo
     $('wfMode').textContent = demo ? '고정 정답으로 실행 · 유료 호출 없음' : account?'계정 사용량이 차감될 수 있어요. 요청 수는 역할별로 제한하며 후보 비용은 토큰으로 비교해요.':'입력한 요청 수와 금액은 각 역할에 따로 적용됩니다.'
+    displaySuite()
     $('wfTask').value = $('wfPatch').value = output.textContent = ''
     $('wfTable').hidden = true
     await list('')

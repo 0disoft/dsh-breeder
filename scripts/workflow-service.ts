@@ -1,3 +1,4 @@
+import {diagnose} from './hard-service'
 import { existsSync, readdirSync, readFileSync, mkdirSync, writeFileSync, appendFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -40,7 +41,7 @@ export async function workflow(key:string,action:string,input:any={},approval?:s
   if (action==='status') {
     const runs=readdirSync(root).filter(name=>name.endsWith('.json') && validId.test(name.slice(0,-5)))
       .map(name=>name.slice(0,-5))
-    return {key,runs,environment:{platform:process.platform,bun:Bun.version,desktop:!!executable,docker:!!Bun.which('docker')},pending:readdirSync(root).filter(n=>n.endsWith('.resume')).map(n=>n.slice(0,-7)),deployment:existsSync(state)?JSON.parse(readFileSync(state,'utf8')):null}
+    return {key,runs,diagnostics:runs.filter(id=>existsSync(join(root,id+'.diagnostic'))),environment:{platform:process.platform,bun:Bun.version,desktop:!!executable,docker:!!Bun.which('docker')},pending:readdirSync(root).filter(n=>n.endsWith('.resume')).map(n=>n.slice(0,-7)),deployment:existsSync(state)?JSON.parse(readFileSync(state,'utf8')):null}
   }
   if (action==='report') {
     if (typeof input.id!=='string'||!validId.test(input.id)) throw Error('Invalid report')
@@ -48,6 +49,7 @@ export async function workflow(key:string,action:string,input:any={},approval?:s
   }
   if (action==='sandbox') return project(input)
   if(action==='harbor') return harbor(input)
+  if(action==='race' && input.suite) return diagnose(root,key,input.suite,input.config,approval,!input.config && input.simulate===true,progress)
   const legacy=single(active(readState(storage(false),key)))
   if (action==='race') return compete(root,key,legacy,input.config,approval,sources,!input.config && input.simulate===true,input.resume,progress)
   if (action==='verify') return {...await quick(input.task),offline:true}
