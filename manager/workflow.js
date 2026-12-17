@@ -354,7 +354,15 @@ export function workflowPanel({ $, api, bind, toast, download }) {
       return tr
     }))
     $('wfComparison').hidden=false
-    output.textContent='전체 사용량에는 모든 실험군이 포함돼요.'+(result.restored?' 재개 기록은 단계별 비교에서 제외해요.':'')
+    const lines=['전체 사용량에는 모든 실험군이 포함돼요.'+(result.restored?' 재개 기록은 단계별 비교에서 제외해요.':'')]
+    const tasks=result.tasks
+    if(tasks){
+      lines.push('독립 과제 · 개선 '+tasks.improved+'개 · 악화 '+tasks.regressed+'개 · 동일 '+tasks.unchanged+'개')
+      for(const row of tasks.changes){
+        lines.push((row.delta<0?'악화':'개선')+' · '+row.task+' · 통과 '+row.base+'/'+tasks.repeats+' → '+row.current+'/'+tasks.repeats)
+      }
+    }else lines.push('과제별 결과가 없는 조건부 검토 기록은 합계만 비교해요.')
+    output.textContent=lines.join('\n')
   })
   bind('wfReport',async ()=>render(await call('report',{id:runs.value})))
   bind('wfRefresh',()=>list())

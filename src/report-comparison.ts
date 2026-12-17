@@ -2,7 +2,8 @@ import {isDeepStrictEqual} from 'node:util'
 import type {runPlan,runUsage,stageUsage} from './run-contract'
 
 type Usage=ReturnType<typeof runUsage>
-type Row={arm:string;task:string;repeat:number;passed:boolean;exhausted:boolean}
+type Trial={task:string;repeat:number;passed:boolean;exhausted?:boolean}
+type Row=Trial & {arm:string}
 type Report={
   format:string
   plan:{execution:ReturnType<typeof runPlan>;simulate?:boolean;contract?:unknown;config?:{image?:string;controls?:boolean}}
@@ -10,27 +11,37 @@ type Report={
   stages?:ReturnType<typeof stageUsage>['stages']
   resolved?:Record<string,string>
   rows?:Row[]
-  result?:{rows?:Row[];count?:number;conditional?:{passed:number}}
+  result?:{rows?:Row[];conditionalTrials?:Trial[];count?:number;conditional?:{passed:number}}
 }
 
 function outcome(report:Report){
   const {suite,counts,repeats}=report.plan.execution
   const count=counts.holdout*repeats
   if(!Number.isSafeInteger(count)||count<1) throw Error('독립 평가 건수를 확인하세요.')
+  let rows:Trial[]|undefined
   if(suite==='adaptive'){
     const passed=report.result?.conditional?.passed
     if(report.result?.count!==count || passed===undefined || !Number.isSafeInteger(passed) || passed<0 || passed>count)
       throw Error('조건부 검토 결과가 불완전해요.')
-    return {rate:100*passed/count}
-  }
-  const rows=(suite==='hard'?report.result?.rows:report.rows)?.filter(row=>row.arm==='E')
-  if(!rows || rows.length!==count || rows.some(row=>!row.task || typeof row.passed!=='boolean' ||
+    rows=report.result?.conditionalTrials
+    if(rows===undefined) return {rate:100*passed/count}
+  }else rows=(suite==='hard'?report.result?.rows:report.rows)?.filter(row=>row.arm==='E')
+  if(!Array.isArray(rows) || rows.length!==count || rows.some(row=>typeof row?.task!=='string'||!row.task || typeof row.passed!=='boolean' ||
     !Number.isSafeInteger(row.repeat)||row.repeat<0||row.repeat>=repeats))
     throw Error('선발 공정 결과가 불완전해요.')
   const keys=rows.map(row=>JSON.stringify([row.task,row.repeat])).sort()
   if(new Set(keys).size!==count || new Set(rows.map(row=>row.task)).size!==counts.holdout)
     throw Error('독립 평가 과제 또는 반복이 중복됐어요.')
-  return {keys,rate:100*rows.filter(row=>row.passed&&!row.exhausted).length/count}
+  const wins=new Map<string,number>()
+  let passed=0
+  for(const row of rows){
+    const win=Number(row.passed&&!row.exhausted)
+    wins.set(row.task,(wins.get(row.task)??0)+win)
+    passed+=win
+  }
+  if(suite==='adaptive' && passed!==report.result?.conditional?.passed)
+    throw Error('조건부 검토 합계와 과제별 결과가 달라요.')
+  return {keys,wins,rate:100*passed/count}
 }
 
 export function compareReports(base:Report,current:Report){
@@ -50,7 +61,21 @@ export function compareReports(base:Report,current:Report){
     base.plan.config?.image!==current.plan.config?.image || !!base.plan.config?.controls!==!!current.plan.config?.controls ||
     !isDeepStrictEqual(a.limits.caps,b.limits.caps)) throw Error('채점 환경, 실험군 또는 과제별 한도가 달라요.')
   const left=outcome(base),right=outcome(current)
-  if(!isDeepStrictEqual(left.keys,right.keys)) throw Error('독립 평가 과제가 달라요.')
+  let tasks=null
+  if(left.wins && right.wins){
+    if(!isDeepStrictEqual(left.keys,right.keys)) throw Error('독립 평가 과제가 달라요.')
+    const changes=[]
+    let improved=0,regressed=0
+    for(const [task,before] of left.wins){
+      const after=right.wins.get(task)!
+      if(before===after) continue
+      if(after>before) improved++
+      else regressed++
+      changes.push({task,base:before,current:after,delta:after-before})
+    }
+    changes.sort((x,y)=>x.delta-y.delta || x.task.localeCompare(y.task))
+    tasks={repeats:a.repeats,improved,regressed,unchanged:left.wins.size-changes.length,changes}
+  }
   const rows:{label:string;base:number;current:number;delta:number}[]=[]
   function add(label:string,x:number|null,y:number|null){
     if(x===null || y===null || !Number.isFinite(x)||!Number.isFinite(y)) throw Error('사용량 정보가 불완전해요.')
@@ -66,5 +91,5 @@ export function compareReports(base:Report,current:Report){
     const x=base.stages?.[key],y=current.stages?.[key]
     if(x&&y) add(stages[key]+' 토큰',x.tokens,y.tokens)
   }
-  return {suite:a.suite,rows,restored}
+  return {suite:a.suite,rows,restored,tasks}
 }

@@ -40,3 +40,34 @@ test('comparison rejects mismatched, incomplete or ineligible results',()=>{
   changed.plan.execution.mode='offline'
   expect(()=>compareReports(changed,changed)).toThrow()
 })
+
+test('unchanged overall rate still exposes task regressions and recoveries',()=>{
+  const a=report(),b=report()
+  for(const item of [a,b]){
+    item.plan.execution.counts.holdout=3
+    item.rows=['a','b','c'].flatMap(task=>[0,1].map(repeat=>({
+      task,repeat,arm:'E',exhausted:false,passed:task==='c'?repeat===Number(item===b):task===(item===a?'b':'a')
+    })))
+  }
+  b.rows!.reverse()
+  const diff=compareReports(a,b)
+  expect(diff.rows[0].delta).toBe(0)
+  expect(diff.tasks).toEqual({repeats:2,improved:1,regressed:1,unchanged:1,changes:[
+    {task:'b',base:2,current:0,delta:-2},{task:'a',base:0,current:2,delta:2}
+  ]})
+  b.rows![0].task='other'
+  expect(()=>compareReports(a,b)).toThrow()
+})
+
+test('adaptive comparison preserves legacy totals and verifies new trial details',()=>{
+  const a=report('adaptive'),b=report('adaptive')
+  const trials=[0,1,2,3].map(repeat=>({task:'a',repeat,passed:repeat!==3}))
+  a.result!.conditionalTrials=trials
+  expect(compareReports(a,b).tasks).toBeNull()
+  b.result!.conditionalTrials=trials.map(row=>({...row,passed:true}))
+  expect(()=>compareReports(a,b)).toThrow('합계')
+  b.result!.conditional!.passed=4
+  expect(compareReports(a,b).tasks?.changes).toEqual([{task:'a',base:3,current:4,delta:1}])
+  b.result!.conditionalTrials[1].repeat=0
+  expect(()=>compareReports(a,b)).toThrow('중복')
+})

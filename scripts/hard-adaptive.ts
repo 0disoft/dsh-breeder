@@ -112,7 +112,10 @@ export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()
     revisions.invalid+=diagnostics.invalidPatch??0
     revisions.unchanged+=diagnostics.noChange??0
   }
-  const summary={revisions,model,dataset:fingerprint(holdout),count:rows.length,
+  const conditionalTrials=rows.map(({id,repeat,selected,base,full})=>({
+    task:id,repeat,passed:(selected?full:base).passed
+  }))
+  const summary={conditionalTrials,revisions,model,dataset:fingerprint(holdout),count:rows.length,
     evidence,counts,detection:{legacy:detection(rows,'selected'),evidence:detection(rows,'flagged')},
     base:score(rows,false),always:score(rows),conditional:score(rows,gate),spend,invalid:invalid()}
   writeFileSync(dir+'/result.json',JSON.stringify(summary,null,2))
