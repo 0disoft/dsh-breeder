@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto'
 import {join} from 'node:path'
-import {readFileSync,writeFileSync,renameSync,existsSync,readdirSync} from 'node:fs'
+import {readFileSync,writeFileSync,renameSync,existsSync,readdirSync,unlinkSync} from 'node:fs'
 import {compile,fingerprint,type Workflow,type Step,type Task} from '../src/workflow'
 import {joinTask,type Bundle} from '../src/experiment'
 import {sessionTask,type Virtual} from '../src/virtual'
@@ -14,6 +14,7 @@ import {diagnosticModel} from './hard-service'
 import {executeDraft,metrics,freezePolicy,rankGates} from './hard-adaptive'
 import {grade,checkIsolation} from './harness-runner'
 import type {Progress} from './race-job'
+import {reserveHoldouts} from './competition'
 import {version} from '../package.json'
 
 function read(root:string,id:string){
@@ -76,11 +77,6 @@ export async function revalidate(root:string,key:string,legacy:Workflow,id:strin
     if(check.promptHash) used.add(check.promptHash)
     if(check.filesHash) used.add(check.filesHash)
   }
-  for(const file of readdirSync(root)){
-    if(!file.endsWith('.release')) continue
-    const prior=read(root,file.slice(0,-8))
-    for(const k of prior.plan.identities) used.add(k)
-  }
   const identities:string[]=[]
   const holdout=cases.map(input=>{
     const row=joinTask(input)
@@ -98,30 +94,42 @@ export async function revalidate(root:string,key:string,legacy:Workflow,id:strin
   const plan={api:3,version,key,suite:'project-release',custom:true,source:id,digest:pack.digest,
     resolved:pack.resolved,legacy,identities,execution,config:{worker:model,account,cost:config.cost,requests:config.requests}}
   const signature=fingerprint(plan)
-  if(!approval) return {plan,signature}
-  if(approval!==signature||!sources) throw Error('재검증 과제와 전송을 다시 승인하세요.')
-  await checkIsolation()
-  const spending=new Spending({requests:config.requests,...(account?{}:
-    {cost:config.cost,inputPrice:model.inputPrice,outputPrice:model.outputPrice})})
-  const worker=trackModel('worker',{worker:pack.resolved},client(model,spending))
-  const rows:Pair[]=[]
-  for(const task of holdout){
-    progress?.('holdout',task.id,account?spending.tokens:spending.cost)
-    const baseline=await trial(legacy,task,worker,grade)
-    const candidate=await applyPolicy(task,worker,pack.policy)
-    rows.push({task:task.id,baseline:metrics(baseline.passed,baseline.steps),candidate:metrics(candidate.passed,candidate.steps)})
-  }
-  const summary=releaseSummary(rows)
-  if(spending.ledger.worker?.unknown||summary.baseline.tokens+summary.candidate.tokens!==spending.tokens)
-    throw Error('미정산 사용량')
+  if(approval && (approval!==signature||!sources)) throw Error('재검증 과제와 전송을 다시 승인하세요.')
   const run=randomUUID()
-  progress?.('holdout','완료',account?spending.tokens:spending.cost)
-  const report={id:run,api:3,format:'breeder-project-release-v1',plan,signature,rows,summary,usage:runUsage(execution,[spending])}
-  const path=join(root,run+'.json')
-  writeFileSync(path+'.tmp',JSON.stringify(report),{flag:'wx',mode:0o600})
-  writeFileSync(join(root,run+'.release'),fingerprint(report),{flag:'wx',mode:0o600})
-  renameSync(path+'.tmp',path)
-  return {id:run,scores:true}
+  const locks=approval?identities.map(identity=>'holdout-'+fingerprint(identity)+'.lock'):[]
+  if(approval) reserveHoldouts(root,locks,run,true,false)
+  try {
+    const requested=new Set(identities)
+    for(const file of readdirSync(root)){
+      if(!file.endsWith('.release')) continue
+      const prior=read(root,file.slice(0,-8))
+      if(prior.plan.identities.some((k:string)=>requested.has(k))) throw Error('중복 없는 새 holdout 과제만 사용하세요.')
+    }
+    if(!approval) return {plan,signature}
+    await checkIsolation()
+    const spending=new Spending({requests:config.requests,...(account?{}:
+      {cost:config.cost,inputPrice:model.inputPrice,outputPrice:model.outputPrice})})
+    const worker=trackModel('worker',{worker:pack.resolved},client(model,spending))
+    const rows:Pair[]=[]
+    for(const task of holdout){
+      progress?.('holdout',task.id,account?spending.tokens:spending.cost)
+      const baseline=await trial(legacy,task,worker,grade)
+      const candidate=await applyPolicy(task,worker,pack.policy)
+      rows.push({task:task.id,baseline:metrics(baseline.passed,baseline.steps),candidate:metrics(candidate.passed,candidate.steps)})
+    }
+    const summary=releaseSummary(rows)
+    if(spending.ledger.worker?.unknown||summary.baseline.tokens+summary.candidate.tokens!==spending.tokens)
+      throw Error('미정산 사용량')
+    progress?.('holdout','완료',account?spending.tokens:spending.cost)
+    const report={id:run,api:3,format:'breeder-project-release-v1',plan,signature,rows,summary,usage:runUsage(execution,[spending])}
+    const path=join(root,run+'.json')
+    writeFileSync(path+'.tmp',JSON.stringify(report),{flag:'wx',mode:0o600})
+    renameSync(path+'.tmp',path)
+    writeFileSync(join(root,run+'.release'),fingerprint(report),{flag:'wx',mode:0o600})
+    return {id:run,scores:true}
+  } finally {
+    for(const lock of locks) unlinkSync(join(root,lock))
+  }
 }
 
 export function projectRelease(root:string,key:string,id:string,legacy:Workflow){

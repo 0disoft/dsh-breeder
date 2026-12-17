@@ -50,7 +50,12 @@ test('project revalidation, staged activation, comparison, rollback and model dr
     const check=await revalidate(root,key,legacy,id,fresh,config)
     await expect(revalidate(root,key,legacy,id,fresh,config,check.signature,false)).rejects.toThrow('승인')
     await expect(revalidate(root,key,legacy,id,[task(12),...fresh],config,check.signature,true)).rejects.toThrow('승인')
-    const result=await revalidate(root,key,legacy,id,fresh,config,check.signature,true)
+    const pending=revalidate(root,key,legacy,id,fresh,config,check.signature,true)
+    const overlap=[task(12),...fresh.slice(1)]
+    const other=await revalidate(root,key,legacy,id,overlap,config)
+    await expect(revalidate(root,key,legacy,id,overlap,config,other.signature,true)).rejects.toThrow('unused tasks')
+    const result=await pending
+    await expect(revalidate(root,key,legacy,id,overlap,config,other.signature,true)).rejects.toThrow('중복')
     if(!result.id) throw Error('Missing release')
     const run=result.id
     await expect(revalidate(root,key,legacy,id,fresh,config)).rejects.toThrow('중복')
