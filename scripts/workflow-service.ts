@@ -1,3 +1,4 @@
+import {replay} from './policy-replay'
 import {graphOf,joinTask,splitTask} from '../src/experiment'
 import {sessionTask} from '../src/virtual'
 import {caseList} from '../src/observations'
@@ -71,6 +72,14 @@ export async function workflow(key:string,action:string,input:any={},approval?:s
       }
     }
     throw Error('Unknown report')
+  }
+  if(action==='replay'){
+    const report=readReport(input.id)
+    if(report.id!==input.id || report.api!==3 || report.plan?.suite!=='adaptive') throw Error('v3 조건부 검토 기록을 선택하세요.')
+    const legacy=!report.replayHash && !report.plan.policy && /^3[.][01][.]/.test(report.plan.version)
+    const pairs=legacy?readFileSync(join(root,input.id+'.diagnostic','pairs.jsonl'),'utf8')
+      .trim().split('\n').map(line=>JSON.parse(line)).filter(row=>row.name==='holdout'):undefined
+    return replay(report,pairs)
   }
   if(action==='report') return readReport(input.id)
   if(action==='diff'){

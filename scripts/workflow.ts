@@ -13,4 +13,4 @@ const input=['sandbox','harbor'].includes(action)?await Bun.file(path).json():
   race?(race.suite?{suite:race.suite,policy:race.policy,config:race.config,simulate:race.simulate,resume:process.env.BREEDER_RESUME_ID||undefined,selection:race.selection}:{config:race,selection:race.selection,resume:process.env.BREEDER_RESUME_ID||undefined}):
   ['run','compare'].includes(action)?{auto,task:await Bun.file(arg).json()}:{id:arg}
 const result=await workflow(key,action,input,action==='diff'?undefined:action==='migrate'?arg:signature,consent==='--approve-sources')
-console.log(action==='convert'?JSON.stringify(result):result)
+console.log(action==='convert'||action==='replay'?JSON.stringify(result):result)

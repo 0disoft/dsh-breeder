@@ -47,7 +47,8 @@ export async function diagnose(root:string,key:string,suite:string,config?:Confi
   const search=await Bun.file(join(dir,'search.json')).json()
   const result=await Bun.file(join(dir,suite==='hard'?'evaluate.json':'result.json')).json()
   finish('holdout')
-  const report={api:3,kind:'diagnostic',stages,usage:runUsage(execution,[spend]),format:'breeder-diagnostic-v1',id,plan,signature,search,result,spend}
+  const replayHash=suite==='adaptive'?fingerprint([id,signature,search,result]):undefined
+  const report={replayHash,api:3,kind:'diagnostic',stages,usage:runUsage(execution,[spend]),format:'breeder-diagnostic-v1',id,plan,signature,search,result,spend}
   writeFileSync(join(root,id+'.json'),JSON.stringify(report),{flag:'wx',mode:0o600})
   return {id,scores:true}
 }

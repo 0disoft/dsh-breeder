@@ -136,6 +136,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     base.onchange=clearDiff
     runs.onchange=()=>{
       clearDiff()
+      $('wfReplay').disabled=archived.includes(runs.value)||!diagnostics.includes(runs.value)
       $('wfDeploy').disabled=!ids.length || archived.includes(runs.value) || stopped.includes(runs.value) || diagnostics.includes(runs.value)
       const previous=base.value
       const options=ids.filter(id=>id!==runs.value && archived.includes(id)===archived.includes(runs.value) && !stopped.includes(id) && diagnostics.includes(id)===diagnostics.includes(runs.value))
@@ -409,6 +410,27 @@ export function workflowPanel({ $, api, bind, toast, download }) {
         }
       }
     }else lines.push('과제별 결과가 없는 조건부 검토 기록은 합계만 비교해요.')
+    output.textContent=lines.join('\n')
+  })
+  bind('wfReplay',async()=>{
+    const id=runs.value,view=generation
+    const result=await call('replay',{id})
+    if(view!==generation||id!==runs.value) return
+    $('wfComparison').hidden=true
+    $('wfTable').hidden=true
+    const labels={...reviewNames,always:'상시 검토',never:'검토 생략'}
+    const lines=['독립 평가 기록 재계산 · 추가 호출 없음 · 배포 제외',
+      '기준 '+labels[result.baseline]+' · '+result.count+'건 · '+(result.mode==='offline'?'오프라인 연습':'기록 기반 추정')]
+    if(result.legacy) lines.push('이전 버전 기록 · 재평가 지문 없음')
+    for(const {policy,covered,totals,missing} of result.scores){
+      if(!totals){
+        lines.push(labels[policy]+' · '+covered+'/'+result.count+'건 확인 · 미관측 '+missing.length+'건으로 집계 제외')
+        continue
+      }
+      const {passed,reviews,tokens,usd,improved,regressed}=totals
+      lines.push(labels[policy]+' · 통과 '+passed+'/'+result.count+' · 검토 '+reviews+'회 · 개선 '+improved+'건 · 퇴행 '+regressed+'건'+
+        (tokens===null?'':' · '+tokens.toLocaleString()+' 토큰')+(usd===null?'':' · $'+usd.toFixed(5)))
+    }
     output.textContent=lines.join('\n')
   })
   bind('wfReport',async ()=>render(await call('report',{id:runs.value})))

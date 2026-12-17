@@ -10,8 +10,8 @@ import {single, fingerprint, type Task, type Step} from '../src/workflow'
 import {grade} from './harness-runner'
 import type {Spending} from '../src/spending'
 
-type Signals = {failed:boolean, length:number, branches:number}
-type Gate = {length:number, branches:number, probes?:true, evidenceOnly?:never} |
+export type Signals = {failed:boolean, length:number, branches:number}
+export type Gate = {length:number, branches:number, probes?:true, evidenceOnly?:never} |
   {evidenceOnly:true, probes?:never, length?:never, branches?:never}
 export function review(s:Signals, gate:Gate, flagged?:boolean) {
   if((gate.probes || gate.evidenceOnly) && typeof flagged!=='boolean') throw Error('Missing public probe decision')
@@ -163,7 +163,10 @@ export async function runPolicy(task:Task,repeat:number,worker:Solve,grade:Grade
   const path=selected?policy.review:policy.skip
   const result=await trial(path,task,async()=>draft,grade,undefined,true,worker,true,checks)
   const {steps,hash,diagnostics}=result
-  return {task:task.id,repeat,digest,hash,gate,selected,signals,reasons,diagnostics,steps,
+  // Grade the original draft only after routing and all model calls have finished.
+  const original=selected?await trial(policy.skip,task,async()=>draft,grade):result
+  const base=metrics(original.passed,original.steps)
+  return {base,task:task.id,repeat,digest,hash,gate,selected,signals,reasons,diagnostics,steps,
     repaired:steps.some(step=>step.kind==='repair' && !!step.usage),...metrics(result.passed,steps)}
 }
 
@@ -248,9 +251,9 @@ export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()
   const economy=score(rows,economyGate)
   const balanced=score(rows,selection.balancedGate)
   const byFamily=scoreFamilies(rows,selection)
-  const summary={balanced,byFamily,economy,legacy:score(rows,legacyGate),conditionalTrials,revisions,model,dataset:fingerprint(holdout),count:rows.length,
+  const summary={pairs:rows,balanced,byFamily,economy,legacy:score(rows,legacyGate),conditionalTrials,revisions,model,dataset:fingerprint(holdout),count:rows.length,
     evidence,counts,detection:{legacy:detection(legacyRows,'selected'),chosen:detection(rows,'selected'),evidence:detection(rows,'flagged')},
     base:score(rows,false),always:score(rows),conditional:score(rows,gate),spend,invalid:invalid()}
   writeFileSync(dir+'/result.json',JSON.stringify(summary,null,2))
-  console.log(summary)
+  console.log({count:summary.count,conditional:summary.conditional,spend})
 }
