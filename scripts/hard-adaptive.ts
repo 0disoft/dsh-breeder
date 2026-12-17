@@ -6,7 +6,7 @@ import {adaptiveRounds,evaluationRules} from '../src/run-contract'
 import {appendFileSync, writeFileSync} from 'node:fs'
 import {adaptiveDiscovery as discovery, adaptiveScreen as screen, holdout} from '../src/hard-suite'
 import {inspectDraft,taskFamily,type Family} from '../src/hard-probes'
-import {inspectProject,trial, type Grade, type Solve} from '../src/workflow-run'
+import {cachedGrade,inspectProject,trial, type Grade, type Solve} from '../src/workflow-run'
 import {materialize} from '../src/workflow-plan'
 import {single, fingerprint, type Task, type Step} from '../src/workflow'
 import {grade} from './harness-runner'
@@ -50,12 +50,13 @@ async function draftSignals(task:Task,worker:Solve,grade:Grade,checks:Checks,pro
 const paths={review:graphOf(full),skip:graphOf(single('baseline'))}
 export async function executeDraft(task:Task,worker:Solve,grade:Grade,checks:Checks,
   rules:Rules|undefined,compare:boolean,graphs=paths,project=false){
-  const {draft,signals,reasons,flagged,probes}=await draftSignals(task,worker,grade,checks,project)
+  const evaluate=project?grade:cachedGrade(grade)
+  const {draft,signals,reasons,flagged,probes}=await draftSignals(task,worker,evaluate,checks,project)
   const decision=rules && decide(rules,task.id,signals,flagged)
   const reviewed=compare||decision?.selected
   const solve:Solve=async()=>draft
-  const result=await trial(reviewed?graphs.review:graphs.skip,task,solve,grade,undefined,!project,worker,!project,checks)
-  const original=reviewed?await trial(graphs.skip,task,solve,grade):result
+  const result=await trial(reviewed?graphs.review:graphs.skip,task,solve,evaluate,undefined,!project,worker,!project,checks)
+  const original=reviewed?await trial(graphs.skip,task,solve,evaluate):result
   if(original.steps[0].hash!==result.steps[0].hash) throw Error('Draft mismatch')
   return {result,decision,signals,reasons,flagged,probes,base:metrics(original.passed,original.steps),checksHash:fingerprint(checks)}
 }
