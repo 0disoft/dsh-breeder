@@ -42,9 +42,13 @@ export async function prepareProbes(task:Task,pool:ProbePool,grade:Grade){
   })
 }
 
-export async function probeFailure(files:Files,checks:Awaited<ReturnType<typeof prepareProbes>>,grade:Grade){
-  if(!checks.length) return false
+export async function probeResults(files:Files,checks:Awaited<ReturnType<typeof prepareProbes>>,grade:Grade){
+  if(!checks.length) return []
   const results=await grade(files,checks.map(c=>c.input))
   if(results.length!==checks.length) throw Error('Incomplete evolved probes')
-  return checks.some((c,i)=>!isDeepStrictEqual(results[i],{kind:'value',value:c.value}))
+  return checks.map((c,i)=>({input:c.input,failed:!isDeepStrictEqual(results[i],{kind:'value',value:c.value})}))
+}
+
+export async function probeFailure(...args:Parameters<typeof probeResults>){
+  return (await probeResults(...args)).some(p=>p.failed)
 }

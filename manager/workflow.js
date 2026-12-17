@@ -92,7 +92,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     $('wfFlashPicker').hidden=!account
     $('wfPrice').hidden=account
     $('wfDiagnosticInfo').textContent=(account?'계정 Flash':'deepseek-flash · 100만 토큰당 입력 $0.30, 출력 $1.20')+
-      (suite.value==='hard'?' · 후보 16개, 30과제 × 5개 공정 × 2회':' · 조건 51개 · '+rounds+'세대 탐색 '+(24*rounds)+'건 · 중간 검증 8건 · 검사 생성 '+rounds+'회 · 독립 30과제 × 4회 · '+(reviewMode.value?'선택 정책 실행':'첫 풀이 공유'))+' · 배포 제외'
+      (suite.value==='hard'?' · 후보 16개, 30과제 × 5개 공정 × 2회':' · 조건 51개 · 최대 '+rounds+'세대 탐색 최대 '+(24*rounds)+'건 · 중간 검증 8건 · 검사 생성 '+rounds+'회 · 독립 30과제 × 4회 · '+(reviewMode.value?'선택 정책 실행':'첫 풀이 공유'))+' · 배포 제외'
     $('wfMode').hidden=diagnostic && !demo
   }
   $('wfRounds').oninput=displaySuite
@@ -252,8 +252,21 @@ export function workflowPanel({ $, api, bind, toast, download }) {
       }
       if(plan.suite==='adaptive'){
         lines.push(data.conditions?'평가 조건 지문 '+data.conditions.digest.slice(0,12):'이전 기록 · 평가 조건 지문 없음')
-        if(plan.generations) lines.push(plan.generations+'세대 · 탐색 '+search.trainingCount+'건'+(result.resumed?' · 재개 완료':''))
+        if(plan.generations) lines.push(search.generations.length+'/'+plan.generations+'세대 · 탐색 '+search.trainingCount+'건'+(result.resumed?' · 재개 완료':''))
 
+        if(search.stop){
+          const stop=search.stop
+          if(stop.skipped) lines.push('2세대 연속 탐지 개선 정체 · '+stop.skipped+'세대 생략'+
+            (plan.offline?'':' · 요청 '+stop.minimum+'~'+stop.maximum+'회 절약 예상'+
+              (stop.estimatedTokens==null?'':' · 약 '+stop.estimatedTokens+' 토큰')))
+          const reason={coverage:'추가 탐지',explore:'탐색 유지',overlap:'중복',limit:'상한',falseAlarm:'오탐'}
+          for(const g of search.generations){
+            lines.push(g.generation+'세대 · 선발 / 최근 6개 · 탐지 '+g.validation.hits+' / '+g.recent.hits+
+              ' · 오탐 '+g.validation.falseAlarms+' / '+g.recent.falseAlarms)
+            for(const d of g.decisions) lines.push((d.retained?'유지 ':'제외 ')+d.family+' '+JSON.stringify(d.input)+
+              ' · '+reason[d.reason]+' · 검사 '+d.tested+' · 탐지 '+d.hits+' · 고유 '+d.unique+' · 오탐 '+d.falseAlarms+' · 복구 동반 '+d.recovered)
+          }
+        }
         const rule=g=>g.evidenceOnly?'공개 검사 실패만':(g.probes?'확장 공개 검사 실패 또는 ':'')+'기본 검사 실패 또는 출력 '+g.length+'토큰 이상 또는 분기 '+g.branches+'개 이상'
         if(plan.policy){
           const row=data.conditional

@@ -1,6 +1,7 @@
+import {combinePools,selectProbes,plateau} from '../src/probe-selection'
 import {trialScope} from './recovery'
 import {graphOf} from '../src/experiment'
-import {extendPool,prepareProbes,probeFailure,probePrompt,type ProbePool} from '../src/evolved-probes'
+import {extendPool,prepareProbes,probeResults,probePrompt,type ProbePool} from '../src/evolved-probes'
 import {adaptiveRounds,evaluationRules} from '../src/run-contract'
 import {appendFileSync, writeFileSync} from 'node:fs'
 import {adaptiveDiscovery as discovery, adaptiveScreen as screen, holdout} from '../src/hard-suite'
@@ -39,30 +40,30 @@ async function draftSignals(task:Task,worker:Solve,grade:Grade,checks:Checks) {
     branches:(code.match(/\b(if|for|while|case|catch)\b|\?|&&|\|\|/g)??[]).length
   }
   // Freeze routing before any private grading. The control always runs, sharing the draft.
-  const evolved=await probeFailure(draft.files,checks,grade)
-  if(evolved) reasons.push('evolved')
+  const probes=await probeResults(draft.files,checks,grade)
+  if(probes.some(p=>p.failed)) reasons.push('evolved')
   const flagged=reasons.length>0
-  return {draft,signals,reasons,flagged}
+  return {draft,signals,reasons,flagged,probes}
 }
 
 const paths={review:graphOf(full),skip:graphOf(single('baseline'))}
 async function executeDraft(task:Task,worker:Solve,grade:Grade,checks:Checks,
   rules:Rules|undefined,compare:boolean,graphs=paths){
-  const {draft,signals,reasons,flagged}=await draftSignals(task,worker,grade,checks)
+  const {draft,signals,reasons,flagged,probes}=await draftSignals(task,worker,grade,checks)
   const decision=rules && decide(rules,task.id,signals,flagged)
   const reviewed=compare||decision?.selected
   const solve:Solve=async()=>draft
   const result=await trial(reviewed?graphs.review:graphs.skip,task,solve,grade,undefined,true,worker,true,checks)
   const original=reviewed?await trial(graphs.skip,task,solve,grade):result
   if(original.steps[0].hash!==result.steps[0].hash) throw Error('Draft mismatch')
-  return {result,decision,signals,reasons,flagged,base:metrics(original.passed,original.steps),checksHash:fingerprint(checks)}
+  return {result,decision,signals,reasons,flagged,probes,base:metrics(original.passed,original.steps),checksHash:fingerprint(checks)}
 }
 
 export async function pair(task:Task,repeat:number,worker:Solve,grade:Grade,checks:Checks,gate?:Gate){
-  const {result,decision,signals,reasons,flagged,base,checksHash}=await executeDraft(task,worker,grade,checks,
+  const {result,decision,signals,reasons,flagged,probes,base,checksHash}=await executeDraft(task,worker,grade,checks,
     gate?{gate,families:{}}:undefined,true)
   return {diagnostics:result.diagnostics,id:task.id,repeat,signals,selected:decision?.selected,flagged,reasons,
-    checksHash,decision,base,full:metrics(result.passed,result.steps)}
+    checksHash,decision,probes,base,full:metrics(result.passed,result.steps)}
 }
 type Row=Awaited<ReturnType<typeof pair>>
 type Comparison=Pick<Row,'base'|'full'|'signals'> & {flagged?:boolean}
@@ -219,23 +220,33 @@ export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()
   }
   const train:Row[]=[]
   const generations=[]
+  const startTokens=spend.tokens
+  let recent:ProbePool={}
   for(let generation=0;generation<rounds;generation++){
     tick?.('공개 검사 생성',String(generation+1))
     const feedback={previous:pool,missed:train.filter(row=>!row.flagged&&!row.base.passed).map(row=>taskFamily(row.id))}
     const proposal=propose? (await propose({prompt:JSON.stringify(feedback),files:{},example:[null,null]},probePrompt,0)).files:
       {numeric:[[1,0,-1]],events:[[0,-2,2]],text:['😀x😀x'],graph:[[[0,3],[3,3]]]}
-    pool=extendPool(pool,proposal)
+    recent=extendPool(recent,proposal)
+    pool=combinePools(pool,recent)
     const batch=await collect('search',discovery,adaptiveRounds.discovery/2,undefined,train.length/discovery.length)
     train.push(...batch)
-    generations.push({generation:generation+1,pool,samples:batch.length,detected:batch.filter(row=>row.reasons.includes('evolved')).length,
+    const selection=selectProbes(pool,batch,recent)
+    pool=selection.pool
+    generations.push({generation:generation+1,...selection,samples:batch.length,detected:batch.filter(row=>row.reasons.includes('evolved')).length,
       gate:selectGate(train).gate})
+    if(plateau(generations.map(g=>g.validation))) break
   }
+  const skipped=rounds-generations.length
+  const perRound=discovery.length*adaptiveRounds.discovery/2
+  const stop={skipped,minimum:skipped*(1+2*perRound),maximum:skipped*(1+3*perRound),
+    estimatedTokens:resume||!propose?null:Math.round((spend.tokens-startTokens)*skipped/generations.length)}
   finish?.('discovery')
   const validation=await collect('screen',screen,adaptiveRounds.screen)
   finish?.('screen')
   const selection=selectGate(train,validation)
   const {gate,legacyGate,economyGate}=selection
-  const search={...selection,generations,trainingCount:train.length,validationCount:validation.length,train:score(train),validation:score(validation,gate),
+  const search={...selection,stop,generations,trainingCount:train.length,validationCount:validation.length,train:score(train),validation:score(validation,gate),
     economyValidation:score(validation,economyGate),control:score(validation)}
   const pack=mode?freezePolicy(mode,selection,pool,model):undefined
   writeFileSync(dir+'/search.json',JSON.stringify({...search,pack}))

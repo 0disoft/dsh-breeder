@@ -26,3 +26,33 @@ test('generated checks use isolated references and exclude example and private i
   expect(await prepareProbes(task,{numeric:[[7]]},async()=>[{kind:'invalid'}])).toEqual([])
   await expect(probeFailure(task.files,checks,async()=>[])).rejects.toThrow('Incomplete')
 })
+
+import {combinePools,selectProbes,plateau} from '../src/probe-selection'
+
+test('selection preserves older coverage and compares recent checks on an unseen repeat',()=>{
+  const recent={numeric:[[2],[3],[4],[5],[6],[7]]}
+  const pool=combinePools({numeric:[[1],[2]]},recent)
+  expect(pool.numeric).toHaveLength(7)
+  const row=(repeat:number,failures:number[],passed=false)=>({
+    id:'ring-gain',repeat,reasons:['evolved'],base:{passed,tokens:10},full:{passed:true,tokens:40},
+    probes:[1,2,3,4,5,6,7].map(n=>({input:[n],failed:failures.includes(n)}))
+  })
+  const train=[row(0,[1,2]),row(1,[2,3],true)]
+  const result=selectProbes(pool,[...train,row(2,[1])],recent)
+  expect(result.pool.numeric).toContainEqual([1])
+  expect(result.pool.numeric).not.toContainEqual([2])
+  expect(result.pool.numeric).not.toContainEqual([3])
+  expect(result.validation).toMatchObject({hits:1,unique:1,extraTokens:30})
+  expect(result.recent.hits).toBe(0)
+  expect(selectProbes(pool,[...train,row(2,[3])],recent).pool).toEqual(result.pool)
+  expect(selectProbes(pool,[row(0,[1,2])],recent).decisions.some(d=>d.reason==='overlap')).toBe(true)
+  expect(selectProbes(pool,[],recent).pool.numeric).toHaveLength(6)
+})
+
+test('stop only after two stagnant generations and restart patience on either improvement',()=>{
+  const a={unique:0,hits:1,falseAlarms:0,extraTokens:20}
+  expect(plateau([a,a])).toBe(false)
+  expect(plateau([a,a,a])).toBe(true)
+  expect(plateau([a,a,{...a,unique:1},a])).toBe(false)
+  expect(plateau([a,a,{...a,hits:2}])).toBe(false)
+})
