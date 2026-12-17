@@ -7,7 +7,7 @@ function fix(id:string,prompt:string,expression:string,example:Check,edge:Check,
   const source=(body:string):Record<string,string>=>({
     ...(config?{'config.js':config}:{}),'solution.js':'function solve(x){return '+body+'}'
   })
-  return {id,prompt,example,checks:[edge],files:source('undefined'),answer:source(expression)}
+  return {id,prompt,example,checks:[edge],files:source(edge[2]==='preserves@1'?(id==='keep-tag'?'x[0]':'x'):'undefined'),answer:source(expression)}
 }
 
 export const additions=[

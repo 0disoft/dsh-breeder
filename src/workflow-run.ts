@@ -20,6 +20,13 @@ export async function inspectProject(task:Pick<Task,'files'|'example'|'publicPro
   return {publicFailed:failed.has('example'),failed,reasons:[...failed]}
 }
 
+export async function preservesOriginal(files:Files,checks:Check[],grade:Grade){
+  const preserved=checks.filter(check=>check[2]==='preserves@1')
+  if(!preserved.length) return true
+  const initial=await grade(files,preserved.map(check=>check[0]))
+  return preserved.every((check,i)=>matches(check,initial[i]??{kind:'invalid'},[]))
+}
+
 export async function trial(flow:Workflow|import('./graph').Graph, task:Task, solve:Solve, grade:Grade, log?:(step:Step)=>void, adaptive=false, reviewer:Solve=solve,hard=false,probes:{input:unknown;value:unknown}[]=[]) {
   const {prompt,files,example} = task
   let calls=0
@@ -151,6 +158,10 @@ export async function trial(flow:Workflow|import('./graph').Graph, task:Task, so
     passed=false
     record(result.kind==='invalid'?'invalid':check[2]??'equals@1')
   })
+  if(passed && !await preservesOriginal(files,checks,grade)){
+    passed=false
+    record('preserves@1')
+  }
   return {diagnostics,hash:run.hash,steps:run.steps,passed,artifact:run.output.files}
 }
 
