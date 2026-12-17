@@ -129,11 +129,12 @@ export function workflowPanel({ $, api, bind, toast, download }) {
   let failedTask
   bind('wfFailure',async ()=>{
     if (!failedTask) return
-    const cases=[{...failedTask,split:'discovery'}]
-    const {approval,added}=await api('import',{cases})
+    const bundle=failedTask.schema===5
+    const request=bundle?{failedBundle:failedTask}:{cases:[{...failedTask,split:'discovery'}]}
+    const {approval,added}=await api('import',request)
     if (!added) return toast('이미 등록된 사례입니다.','info')
-    if (!confirm('파일과 정답을 로컬 탐색 사례에 저장할까요? 향후 실험에 사용됩니다. '+failedTask.task)) return
-    await api('import',{cases,approval})
+    if (!confirm('파일과 정답을 로컬 탐색 사례에 저장할까요? 향후 실험에 사용됩니다. '+(bundle?failedTask.task.id:failedTask.task))) return
+    await api('import',{...request,approval})
     failedTask=undefined
     $('wfFailure').hidden=true
     toast('탐색 사례를 저장했어요. 배포 전 다시 검증하세요.')
@@ -426,7 +427,8 @@ export function workflowPanel({ $, api, bind, toast, download }) {
         return
       }
       if (operation==='run') {
-        failedTask=result.passed===false&&input.task.answer?input.task:undefined
+        const answer=input.task.schema===5?input.task.evaluation.answer:input.task.answer
+        failedTask=result.passed===false&&answer?input.task:undefined
         $('wfFailure').hidden=!failedTask
       }
       await list(result.id)

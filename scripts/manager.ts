@@ -2,6 +2,7 @@ import {reproduce} from './reproduce'
 import {grade} from './harness-runner'
 import {accountRequest,linked} from '../src/account-client'
 import { workflow } from './workflow-service'
+import { joinTask } from '../src/experiment'
 import { experimentBundle } from '../src/experiment-bundle'
 import { replayEnvironment } from './replay-cache'
 import { caseDigest, available, updateLibrary } from '../src/library'
@@ -164,7 +165,12 @@ async function api(data: Record<string, any>) {
       throw Error('실패 기록을 다시 선택하세요.')
     return reproduce(root,key,id,data.case,grade,approval)
   }
-  if (action === 'import') return importCases(root, key, data.cases, approval)
+  if (action === 'import') {
+    const cases=data.failedBundle?.schema===5
+      ? [{...joinTask(data.failedBundle),split:'discovery'}]
+      : data.cases
+    return importCases(root,key,cases,approval)
+  }
   if (action === 'run' || action === 'plan') {
     if (typeof suite !== 'string') throw Error('평가 세트를 확인하세요.')
     const input: Record<string, string> = { suite }
