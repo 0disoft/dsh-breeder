@@ -61,7 +61,9 @@ export async function diagnose(root:string,key:string,suite:string,config?:Confi
       }
     }
     if(resume && (!existsSync(path)||existsSync(file))) throw Error('No pending run')
-    const recover=config?.checkpoint?recovery(path,signature):undefined
+    const recover=config?.checkpoint?recovery(path,signature,{
+      model:config.model,account,policy,generations,requests:config.requests,cost:config.cost
+    }):undefined
     const spend=new Spending({requests:config?.requests??1,...(account||!config?{}:
       {cost:config.cost,inputPrice:flash.inputPrice,outputPrice:flash.outputPrice})})
     const run=hardEngine(dir,model,spend,!config,simulate,progress,selection,stage=>finish(stage),

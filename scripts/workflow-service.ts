@@ -4,6 +4,7 @@ import {sessionTask} from '../src/virtual'
 import {caseList} from '../src/observations'
 import {compareReports} from '../src/report-comparison'
 import {routeWorkflow} from '../src/workflow-routing'
+import {resumeInfo} from './recovery'
 import {diagnose} from './hard-service'
 import { existsSync, readdirSync, readFileSync, mkdirSync, writeFileSync, appendFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -80,6 +81,10 @@ export async function workflow(key:string,action:string,input:any={},approval?:s
     const pairs=legacy?readFileSync(join(root,input.id+'.diagnostic','pairs.jsonl'),'utf8')
       .trim().split('\n').map(line=>JSON.parse(line)).filter(row=>row.name==='holdout'):undefined
     return replay(report,pairs)
+  }
+  if(action==='resumeInfo'){
+    if(typeof input.id!=='string'||!validId.test(input.id)||existsSync(join(root,input.id+'.json'))) throw Error('Invalid resume')
+    return resumeInfo(join(root,input.id+'.adaptive'))
   }
   if(action==='report') return readReport(input.id)
   if(action==='diff'){

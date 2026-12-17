@@ -190,18 +190,22 @@ export function conditions(rows:{id?:string;task?:string;repeat:number;checksHas
   return {...fields,digest:fingerprint(fields)}
 }
 
-export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()=>number,model='deepseek-flash',tick?:(phase:string,task:string)=>void,evaluate:Grade=grade,finish?:(stage:'discovery'|'screen')=>void,propose?:Solve,mode?:Policy,rounds=2,resume=false) {
+export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()=>number,model='deepseek-flash',tick?:(phase:string,task:string)=>void,evaluate:Grade=grade,finish?:(stage:'discovery'|'screen')=>void,propose?:Solve,mode?:Policy,rounds=2,resume=false,
+  complete:<T>(id:string,run:()=>Promise<T>)=>Promise<T>=(id,run)=>trialScope.run(id,run)) {
   const log=dir+'/pairs.jsonl'
   writeFileSync(log,'',{flag:resume?'w':'wx'})
   let pool:ProbePool={}
   async function collect(name:string,tasks:Task[],count:number,gate?:Gate,offset=0) {
-    const prepared=await Promise.all(tasks.map(async task=>({task,checks:await prepareProbes(task,pool,evaluate)})))
-    const jobs=prepared.flatMap(({task,checks})=>Array.from({length:count},(_,i)=>({task,checks,i:i+offset})))
+    const jobs=tasks.flatMap(task=>{
+      let pending:Promise<Checks>|undefined
+      const checks=()=>pending??=prepareProbes(task,pool,evaluate)
+      return Array.from({length:count},(_,i)=>({task,checks,i:i+offset}))
+    })
     const rows:Row[]=[]
     for(let i=0;i<jobs.length;i+=6) {
       tick?.(name,String(i+1))
       const batch=await Promise.allSettled(jobs.slice(i,i+6).map(async job=>{
-        const row=await trialScope.run([name,job.task.id,job.i].join('/'),()=>pair(job.task,job.i,worker,evaluate,job.checks,gate))
+        const row=await complete([name,job.task.id,job.i].join('/'),async()=>pair(job.task,job.i,worker,evaluate,await job.checks(),gate))
         appendFileSync(log,JSON.stringify({name,...row})+'\n')
         return row
       }))
@@ -240,7 +244,7 @@ export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()
     for(const task of holdout){
       tick?.('독립 평가',task.id)
       for(let repeat=0;repeat<adaptiveRounds.holdout;repeat++){
-        const row=await trialScope.run(['holdout',task.id,repeat].join('/'),()=>runPolicy(task,repeat,worker,evaluate,pack))
+        const row=await complete(['holdout',task.id,repeat].join('/'),()=>runPolicy(task,repeat,worker,evaluate,pack))
         appendFileSync(log,JSON.stringify({name:'holdout',...row})+'\n')
         conditionalTrials.push(row)
       }

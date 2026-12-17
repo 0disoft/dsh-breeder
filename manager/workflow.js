@@ -96,7 +96,32 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     $('wfMode').hidden=diagnostic && !demo
   }
   $('wfRounds').oninput=displaySuite
-  $('wfContinue').onchange=()=>{if($('wfContinue').value) $('wfSave').checked=true}
+  let restoredId=''
+  $('wfContinue').onchange=async()=>{
+    const id=$('wfContinue').value,view=generation
+    restoredId=''
+    $('wfRemaining').textContent=''
+    if(!id) return
+    try{
+      const saved=await call('resumeInfo',{id})
+      if(view!==generation||id!==$('wfContinue').value) return
+      if(saved.account!==account) throw Error(saved.account?'계정 모드로 전환하세요.':'API 키 모드로 전환하세요.')
+      if(account){
+        $('wfFlash').value=saved.model
+        if(!$('wfFlash').value) throw Error('저장된 계정 모델을 사용할 수 없어요.')
+      }else $('wfBudget').value=saved.cost
+      $('wfSave').checked=true
+      $('wfRounds').value=saved.generations
+      reviewMode.value=saved.policy??''
+      $('wfLimit').value=saved.requests
+      $('wfRemaining').textContent='완료 '+saved.completed+'건 · 남은 요청 '+saved.remaining+'회'+
+        (saved.remainingUsd==null?'':' · 잔여 USD '+saved.remainingUsd.toFixed(6))
+      displaySuite()
+      restoredId=id
+    }catch(error){
+      if(view===generation&&id===$('wfContinue').value) toast(error.message,'error')
+    }
+  }
   reviewMode.onchange=displaySuite
   suite.onchange=displaySuite
   let failedTask
@@ -127,6 +152,8 @@ export function workflowPanel({ $, api, bind, toast, download }) {
   })
   async function list(selected = runs.value) {
     const { key, runs: ids, archived=[], stopped=[], diagnostics=[], deployment, pending, adaptivePending=[], environment } = await call('status')
+    restoredId=''
+    $('wfRemaining').textContent=''
     $('wfContinue').replaceChildren(new Option('새 실험',''),...adaptivePending.map(id=>new Option(id,id)))
     $('wfResume').replaceChildren(new Option('새 실험',''),...pending.map(id=>new Option(id,id)))
     $('wfKey').textContent = environment.platform+' · Bun '+environment.bun+' · 하네스 '+(environment.desktop?'감지':'미감지')+' · Docker '+(environment.docker?'감지':'미감지')+' · 프로젝트 키 '+key
@@ -378,6 +405,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
       if(adaptive && !$('wfRounds').reportValidity()) return
       const generations=adaptive?Number($('wfRounds').value):undefined
       const resume=adaptive&&!demo?$('wfContinue').value||undefined:undefined
+      if(resume&&resume!==restoredId) throw Error('재개 설정을 먼저 확인하세요.')
       const checkpoint=adaptive&&($('wfSave').checked||!!resume)||undefined
       const policy=suite.value==='adaptive'?reviewMode.value||undefined:undefined
       if(demo) return execute('race',{generations,selection,policy,suite:suite.value,simulate:$('simulate').checked})

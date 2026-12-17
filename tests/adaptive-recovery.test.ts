@@ -50,3 +50,32 @@ test('adaptive recovery restores shared usage and preserves repeated draft ident
     expect(second.spending.tokens).toBe(24)
   }finally{rmSync(root,{recursive:true})}
 })
+
+import {resumeInfo} from '../scripts/recovery'
+import {readFileSync,writeFileSync} from 'node:fs'
+test('completed trials bypass solving and grading across journal snapshots',async()=>{
+  const root=mkdtempSync(join(tmpdir(),'adaptive-'))
+  try{
+    const path=join(root,'run.adaptive')
+    const first=recovery(path,'plan',{...config,account:false,generations:4,policy:'balanced'})
+    const task={prompt:'test',files:{},example:[null,null] as [null,null]}
+    const worker=first('worker',async()=>({files:{},usage:{inputTokens:10,outputTokens:1},usd:0.01}),new Spending({requests:2}))
+    await first.complete('search/a/0',async()=>{
+      await worker(task,'',0)
+      return {passed:true}
+    })
+    const snapshot=readFileSync(path,'utf8')
+    await first.complete('search/a/1',async()=>({passed:false}))
+    expect(readFileSync(path,'utf8').startsWith(snapshot)).toBe(true)
+    for(let i=2;i<260;i++) await first.complete('search/a/'+i,async()=>({passed:true}))
+    expect(readFileSync(path,'utf8').trim().split('\n').length).toBeLessThan(10)
+    expect(resumeInfo(path)).toMatchObject({remaining:999,remainingUsd:0.99,completed:260,policy:'balanced',generations:4})
+    const second=recovery(path,'plan')
+    const fail=async():Promise<{passed:boolean}>=>{throw Error('unexpected regrade')}
+    expect(await second.complete('search/a/0',fail)).toEqual({passed:true})
+    expect(await second.complete('search/a/1',fail)).toEqual({passed:false})
+    expect(await second.complete('search/a/259',fail)).toEqual({passed:true})
+    writeFileSync(path,readFileSync(path,'utf8').replace('search/a/259','search/a/999'))
+    expect(()=>resumeInfo(path)).toThrow('signature')
+  }finally{rmSync(root,{recursive:true})}
+})
