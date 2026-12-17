@@ -127,14 +127,25 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     runs.onchange=()=>{ $('wfDeploy').disabled=!ids.length || diagnostics.includes(runs.value) }
     runs.onchange()
     $('wfDeployment').textContent = deployment?.percent ? deployment.id + ' · ' + deployment.percent + '% 적용' : '적용 중인 공정 없음'
-    $('wfRecheck').hidden=!deployment?.recheck
+    $('wfRecheck').textContent='재검증 후보로 선택'
+    const advice=deployment?.advice??[]
+    $('wfRecheck').hidden=!deployment?.recheck && !advice.length
+    if(advice.length){
+      $('wfDeployment').textContent+=' · 재평가 권장 · '+advice.join(' · ')
+      $('wfRecheck').onclick=()=>selectSeed(key,deployment.id)
+    }
     if(deployment?.recheck){
       $('wfDeployment').textContent+=' · 재검증 필요 · '+deployment.recheck.reason
       $('wfRecheck').onclick=()=>selectSeed(key,deployment.recheck.id)
     }
     $('wfRollback').disabled = !deployment?.percent
-    for(const option of $('wfAction').options) option.disabled=option.value!=='verify'&&!deployment?.percent
-    if(!deployment?.percent) $('wfAction').value='verify'
+    const auto=$('wfAutoRoute')
+    auto.onchange=()=>{
+      const available=auto.checked || !!deployment?.percent
+      for(const option of $('wfAction').options) option.disabled=option.value!=='verify'&&!available
+      if(!available) $('wfAction').value='verify'
+    }
+    auto.onchange()
   }
   function policyLabel(selection){
     if(selection?.mode==='balanced') return '균형 · 최고 성공률 대비 '+selection.percent+'%p 이내'
@@ -233,7 +244,8 @@ export function workflowPanel({ $, api, bind, toast, download }) {
           ? 'DeepSeek 계정 사용량 차감 가능 · 최대 '+(plan.config?plan.config.requests*roles:plan.requests*(plan.reviewer?2:1))+'회 · API 키 전환 없음'
           : operation === 'race' ? roles+'개 역할 합계 최대 ' + plan.config.requests*roles + '회 · 추정 상한 $' + plan.config.cost*roles :
           ['run','compare'].includes(operation) ? '유료 과제 실행 · 합계 상한 $'+plan.cost*(plan.reviewer?2:1) : operation === 'deploy' ? '공정 적용 ' + plan.percent + '%' : '기존 지침의 비활성 사본 저장'
-        if (!confirm(label + '\n' + JSON.stringify(plan,null,2))) return
+        const routing=plan.route?'분류 '+plan.route.inferred+' · 선택 '+plan.route.scope+' · '+(plan.compare?'비교':plan.candidate?'선발 공정':'기본 공정')+'\n':''
+        if (!confirm(routing + label + '\n' + JSON.stringify(plan,null,2))) return
         result = await call(operation,input,signature,transmit)
       }
       if(result.job) {
@@ -245,6 +257,11 @@ export function workflowPanel({ $, api, bind, toast, download }) {
         $('wfFailure').hidden=!failedTask
       }
       await list(result.id)
+      if(operation==='run' && result.route && (result.recheck || result.advice?.length)){
+        $('wfRecheck').hidden=false
+        $('wfRecheck').textContent=result.route.scope+' 공정을 재검증 후보로 선택'
+        $('wfRecheck').onclick=()=>selectSeed(result.route.key,result.id)
+      }
       if (result.scores) render(await call('report',{id:result.id}))
       else if (['run','compare','verify','demo','sandbox'].includes(operation) || result.stopped) render(result)
       toast(result.stopped ? '중간 검증 실패로 경쟁 중지' : '공정 처리 완료',result.stopped?'error':'')
@@ -296,7 +313,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
       example:JSON.parse($('wfExample').value),checks:JSON.parse($('wfChecks').value)
     }
     if ($('wfRequest').value.trim()) task.prompt=$('wfRequest').value.trim()
-    await execute($('wfAction').value,{task})
+    await execute($('wfAction').value,{task,auto:$('wfAutoRoute').checked})
   })
   bind('wfHarbor',async()=>render(await call('harbor',await file('wfReward'))))
   bind('wfSandbox',async ()=>{

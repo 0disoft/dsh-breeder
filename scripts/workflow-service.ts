@@ -1,3 +1,4 @@
+import {routeWorkflow} from '../src/workflow-routing'
 import {diagnose} from './hard-service'
 import { existsSync, readdirSync, readFileSync, mkdirSync, writeFileSync, appendFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -17,7 +18,14 @@ import { version } from '../package.json'
 
 const validId=/^[a-f0-9-]{36}$/
 export async function workflow(key:string,action:string,input:any={},approval?:string,sources=false,progress?:import('./race-job').Progress) {
-  const root=join(homedir(),'.dsh-breeder','v2',key)
+  const directory=join(homedir(),'.dsh-breeder','v2')
+  const route=input.auto===true && (action==='run'||action==='compare')?
+    routeWorkflow(key,input.task.prompt,candidate=>{
+      const file=join(directory,candidate,'deployment.json')
+      return existsSync(file) && JSON.parse(readFileSync(file,'utf8')).percent>0
+    }):undefined
+  if(route) key=route.key
+  const root=join(directory,key)
   mkdirSync(root,{recursive:true,mode:0o700})
   const state=join(root,'deployment.json')
   if(action==='seeds'){
@@ -55,7 +63,7 @@ export async function workflow(key:string,action:string,input:any={},approval?:s
   if (action==='verify') return {...await quick(input.task),offline:true}
   if (['deploy','rollback','run','compare'].includes(action)) {
     if (action==='deploy' && typeof input.id!=='string') throw Error('Select a run')
-    return rollout(root,key,legacy,action,input.id,approval,sources?'--approve-sources':undefined,input.task)
+    return rollout(root,key,legacy,action,input.id,approval,sources?'--approve-sources':undefined,input.task,route)
   }
   const flow=action==='demo'?branches(['Solve','Check boundaries'],true):legacy
   const plan={api:2,version,key,action,flow:compile(flow),model:'fixture',permissions:['virtual'],requests:0}

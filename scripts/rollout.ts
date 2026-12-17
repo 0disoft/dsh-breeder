@@ -1,3 +1,4 @@
+import {recommend,type Observation} from '../src/workflow-routing'
 import {savingsDecision} from '../src/savings'
 import {armIds,baselines,candidate as candidateArm,rolloutArms} from '../src/competition-arms'
 import {trackModel,ModelChange} from '../src/model-version'
@@ -95,7 +96,7 @@ export function blockedRuns(...states:RecheckState[]) {
   return [...ids]
 }
 
-export async function rollout(root:string,key:string,legacy:Workflow,action:string,arg:string,confirmation?:string,consent?:string,taskInput?:import('../src/virtual').Virtual) {
+export async function rollout(root:string,key:string,legacy:Workflow,action:string,arg:string,confirmation?:string,consent?:string,taskInput?:import('../src/virtual').Virtual,route?:{key:string;scope:string;inferred:string}) {
   const path=join(root,'deployment.json')
   writeFileSync(path+'.lock','',{flag:'wx'})
   try {
@@ -126,7 +127,7 @@ export async function rollout(root:string,key:string,legacy:Workflow,action:stri
       const signature=fingerprint(plan)
       if (!confirmation) return {plan,signature}
       if (signature!==confirmation) throw Error('Review deployment again')
-      save({id,percent,history:[],evidence:plan.evidence,previous:state.percent?{...state,previous:undefined}:undefined})
+      save({id,percent,history:[],samples:state.id===id?state.samples:[],advice:state.id===id?state.advice:[],evidence:plan.evidence,previous:state.percent?{...state,previous:undefined}:undefined})
       return {percent}
     }
     if (!state.percent || state.evidence!==fingerprint(report)) throw Error('No active workflow')
@@ -136,7 +137,7 @@ export async function rollout(root:string,key:string,legacy:Workflow,action:stri
     const candidate=compare||parseInt(fingerprint([id,task.id]).slice(0,8),16)%100<state.percent
     const selected=candidate?flow:legacy
     const model=config.worker
-    const plan={key,id,account:config.account,compare,baseline:compare?compile(legacy):undefined,image:config.image,percent:state.percent,model,reviewer:config.reviewer,flow:compile(selected),task:fingerprint(task),cost:config.cost,requests:config.requests}
+    const plan={key,id,route,candidate,account:config.account,compare,baseline:compare?compile(legacy):undefined,image:config.image,percent:state.percent,model,reviewer:config.reviewer,flow:compile(selected),task:fingerprint(task),cost:config.cost,requests:config.requests}
     const signature=fingerprint(plan)
     if (!confirmation) return {plan,signature}
     if (signature!==confirmation || consent!=='--approve-sources') throw Error('Confirm task and sources')
@@ -152,20 +153,23 @@ export async function rollout(root:string,key:string,legacy:Workflow,action:stri
       if (compare) {
         const baseline=await trial(legacy,task,worker,grade)
         if(config.image && baseline.passed) baseline.passed=(await sandbox(config.image,baseline.artifact)).passed
-        return {baseline,candidate:result,spending,reviewSpend}
+        return {route,baseline,candidate:result,spending,reviewSpend}
       }
       if (candidate) {
         state.last={at:Date.now(),cost:spending.cost+(reviewSpend?.cost??0),passed:result.passed,task:fingerprint(task)}
+        const samples:Observation[]=[...(state.samples??[]),{...state.last,tokens:spending.tokens+(reviewSpend?.tokens??0)}].slice(-10)
+        state.samples=samples
+        state.advice=recommend(samples,!!config.account)
         state.history.push(result.passed)
         if (state.history.slice(-5).filter((v:boolean)=>!v).length>=2) state.percent=0
         if(!state.percent) {
           const fallback=state.previous?.id!==id?state.previous:undefined
           save({...fallback??state,recheck:{id,reason:'최근 5회 중 2회 실패',at:Date.now()}})
-          return {candidate,percent:fallback?.percent??0,recheck:true,spending,reviewSpend,...result}
+          return {route,id,candidate,percent:fallback?.percent??0,recheck:true,spending,reviewSpend,...result}
         }
         save(state)
       }
-      return {candidate,percent:state.percent,spending,reviewSpend,...result}
+      return {route,id,advice:state.advice,candidate,percent:state.percent,spending,reviewSpend,...result}
     } catch(error) {
       if(error instanceof ModelChange) save({...state,percent:0,recheck:{id,reason:'응답 모델 변경',at:Date.now()}})
       else if (candidate && !compare) save({...state,percent:0,recheck:{id,reason:'실행 오류',at:Date.now()}})

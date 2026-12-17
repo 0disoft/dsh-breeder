@@ -61,7 +61,7 @@
 <section id="wfLive" hidden><h2>공정 적용</h2><p id="wfDeployment"></p><button id="wfRecheck" hidden>재검증 후보로 선택</button>
 <div class="row"><button id="wfDeploy">선택한 공정 적용 검토</button><button class="danger" id="wfRollback">공정 적용 중지</button>
 </div>
-<div class="row"><label>처리 방식<select id="wfAction"><option value="run">배포 비율에 따라 실행</option><option value="compare">기존·선발 공정 비교</option><option value="verify">현재 파일 로컬 검증</option></select></label>
+<div class="row"><label><input type="checkbox" id="wfAutoRoute">요청에서 작업 유형을 판별해 배포 공정 선택</label><label>처리 방식<select id="wfAction"><option value="run">배포 비율에 따라 실행</option><option value="compare">기존·선발 공정 비교</option><option value="verify">현재 파일 로컬 검증</option></select></label>
 <label>세션 작업 지시<input id="wfRequest" maxlength="1000" placeholder="과제 지시문 변경 (선택)"></label><label>개별 과제 JSON (schema 4)<input id="wfTask" type="file" accept=".json"></label></div>
 <div class="row"><label>파일명<input id="wfName" value="solve.js"></label><label>현재 내용<textarea id="wfSource" maxlength="4096" placeholder="function solve(x) { return x }"></textarea></label>
 <label>공개 예시 [입력, 기대값]<input id="wfExample" placeholder="[1,2]"></label>

@@ -97,7 +97,8 @@ async function api(data: Record<string, any>) {
       return {job:active.id}
     }
     try {
-      const result=await workflow(key,operation,input,approval,sources===true)
+      const target=input.auto===true && ['run','compare'].includes(operation)?projectKey(path):key
+      const result=await workflow(target,operation,input,approval,sources===true)
       job.status='완료'
       return result
     } catch(error) { job.status='공정 실행 실패'; throw error }
