@@ -59,6 +59,17 @@ test('project revalidation, staged activation, comparison, rollback and model dr
     })).rejects.toThrow(/잠금 해제 실패.*interrupted trial/)
     expect(readdirSync(root).filter(name=>name.endsWith('.lock'))).toEqual([firstLock])
     rmdirSync(lockPath)
+    const before=readdirSync(root).sort()
+    let receipt=''
+    await expect(revalidate(root,key,legacy,id,fresh,config,check.signature,true,(_,step)=>{
+      if(step!=='완료') return
+      receipt=join(root,readFileSync(lockPath,'utf8')+'.release')
+      writeFileSync(receipt,'existing',{flag:'wx'})
+    })).rejects.toThrow('EEXIST')
+    expect(readFileSync(receipt,'utf8')).toBe('existing')
+    expect((await revalidate(root,key,legacy,id,fresh,config)).signature).toBe(check.signature)
+    unlinkSync(receipt)
+    expect(readdirSync(root).sort()).toEqual(before)
     const pending=revalidate(root,key,legacy,id,fresh,config,check.signature,true)
     const overlap=[task(12),...fresh.slice(1)]
     const other=await revalidate(root,key,legacy,id,overlap,config)

@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto'
 import {join} from 'node:path'
-import {readFileSync,writeFileSync,renameSync,existsSync,readdirSync,unlinkSync} from 'node:fs'
+import {readFileSync,writeFileSync,openSync,closeSync,existsSync,readdirSync,unlinkSync} from 'node:fs'
 import {compile,fingerprint,type Workflow,type Step,type Task} from '../src/workflow'
 import {joinTask,type Bundle} from '../src/experiment'
 import {sessionTask,type Virtual} from '../src/virtual'
@@ -14,7 +14,7 @@ import {diagnosticModel} from './hard-service'
 import {executeDraft,metrics,freezePolicy,rankGates} from './hard-adaptive'
 import {grade,checkIsolation} from './harness-runner'
 import type {Progress} from './race-job'
-import {reserveHoldouts} from './competition'
+import {publishReport,reserveHoldouts} from './competition'
 import {version} from '../package.json'
 
 function read(root:string,id:string){
@@ -101,8 +101,9 @@ export async function revalidate(root:string,key:string,legacy:Workflow,id:strin
   if(approval) reserveHoldouts(root,locks,run,true,false)
   try {
     const requested=new Set(identities)
-    for(const file of readdirSync(root)){
-      if(!file.endsWith('.release')) continue
+    const files=new Set(readdirSync(root))
+    for(const file of files){
+      if(!file.endsWith('.release') || !files.has(file.slice(0,-8)+'.json')) continue
       const prior=read(root,file.slice(0,-8))
       if(prior.plan.identities.some((k:string)=>requested.has(k))) throw Error('중복 없는 새 holdout 과제만 사용하세요.')
     }
@@ -124,9 +125,24 @@ export async function revalidate(root:string,key:string,legacy:Workflow,id:strin
     progress?.('holdout','완료',account?spending.tokens:spending.cost)
     const report={id:run,api:3,format:'breeder-project-release-v1',plan,signature,rows,summary,usage:runUsage(execution,[spending])}
     const path=join(root,run+'.json')
-    writeFileSync(path+'.tmp',JSON.stringify(report),{flag:'wx',mode:0o600})
-    renameSync(path+'.tmp',path)
-    writeFileSync(join(root,run+'.release'),fingerprint(report),{flag:'wx',mode:0o600})
+    const receipt=join(root,run+'.release')
+    let created=false
+    try {
+      publishReport(path,report,()=>{
+        const fd=openSync(receipt,'wx',0o600)
+        created=true
+        try { writeFileSync(fd,fingerprint(report)) }
+        finally { closeSync(fd) }
+      })
+    } catch(error) {
+      if(created){
+        try { unlinkSync(receipt) }
+        catch(cleanup){
+          throw new AggregateError([error,cleanup],'재검증 기록 저장 및 정리 실패 · '+String(error)+' · '+String(cleanup))
+        }
+      }
+      throw error
+    }
     return {id:run,scores:true}
   } catch(error) {
     failures.push(error)
