@@ -97,6 +97,7 @@ export async function revalidate(root:string,key:string,legacy:Workflow,id:strin
   if(approval && (approval!==signature||!sources)) throw Error('재검증 과제와 전송을 다시 승인하세요.')
   const run=randomUUID()
   const locks=approval?identities.map(identity=>'holdout-'+fingerprint(identity)+'.lock'):[]
+  const failures:unknown[]=[]
   if(approval) reserveHoldouts(root,locks,run,true,false)
   try {
     const requested=new Set(identities)
@@ -127,8 +128,20 @@ export async function revalidate(root:string,key:string,legacy:Workflow,id:strin
     renameSync(path+'.tmp',path)
     writeFileSync(join(root,run+'.release'),fingerprint(report),{flag:'wx',mode:0o600})
     return {id:run,scores:true}
+  } catch(error) {
+    failures.push(error)
+    throw error
   } finally {
-    for(const lock of locks) unlinkSync(join(root,lock))
+    const originalCount=failures.length
+    for(const lock of locks){
+      try { unlinkSync(join(root,lock)) }
+      catch(error){
+        if(error instanceof Error && 'code' in error && error.code==='ENOENT') continue
+        failures.push(error)
+      }
+    }
+    if(failures.length>originalCount)
+      throw new AggregateError(failures,'재검증 잠금 해제 실패 · '+failures.map(String).join(' · '))
   }
 }
 

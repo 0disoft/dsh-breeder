@@ -1,5 +1,5 @@
 import {test,expect,spyOn} from 'bun:test'
-import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
+import {mkdirSync,readdirSync,rmdirSync,unlinkSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {projectPolicy} from '../scripts/project-policy'
@@ -50,6 +50,15 @@ test('project revalidation, staged activation, comparison, rollback and model dr
     const check=await revalidate(root,key,legacy,id,fresh,config)
     await expect(revalidate(root,key,legacy,id,fresh,config,check.signature,false)).rejects.toThrow('승인')
     await expect(revalidate(root,key,legacy,id,[task(12),...fresh],config,check.signature,true)).rejects.toThrow('승인')
+    const firstLock='holdout-'+fingerprint(fresh[0].task)+'.lock'
+    const lockPath=join(root,firstLock)
+    await expect(revalidate(root,key,legacy,id,fresh,config,check.signature,true,()=>{
+      unlinkSync(lockPath)
+      mkdirSync(lockPath)
+      throw Error('interrupted trial')
+    })).rejects.toThrow(/잠금 해제 실패.*interrupted trial/)
+    expect(readdirSync(root).filter(name=>name.endsWith('.lock'))).toEqual([firstLock])
+    rmdirSync(lockPath)
     const pending=revalidate(root,key,legacy,id,fresh,config,check.signature,true)
     const overlap=[task(12),...fresh.slice(1)]
     const other=await revalidate(root,key,legacy,id,overlap,config)
