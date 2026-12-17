@@ -1,6 +1,6 @@
 import {appendFileSync, writeFileSync} from 'node:fs'
 import {discovery, screen, holdout} from '../src/hard-suite'
-import {matches} from '../src/graders'
+import {inspectDraft} from '../src/hard-probes'
 import {trial, type Grade, type Solve} from '../src/workflow-run'
 import {materialize} from '../src/workflow-plan'
 import {single, fingerprint, type Task, type Step} from '../src/workflow'
@@ -23,26 +23,29 @@ async function pair(task:Task, repeat:number, worker:Solve, grade:Grade, gate?:G
   const {prompt,files,example}=task
   const draft=await worker({prompt,files,example},'',0)
   if(!draft.usage) throw Error('Missing usage')
-  const [pub,nil]=await grade(draft.files,[example[0],null])
+  const {reasons,publicFailed,nullFailed}=await inspectDraft({id:task.id,prompt,example,files},draft.files,grade)
   const code=draft.files['solution.js']
   const signals={
-    failed:!matches(example,pub,[]) || !matches([null,null],nil,[]) || !code.includes('probe'),
+    failed:publicFailed || nullFailed || !code.includes('probe'),
     length:draft.usage.outputTokens,
     branches:(code.match(/\b(if|for|while|case|catch)\b|\?|&&|\|\|/g)??[]).length
   }
   // Freeze routing before any private grading. The control always runs, sharing the draft.
   const selected=gate && review(signals,gate)
+  const flagged=reasons.length>0
   const solve:Solve=async()=>draft
   const always=await trial(full,task,solve,grade,undefined,true,worker)
   const base=await trial(single('baseline'),task,solve,grade)
   if(base.steps[0].hash!==always.steps[0].hash) throw Error('Draft mismatch')
-  return {id:task.id,repeat,signals,selected,base:metrics(base.passed,base.steps),full:metrics(always.passed,always.steps)}
+  return {id:task.id,repeat,signals,selected,flagged,reasons,base:metrics(base.passed,base.steps),full:metrics(always.passed,always.steps)}
 }
 type Row=Awaited<ReturnType<typeof pair>>
-export function score(rows:Row[],gate?:Gate | false) {
+type Comparison=Pick<Row,'base'|'full'|'signals'> & {flagged?:boolean}
+export function score(rows:Comparison[],gate?:Gate | false | 'evidence') {
   let passed=0,tokens=0,cost=0,reviews=0
   for(const row of rows) {
-    const use=gate===undefined || (gate!==false && review(row.signals,gate))
+    if(gate==='evidence' && row.flagged===undefined) throw Error('Missing public probe decision')
+    const use=gate==='evidence'?row.flagged:gate===undefined || (gate!==false && review(row.signals,gate))
     const result=use?row.full:row.base
     if(use) reviews++
     if(result.passed) passed++
@@ -50,6 +53,22 @@ export function score(rows:Row[],gate?:Gate | false) {
     cost+=result.cost
   }
   return {gate,passed,tokens,cost,reviews}
+}
+
+export function detection(rows:Row[],key:'selected'|'flagged'){
+  let missed=0,detected=0,unnecessary=0,recovered=0,damaged=0
+  for(const row of rows){
+    if(!row[key]){
+      if(!row.base.passed) missed++
+    }else if(row.base.passed){
+      unnecessary++
+      if(!row.full.passed) damaged++
+    }else{
+      detected++
+      if(row.full.passed) recovered++
+    }
+  }
+  return {missed,detected,unnecessary,recovered,damaged}
 }
 
 export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()=>number,model='deepseek-flash',tick?:(phase:string,task:string)=>void,evaluate:Grade=grade) {
@@ -74,13 +93,17 @@ export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()
     [4,7,10,15,9999].map(branches=>score(train,{length,branches})))
   const ranked=candidates.sort((a,b)=>b.passed-a.passed || a.tokens-b.tokens)
   const gate=ranked[0]?.gate
-  if(!gate) throw Error('Missing review policy')
+  if(!gate || gate==='evidence') throw Error('Missing review policy')
   console.log('winner',ranked[0],'always',score(train))
   const validation=await collect('screen',screen,4,gate)
   const search={gate,candidates,train:score(train),validation:score(validation,gate),control:score(validation)}
   writeFileSync(dir+'/search.json',JSON.stringify(search))
   const rows=await collect('holdout',holdout,4,gate)
+  const counts:Record<string,number>={}
+  for(const row of rows) for(const reason of row.reasons) counts[reason]=(counts[reason]??0)+1
+  const evidence=score(rows,'evidence')
   const summary={model,dataset:fingerprint(holdout),count:rows.length,
+    evidence,counts,detection:{legacy:detection(rows,'selected'),evidence:detection(rows,'flagged')},
     base:score(rows,false),always:score(rows),conditional:score(rows,gate),spend,invalid:invalid()}
   writeFileSync(dir+'/result.json',JSON.stringify(summary,null,2))
   console.log(summary)

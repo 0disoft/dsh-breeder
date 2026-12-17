@@ -134,6 +134,14 @@ export function workflowPanel({ $, api, bind, toast, download }) {
           '중간 검증 '+search.validation.passed+'/4 · 같은 첫 풀이를 공유한 비교')
         for(const [label,row] of [['첫 풀이',data.base],['상시 검토',data.always],['조건부 검토',data.conditional]])
           show(label,row.passed,data.count,row.tokens,row.reviews)
+        if(data.evidence){
+          const row=data.evidence
+          show('실행 검사 기반 검토',row.passed,data.count,row.tokens,row.reviews)
+          for(const [label,d] of [['기존',data.detection.legacy],['실행 검사',data.detection.evidence]])
+            lines.push(label+' · 첫 풀이 오류 탐지 '+d.detected+'건 · 누락 '+d.missed+'건 · 정답 검토 '+d.unnecessary+'건 · 복구 '+d.recovered+'건 · 훼손 '+d.damaged+'건')
+          const names={example:'공개 예시',preservation:'null 보존',helper:'보조 함수',file:'파일 누락·미변경',throw:'예외',invalid:'실행 불가',format:'반환 형식',boundary:'경계값'}
+          lines.push('검토 사유별 건수 (중복 가능)',Object.entries(data.counts).map(([k,n])=>names[k]+' '+n).join(' · ')||'없음')
+        }
       }else{
         lines.push('중간 검증 '+(search.screening?'통과':'실패'))
         const prompts=data.genome.prompts
