@@ -8,6 +8,13 @@ type Contract={helper:Check,inputs:unknown[],exact?:Check[]}
 // Only properties stated by the public Hard v1 contract. No reference execution.
 function contract({id}:PublicTask):Contract {
   switch(id){
+    case 'prefix-peaks': return {helper:[-7,7],inputs:[[],[-1,0]]}
+    case 'unicode-runs': return {helper:['😀 x',3],inputs:['','😀😀']}
+    case 'reach-zero': return {helper:[[2,4],[4,2]],inputs:[[],[[0,0]]]}
+    case 'active-ids': return {helper:[-3,3],inputs:[[],[1,1,0,-1]]}
+    case 'odd-counts': return {helper:[-5,-10],inputs:[[],[2,2]]}
+    case 'unique-points': return {helper:['😀z','😀'],inputs:['','aaa']}
+    case 'mutual-links': return {helper:[[3,4],7],inputs:[[],[[2,2]]]}
     case 'weighted-bookings': return {helper:[[17,-5],[-5,17]],inputs:[[],[[1,3,2],[3,5,1]]]}
     case 'window-count': return {helper:[' B ','b'],inputs:[[],[[2,'x'],[2,'x'],[7,'X']]]}
     case 'line-diff': return {helper:['😀x',['😀','x']],inputs:[['',''],['😀','x']]}

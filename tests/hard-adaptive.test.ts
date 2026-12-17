@@ -54,3 +54,27 @@ test('selection prefers cheaper equal-quality routes and keeps the legacy gate o
   }
   expect(()=>selectGate([])).toThrow('Missing review samples')
 })
+
+test('screening resolves discovery ties and preserves a cheaper second policy',()=>{
+  const short={failed:false,length:20,branches:0}
+  const base={passed:true,tokens:10,cost:0}
+  const full={passed:true,tokens:100,cost:0}
+  const clean={signals:short,flagged:false,base,full}
+  const recovered={...clean,flagged:true,base:{...base,passed:false}}
+  const chosen=selectGate([clean],[recovered])
+  expect(chosen.ties).toBe(50)
+  expect(chosen.gate.probes).toBeTrue()
+  expect(chosen.legacyGate.probes).toBeUndefined()
+  expect(chosen.economyGate.probes).toBeUndefined()
+  expect(score([clean,recovered],chosen.gate).passed).toBe(2)
+  expect(score([clean,recovered],chosen.economyGate).tokens).toBe(20)
+  expect(selectGate([recovered],[{...clean,flagged:true,full:{...full,passed:false}}]).gate.probes).toBeTrue()
+})
+
+test('economy avoids zero-success candidates and handles all failures',()=>{
+  const base={passed:false,tokens:10,cost:0}
+  const row={signals:{failed:false,length:30,branches:1},flagged:true,base,full:{...base,passed:true,tokens:100}}
+  expect(selectGate([row]).economyGate.probes).toBeTrue()
+  const failed=selectGate([{...row,full:base}])
+  expect(failed.economyGate).toEqual(failed.gate)
+})

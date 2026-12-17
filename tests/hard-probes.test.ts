@@ -1,7 +1,7 @@
 import {batchGrade} from './batch-grade'
 import {test,expect} from 'bun:test'
 import {inspectDraft} from '../src/hard-probes'
-import {holdout,screen,discovery} from '../src/hard-suite'
+import {holdout,adaptiveScreen as screen,adaptiveDiscovery as discovery} from '../src/hard-suite'
 import {score,detection} from '../scripts/hard-adaptive'
 import {execFileSync} from 'node:child_process'
 import {trial,branches,type Grade} from '../src/workflow-run'
@@ -74,4 +74,17 @@ test('reject unknown patch names and require complete first drafts',async()=>{
   const result=await trial(flow,task,async()=>({files:task.answer}),grade,undefined,true,bad,true)
   expect(result.diagnostics.invalidPatch).toBe(1)
   expect(result.artifact).toEqual(task.answer)
+})
+
+test('adaptive partitions are disjoint and new references pass while starters fail',()=>{
+  const tasks=[...discovery,...screen,...holdout]
+  expect(new Set(tasks.map(t=>t.id)).size).toBe(42)
+  expect(new Set(tasks.map(t=>t.prompt)).size).toBe(42)
+  const added=[...discovery.slice(4),...screen.slice(1)]
+  const results=batchGrade(added.flatMap(t=>[t.answer,t.files].map(files=>({files,inputs:[t.example,...t.checks].map(c=>c[0])}))))
+  for(const [i,t] of added.entries()){
+    const expected=[t.example,...t.checks].map(c=>({kind:'value' as const,value:c[1]}))
+    expect(results[i*2]).toEqual(expected)
+    expect(results[i*2+1]).not.toEqual(expected)
+  }
 })

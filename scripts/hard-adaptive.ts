@@ -1,6 +1,6 @@
 import {adaptiveRounds} from '../src/run-contract'
 import {appendFileSync, writeFileSync} from 'node:fs'
-import {discovery, screen, holdout} from '../src/hard-suite'
+import {adaptiveDiscovery as discovery, adaptiveScreen as screen, holdout} from '../src/hard-suite'
 import {inspectDraft} from '../src/hard-probes'
 import {trial, type Grade, type Solve} from '../src/workflow-run'
 import {materialize} from '../src/workflow-plan'
@@ -57,15 +57,27 @@ export function score(rows:Comparison[],gate?:Gate | false | 'evidence') {
   return {gate,passed,tokens,cost,reviews}
 }
 
-export function selectGate(train:Comparison[]){
+export function selectGate(train:Comparison[],validation:Comparison[]=[]){
   if(!train.length) throw Error('Missing review samples')
   const thresholds=[180,250,350,500,2049].flatMap(length=>
     [4,7,10,15,9999].map(branches=>({length,branches})))
   const gates:Gate[]=[...thresholds,...thresholds.map(g=>({...g,probes:true as const}))]
   const candidates=gates.map(gate=>({...score(train,gate),gate}))
     .sort((a,b)=>b.passed-a.passed || a.tokens-b.tokens)
-  const legacyGate=candidates.find(c=>!c.gate.probes)!.gate
-  return {gate:candidates[0].gate,legacyGate,candidates}
+  const evaluated=candidates.map(c=>({...c,screen:score(validation,c.gate)}))
+  function quality(pool:typeof evaluated){
+    const top=pool[0]
+    const tied=pool.filter(c=>c.passed===top.passed && c.tokens===top.tokens)
+    tied.sort((a,b)=>b.screen.passed-a.screen.passed || a.screen.tokens-b.screen.tokens)
+    return {winner:tied[0],ties:tied.length}
+  }
+  const {winner,ties}=quality(evaluated)
+  const legacyGate=quality(evaluated.filter(c=>!c.gate.probes)).winner.gate
+  const efficient=evaluated.filter(c=>c.passed+c.screen.passed>0)
+    .sort((a,b)=>(a.tokens+a.screen.tokens)/(a.passed+a.screen.passed)-
+      (b.tokens+b.screen.tokens)/(b.passed+b.screen.passed) ||
+      b.passed+b.screen.passed-a.passed-a.screen.passed)[0]??winner
+  return {gate:winner.gate,legacyGate,economyGate:efficient.gate,ties,candidates:evaluated}
 }
 
 export function detection(rows:Pick<Row,'base'|'full'|'selected'|'flagged'>[],key:'selected'|'flagged'){
@@ -103,11 +115,12 @@ export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()
   }
   const train=await collect('search',discovery,adaptiveRounds.discovery)
   finish?.('discovery')
-  const {gate,legacyGate,candidates}=selectGate(train)
-  console.log('winner',candidates[0],'always',score(train))
-  const validation=await collect('screen',screen,adaptiveRounds.screen,gate)
+  const validation=await collect('screen',screen,adaptiveRounds.screen)
   finish?.('screen')
-  const search={gate,legacyGate,candidates,train:score(train),validation:score(validation,gate),control:score(validation)}
+  const selection=selectGate(train,validation)
+  const {gate,legacyGate,economyGate}=selection
+  const search={...selection,train:score(train),validation:score(validation,gate),
+    economyValidation:score(validation,economyGate),control:score(validation)}
   writeFileSync(dir+'/search.json',JSON.stringify(search))
   const rows=await collect('holdout',holdout,adaptiveRounds.holdout,gate)
   const counts:Record<string,number>={}
@@ -124,7 +137,8 @@ export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()
     task:id,repeat,passed:(selected?full:base).passed,tokens:(selected?full:base).tokens
   }))
   const legacyRows=rows.map(row=>({...row,selected:review(row.signals,legacyGate)}))
-  const summary={legacy:score(rows,legacyGate),conditionalTrials,revisions,model,dataset:fingerprint(holdout),count:rows.length,
+  const economy=score(rows,economyGate)
+  const summary={economy,legacy:score(rows,legacyGate),conditionalTrials,revisions,model,dataset:fingerprint(holdout),count:rows.length,
     evidence,counts,detection:{legacy:detection(legacyRows,'selected'),chosen:detection(rows,'selected'),evidence:detection(rows,'flagged')},
     base:score(rows,false),always:score(rows),conditional:score(rows,gate),spend,invalid:invalid()}
   writeFileSync(dir+'/result.json',JSON.stringify(summary,null,2))

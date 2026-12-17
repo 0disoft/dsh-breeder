@@ -50,6 +50,7 @@ test('worker and optimizer share the Hard v1 request cap',async()=>{
 test('adaptive approval checks the shared draft and repair request range before calling a model',async()=>{
   await expect(diagnose('.','project','adaptive',{...api,requests:295})).rejects.toThrow('296')
   const preview=await diagnose('.','project','adaptive',{...api,requests:296})
+  expect(preview.plan?.execution.counts).toEqual({discovery:8,screen:4,holdout:30})
   expect(preview.plan?.execution.budget).toEqual({pools:1,requests:296,usd:1.8,range:{minimum:296,maximum:444}})
   const hard=await diagnose('.','project','hard',api)
   expect(hard.plan?.execution.budget.requests).toBe(500)

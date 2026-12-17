@@ -1,6 +1,6 @@
 import {repeats,hardCaps} from '../src/run-contract'
 import {mkdirSync,writeFileSync,appendFileSync,existsSync} from 'node:fs'
-import {discovery,screen,holdout} from '../src/hard-suite'
+import {discovery,screen,holdout,adaptiveDiscovery,adaptiveScreen} from '../src/hard-suite'
 import {trial,branches,cachedGrade,type Grade,type Solve} from '../src/workflow-run'
 import {type Selection,searchFlows,materialize} from '../src/workflow-search'
 import {single,fingerprint,type Task} from '../src/workflow'
@@ -42,7 +42,7 @@ export function hardEngine(dir:string,model:Model,spend:Spending,offline=false,s
     const call=client(model,spend,fetch,optimizer,true)
     return async (task,instruction,index,partial)=>{
       if(offline){
-        const item=[...discovery,...screen,...holdout].find(t=>t.prompt===task.prompt)
+        const item=[...adaptiveDiscovery,...adaptiveScreen,...holdout].find(t=>t.prompt===task.prompt)
         if(!item) throw Error('Unknown fixture')
         return {files:simulate && !index?item.files:item.answer,usage:{inputTokens:0,outputTokens:0},model:'fixture'}
       }

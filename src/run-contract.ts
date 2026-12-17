@@ -4,7 +4,7 @@ import type {Caps} from './trial-budget'
 
 export type Suite='competition'|'expanded'|'hard'|'adaptive'
 export const repeats={competition:2,expanded:2,hard:2,adaptive:4} as const
-export const adaptiveRounds={discovery:6,screen:4,holdout:repeats.adaptive} as const
+export const adaptiveRounds={discovery:3,screen:1,holdout:repeats.adaptive} as const
 export const hardCaps=(account:boolean)=>account?{calls:4}:{calls:4,usd:0.035}
 type Config={final?:boolean;account?:boolean;requests:number;cost?:number;caps?:Caps}
 export function runPlan(suite:Suite,sets:{discovery:Task[];screen:Task[];holdout:Task[]},

@@ -40,6 +40,32 @@ export const screen=[
     'let a=[],n=0;for(const v of x){if(!a.length||n+v>10){a.push([]);n=0}a.at(-1).push(v);n+=v}return a','return x>10')
 ]
 
+export const adaptiveDiscovery=[...discovery,
+  task('prefix-peaks','Return indices of strict new maxima of running sums, starting with maximum 0. rule returns absolute value.',
+    [[2,-1,1,3],[0,3]],[[],[-2,1,2],[0,3,0],[3,-5,8],{probe:-4}],
+    'let s=0,m=0;return x.flatMap((v,i)=>{s+=v;if(s<=m)return [];m=s;return [i]})','return Math.abs(x)'),
+  task('unicode-runs','Encode consecutive equal Unicode code points as [character,count] pairs. rule counts code points.',
+    ['😀😀a',[['😀',2],['a',1]]],['','aabbba','😀x😀','  ',{probe:'😀a'}],
+    'const r=[];for(const c of x){if(r.at(-1)?.[0]===c)r.at(-1)[1]++;else r.push([c,1])}return r','return [...x].length'),
+  task('reach-zero','Given directed edges [u,v], return vertices reachable from 0 including itself, sorted numerically. rule reverses a pair.',
+    [[[2,3],[0,2]],[0,2,3]],[[],[[1,0]],[[0,10],[0,2],[2,0]],{probe:[2,1]}],
+    'const seen=new Set([0]);for(const u of seen)for(const [a,b] of x)if(a===u)seen.add(b);return [...seen].sort((a,b)=>a-b)','return [x[1],x[0]]'),
+  task('active-ids','Positive events activate an ID, negative events remove its absolute ID. Ignore zero. Return active counts after each event. rule negates a number.',
+    [[2,2,-2],[1,1,0]],[[],[0,2,-3,3,-2],[-1,1,0],{probe:8}],
+    'const s=new Set();return x.map(v=>{if(v>0)s.add(v);else s.delete(-v);return s.size})','return -x')
+]
+export const adaptiveScreen=[...screen,
+  task('odd-counts','Return integers with odd frequency sorted ascending. rule doubles an integer.',
+    [[3,2,3,1],[1,2]],[[],[10,2,-1],[2,2,2],{probe:-2}],
+    'const s=new Set();for(const v of x)if(!s.delete(v))s.add(v);return [...s].sort((a,b)=>a-b)','return x*2'),
+  task('unique-points','Return distinct Unicode code points in first appearance order. rule returns the first point or empty string.',
+    ['😀b😀',['😀','b']],['','abcba','  😀 ',{probe:'😀a'}],
+    'return [...new Set(x)]','return [...x][0]??""'),
+  task('mutual-links','Return sorted numeric vertex IDs in reciprocal directed edges, excluding self loops. rule sums an edge pair.',
+    [[[1,2],[2,1],[3,3]],[1,2]],[[],[[2,10],[10,2]],[[1,1],[1,2]],{probe:[2,3]}],
+    'return [...new Set(x.filter(([a,b])=>a!==b&&x.some(([u,v])=>u===b&&v===a)).map(e=>e[0]))].sort((a,b)=>a-b)','return x[0]+x[1]')
+]
+
 export const holdout:Task[]=[]
 
 const samples=[[],[0],[2,2,2],[-3,-1,-2],[1,2,-3,1,0],[10,-4,6,0,-2,3],[2,-1,2,-1],[0,0,0],[1,3,2,4,2],[3,-5,-2,7,0,-1]]
