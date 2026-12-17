@@ -6,24 +6,16 @@ import {randomUUID} from 'node:crypto'
 import {join} from 'node:path'
 import {recovery} from './recovery'
 import {readdirSync,existsSync,unlinkSync,renameSync,writeFileSync} from 'node:fs'
-import {flash,hardEngine} from './hard-engine'
+import {hardEngine} from './hard-engine'
 import {checkIsolation} from './harness-runner'
 import {discovery,screen,holdout,adaptiveDiscovery,adaptiveScreen} from '../src/hard-suite'
 import {fingerprint} from '../src/workflow'
-import {Spending} from '../src/spending'
+import {diagnosticModel,diagnosticSpending,type DiagnosticConfig} from './diagnostic-config'
 import type {Progress} from './race-job'
 import {version} from '../package.json'
 
-type Config={checkpoint?:boolean;account?:boolean;model:string;requests:number;cost?:number}
-export function diagnosticModel(config?:Config){
-  const account=config?.account===true
-  const model=account?{...flash,provider:'deepseek-account' as const,model:config!.model,inputPrice:0,outputPrice:0}:flash
-  if(config && (!Number.isSafeInteger(config.requests)||config.requests<1||
-    (account?config.cost!==undefined||!/^[a-zA-Z0-9._-]*flash[a-zA-Z0-9._-]*$/i.test(config.model)||/pro/i.test(config.model):
-      config.model!==flash.model||!Number.isFinite(config.cost)||!(config.cost!>0)))) throw Error('Flash 모델과 실행 상한을 확인하세요.')
-  return {account,model}
-}
-export async function diagnose(root:string,key:string,suite:string,config?:Config,approval?:string,simulate=false,progress?:Progress,selection:Selection={mode:'quality'},policy?:Policy,resume?:string,generations=2){
+export {diagnosticModel}
+export async function diagnose(root:string,key:string,suite:string,config?:DiagnosticConfig,approval?:string,simulate=false,progress?:Progress,selection:Selection={mode:'quality'},policy?:Policy,resume?:string,generations=2){
   validateSelection(selection)
   if(suite!=='adaptive' && (resume||config?.checkpoint||generations!==2)) throw Error('조건부 검토에서만 재개할 수 있어요.')
   if(resume!==undefined && (config?.checkpoint!==true || !/^[a-f0-9-]{36}$/.test(resume))) throw Error('Invalid resume')
@@ -68,8 +60,7 @@ export async function diagnose(root:string,key:string,suite:string,config?:Confi
     const recover=config?.checkpoint?recovery(path,signature,{
       model:config.model,account,policy,generations,requests:config.requests,cost:config.cost
     }):undefined
-    const spend=new Spending({requests:config?.requests??1,...(account||!config?{}:
-      {cost:config.cost,inputPrice:flash.inputPrice,outputPrice:flash.outputPrice})})
+    const spend=diagnosticSpending(config)
     const run=hardEngine(dir,model,spend,!config,simulate,progress,selection,stage=>finish(stage),
       {recover,rounds:generations,resume:!!resume})
     const {stages,finish}=stageUsage(execution,[spend])

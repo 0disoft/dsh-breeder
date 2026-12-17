@@ -6,11 +6,10 @@ import {joinTask,type Bundle} from '../src/experiment'
 import {sessionTask,type Virtual} from '../src/virtual'
 import {runPlan,runUsage} from '../src/run-contract'
 import {client} from '../src/arena'
-import {Spending} from '../src/spending'
 import {trackModel} from '../src/model-version'
 import {trial,type Solve} from '../src/workflow-run'
 import {signEvidence} from '../src/objective'
-import {diagnosticModel} from './hard-service'
+import {diagnosticModel,diagnosticSpending,type DiagnosticConfig} from './diagnostic-config'
 import {executeDraft,metrics,freezeProjectPolicy} from './hard-adaptive'
 import {grade,checkIsolation} from './harness-runner'
 import type {Progress} from './race-job'
@@ -61,9 +60,8 @@ export async function applyPolicy(task:Task,worker:Solve,policy:ReturnType<typeo
   return {...result,decision}
 }
 
-type Config=NonNullable<Parameters<typeof diagnosticModel>[0]>
 export async function revalidate(root:string,key:string,legacy:Workflow,id:string,cases:(Virtual|Bundle)[],
-  config:Config,approval?:string,sources=false,progress?:Progress){
+  config:DiagnosticConfig,approval?:string,sources=false,progress?:Progress){
   const pack=source(root,key,id)
   const {model,account}=diagnosticModel(config)
   if(!config||config.checkpoint||pack.mode!==(account?'account':'api')||pack.policy.model!==model.model)
@@ -108,8 +106,7 @@ export async function revalidate(root:string,key:string,legacy:Workflow,id:strin
     }
     if(!approval) return {plan,signature}
     await checkIsolation()
-    const spending=new Spending({requests:config.requests,...(account?{}:
-      {cost:config.cost,inputPrice:model.inputPrice,outputPrice:model.outputPrice})})
+    const spending=diagnosticSpending(config)
     const worker=trackModel('worker',{worker:pack.resolved},client(model,spending))
     const rows:Pair[]=[]
     for(const task of holdout){

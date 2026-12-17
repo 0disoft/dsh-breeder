@@ -11,7 +11,8 @@ import {grade} from './harness-runner'
 import {adaptive} from './hard-adaptive'
 import type {Progress} from './race-job'
 
-export const flash:Model={provider:'deepseek',model:'deepseek-flash',inputPrice:0.3,outputPrice:1.2}
+import {flash} from './diagnostic-config'
+export {flash}
 export async function verify(tasks:Task[]){
   for(const task of tasks){
     const run=await trial(single('baseline'),task,async()=>({files:task.answer}),grade)

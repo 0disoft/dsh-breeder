@@ -7,9 +7,8 @@ import {sessionTask,checkPartitions,type Virtual} from '../src/virtual'
 import {joinTask,type Bundle} from '../src/experiment'
 import {runPlan,runUsage,stageUsage} from '../src/run-contract'
 import {client} from '../src/arena'
-import {Spending} from '../src/spending'
 import {cachedGrade,type Solve} from '../src/workflow-run'
-import {diagnosticModel} from './hard-service'
+import {diagnosticModel,diagnosticSpending,type DiagnosticConfig} from './diagnostic-config'
 import {executeDraft,metrics,freezeProjectPolicy,type Policy} from './hard-adaptive'
 import {grade,checkIsolation} from './harness-runner'
 import type {Progress} from './race-job'
@@ -31,7 +30,7 @@ export function projectSets(input:(Virtual|Bundle)[]){
 }
 
 export async function projectPolicy(root:string,key:string,cases:(Virtual|Bundle)[],
-  config?:Parameters<typeof diagnosticModel>[0],approval?:string,sources=false,progress?:Progress,mode:Policy='quality'){
+  config?:DiagnosticConfig,approval?:string,sources=false,progress?:Progress,mode:Policy='quality'){
   if(!['quality','economy','balanced','evidence'].includes(mode)||config?.checkpoint) throw Error('Unsupported project policy')
   const sets=projectSets(cases)
   const {account,model}=diagnosticModel(config)
@@ -44,8 +43,7 @@ export async function projectPolicy(root:string,key:string,cases:(Virtual|Bundle
   if(config&&(approval!==signature||!sources)) throw Error('프로젝트 과제와 전송을 다시 승인하세요.')
   await checkIsolation()
   const id=randomUUID()
-  const spending=new Spending({requests:config?.requests??1,...(config&&!account?
-    {cost:config.cost,inputPrice:model.inputPrice,outputPrice:model.outputPrice}:{})})
+  const spending=diagnosticSpending(config)
   const online=config&&client(model,spending)
   const evaluate=cachedGrade(grade)
   const {stages,finish}=stageUsage(execution,[spending])
