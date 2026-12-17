@@ -18,6 +18,11 @@
 <div class="row" id="wfSelection"><label>선발 정책<select id="wfPolicy"><option value="quality">품질 우선</option><option value="balanced">균형</option><option value="economy">절약</option></select></label>
 <label hidden id="wfTolerance">최고 성공률 대비 허용 차이(%p)<input id="wfDelta" type="number" min="0" max="100" step="any" value="5" required></label>
 <label hidden id="wfFloor">최소 성공률(%)<input id="wfMinimum" type="number" min="0" max="100" step="any" value="75" required></label></div>
+<div id="wfEvolution" hidden><div class="row">
+<label>공개 검사 세대 수<input type="number" min="2" max="6" value="2" id="wfRounds" required></label>
+<label id="wfSaveBox"><input type="checkbox" id="wfSave">재개용 응답·소스 로컬 저장</label>
+<label id="wfContinueBox">중단된 실험<select id="wfContinue"></select></label>
+</div></div>
 <div id="wfDiagnostic" hidden><p id="wfDiagnosticInfo"></p>
 <div class="row"><label id="wfFlashPicker">계정 Flash 모델<select id="wfFlash"></select></label>
 <label>전체 요청 상한<input type="number" id="wfLimit" min="1" required value="2000"></label>

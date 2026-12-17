@@ -22,7 +22,7 @@ export async function verify(tasks:Task[]){
   console.log('Verified',tasks.length)
 }
 
-export function hardEngine(dir:string,model:Model,spend:Spending,offline=false,simulate=false,progress?:Progress,selection?:Selection,finish?:(stage:'discovery'|'screen')=>void) {
+export function hardEngine(dir:string,model:Model,spend:Spending,offline=false,simulate=false,progress?:Progress,selection?:Selection,finish?:(stage:'discovery'|'screen')=>void,options:{rounds?:number;resume?:boolean;recover?:ReturnType<typeof import('./recovery').recovery>}={}) {
   const account=model.provider==='deepseek-account'
   if(!offline && !(account ? /flash/i.test(model.model) && !/pro/i.test(model.model) :
     model.provider==='deepseek' && model.model===flash.model)) throw Error('Flash 전용 진단입니다.')
@@ -39,7 +39,8 @@ export function hardEngine(dir:string,model:Model,spend:Spending,offline=false,s
   const tick=(phase:string,task:string)=>progress?.(phase,task,account?spend.tokens:spend.cost)
   let invalid=0
   function solver(optimizer:boolean|'probes'=false):Solve {
-    const call=client(model,spend,fetch,optimizer,true)
+    const raw=client(model,spend,fetch,optimizer,true)
+    const call=options.recover && optimizer!==true?options.recover(optimizer?'probes':'worker',raw,spend):raw
     return async (task,instruction,index,partial)=>{
       if(offline){
         const item=[...adaptiveDiscovery,...adaptiveScreen,...holdout].find(t=>t.prompt===task.prompt)
@@ -59,7 +60,7 @@ export function hardEngine(dir:string,model:Model,spend:Spending,offline=false,s
   const worker=solver(),suggest=solver(true),propose=offline?undefined:solver('probes')
   const dataset=fingerprint([...discovery,...screen])
   return async (action:'search'|'evaluate'|'adaptive',mode?:import('./hard-adaptive').Policy)=>{
-    if(action==='adaptive') return adaptive(dir,worker,spend,()=>invalid,model.model,tick,evaluate,finish,propose,mode)
+    if(action==='adaptive') return adaptive(dir,worker,spend,()=>invalid,model.model,tick,evaluate,finish,propose,mode,options.rounds,options.resume)
     const searchMode=action==='search'
     const path=dir+'/'+action+'.json'
     if(existsSync(path))throw Error('Already completed')

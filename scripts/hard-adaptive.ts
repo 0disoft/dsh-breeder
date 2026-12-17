@@ -1,3 +1,4 @@
+import {trialScope} from './recovery'
 import {graphOf} from '../src/experiment'
 import {extendPool,prepareProbes,probeFailure,probePrompt,type ProbePool} from '../src/evolved-probes'
 import {adaptiveRounds} from '../src/run-contract'
@@ -170,9 +171,9 @@ export async function runPolicy(task:Task,repeat:number,worker:Solve,grade:Grade
     repaired:steps.some(step=>step.kind==='repair' && !!step.usage),...metrics(result.passed,steps)}
 }
 
-export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()=>number,model='deepseek-flash',tick?:(phase:string,task:string)=>void,evaluate:Grade=grade,finish?:(stage:'discovery'|'screen')=>void,propose?:Solve,mode?:Policy) {
+export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()=>number,model='deepseek-flash',tick?:(phase:string,task:string)=>void,evaluate:Grade=grade,finish?:(stage:'discovery'|'screen')=>void,propose?:Solve,mode?:Policy,rounds=2,resume=false) {
   const log=dir+'/pairs.jsonl'
-  writeFileSync(log,'',{flag:'wx'})
+  writeFileSync(log,'',{flag:resume?'w':'wx'})
   let pool:ProbePool={}
   async function collect(name:string,tasks:Task[],count:number,gate?:Gate,offset=0) {
     const prepared=await Promise.all(tasks.map(async task=>({task,checks:await prepareProbes(task,pool,evaluate)})))
@@ -180,18 +181,22 @@ export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()
     const rows:Row[]=[]
     for(let i=0;i<jobs.length;i+=6) {
       tick?.(name,String(i+1))
-      rows.push(...await Promise.all(jobs.slice(i,i+6).map(async job=>{
-        const row=await pair(job.task,job.i,worker,evaluate,job.checks,gate)
+      const batch=await Promise.allSettled(jobs.slice(i,i+6).map(async job=>{
+        const row=await trialScope.run([name,job.task.id,job.i].join('/'),()=>pair(job.task,job.i,worker,evaluate,job.checks,gate))
         appendFileSync(log,JSON.stringify({name,...row})+'\n')
         return row
-      })))
+      }))
+      for(const item of batch){
+        if(item.status==='rejected') throw item.reason
+        rows.push(item.value)
+      }
       console.log(name,rows.length,spend.requests,spend.cost.toFixed(5))
     }
     return rows
   }
   const train:Row[]=[]
   const generations=[]
-  for(let generation=0;generation<2;generation++){
+  for(let generation=0;generation<rounds;generation++){
     tick?.('공개 검사 생성',String(generation+1))
     const feedback={previous:pool,missed:train.filter(row=>!row.flagged&&!row.base.passed).map(row=>taskFamily(row.id))}
     const proposal=propose? (await propose({prompt:JSON.stringify(feedback),files:{},example:[null,null]},probePrompt,0)).files:
@@ -216,7 +221,7 @@ export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()
     for(const task of holdout){
       tick?.('독립 평가',task.id)
       for(let repeat=0;repeat<adaptiveRounds.holdout;repeat++){
-        const row=await runPolicy(task,repeat,worker,evaluate,pack)
+        const row=await trialScope.run(['holdout',task.id,repeat].join('/'),()=>runPolicy(task,repeat,worker,evaluate,pack))
         appendFileSync(log,JSON.stringify({name:'holdout',...row})+'\n')
         conditionalTrials.push(row)
       }

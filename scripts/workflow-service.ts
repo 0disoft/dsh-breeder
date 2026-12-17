@@ -61,7 +61,7 @@ export async function workflow(key:string,action:string,input:any={},approval?:s
     const stopped=files.filter(n=>n.endsWith('.stopped.json')).map(n=>n.slice(0,-13)).filter(id=>validId.test(id))
     const runs=files.filter(name=>name.endsWith('.json') && validId.test(name.slice(0,-5)))
       .map(name=>name.slice(0,-5))
-    return {api:3,key,archived,legacyActive:existsSync(join(archive,'deployment.json')) && JSON.parse(readFileSync(join(archive,'deployment.json'),'utf8')).percent>0,runs:[...runs,...stopped],stopped,diagnostics:runs.filter(id=>existsSync(join(root,id+'.diagnostic'))||historical.includes(id+'.diagnostic')),environment:{platform:process.platform,bun:Bun.version,desktop:!!executable,docker:!!Bun.which('docker')},pending:files.filter(n=>n.endsWith('.resume')).map(n=>n.slice(0,-7)).filter(id=>!stopped.includes(id)&&!runs.includes(id)),deployment:existsSync(state)?JSON.parse(readFileSync(state,'utf8')):null}
+    return {api:3,key,adaptivePending:current.filter(n=>n.endsWith(".adaptive")).map(n=>n.slice(0,-9)).filter(id=>validId.test(id)&&!runs.includes(id)),archived,legacyActive:existsSync(join(archive,'deployment.json')) && JSON.parse(readFileSync(join(archive,'deployment.json'),'utf8')).percent>0,runs:[...runs,...stopped],stopped,diagnostics:runs.filter(id=>existsSync(join(root,id+'.diagnostic'))||historical.includes(id+'.diagnostic')),environment:{platform:process.platform,bun:Bun.version,desktop:!!executable,docker:!!Bun.which('docker')},pending:files.filter(n=>n.endsWith('.resume')).map(n=>n.slice(0,-7)).filter(id=>!stopped.includes(id)&&!runs.includes(id)),deployment:existsSync(state)?JSON.parse(readFileSync(state,'utf8')):null}
   }
   function readReport(id:string){
     if(typeof id!=='string'||!validId.test(id)) throw Error('Invalid report')
@@ -88,7 +88,7 @@ export async function workflow(key:string,action:string,input:any={},approval?:s
   }
   if (action==='sandbox') return project(input)
   if(action==='harbor') return harbor(input)
-  if(action==='race' && input.suite && input.suite!=='expanded') return diagnose(root,key,input.suite,input.config,approval,!input.config && input.simulate===true,progress,input.selection,input.policy)
+  if(action==='race' && input.suite && input.suite!=='expanded') return diagnose(root,key,input.suite,input.config,approval,!input.config && input.simulate===true,progress,input.selection,input.policy,input.resume,input.generations)
   const legacy=single(active(readState(storage(false),key)))
   if (action==='race') return compete(root,key,legacy,input.config,approval,sources,!input.config && input.simulate===true,input.resume,progress,input.selection,input.suite==='expanded')
   if(action==='convert'){

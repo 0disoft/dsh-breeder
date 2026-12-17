@@ -1,3 +1,4 @@
+import {AsyncLocalStorage} from 'node:async_hooks'
 import {budgets,ReservationDenied} from '../src/trial-budget'
 import {createHmac,randomBytes} from 'node:crypto'
 import {join,dirname} from 'node:path'
@@ -5,6 +6,8 @@ import { existsSync,readFileSync,writeFileSync,renameSync } from 'node:fs'
 import { fingerprint,type Output } from '../src/workflow'
 import type {Solve} from '../src/workflow-run'
 import type {Spending} from '../src/spending'
+
+export const trialScope=new AsyncLocalStorage<string>()
 
 type Saved={schema:3;signature:string;calls:Record<string,{role:string;output:Output;hash:string;elapsed:number}|null>}
 export function recovery(path:string,signature:string) {
@@ -30,7 +33,7 @@ export function recovery(path:string,signature:string) {
     const counts=new Map<string,number>()
     return async (task,instruction,index,partial)=>{
       const budget=budgets.getStore()
-      const key=fingerprint([budget?.scope,role,task,instruction,index,!!partial])
+      const key=fingerprint([trialScope.getStore()??budget?.scope,role,task,instruction,index,!!partial])
       const count=counts.get(key)??0
       counts.set(key,count+1)
       const id=key+':'+count

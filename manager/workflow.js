@@ -80,6 +80,9 @@ export function workflowPanel({ $, api, bind, toast, download }) {
   }
   $('wfRelease').onchange=releaseFields
   function displaySuite(){
+    $('wfEvolution').hidden=suite.value!=='adaptive'
+    $('wfSaveBox').hidden=$('wfContinueBox').hidden=demo
+    const rounds=Number($('wfRounds').value)
     $('wfReviewBox').hidden=suite.value!=='adaptive'
     $('wfSelection').hidden=suite.value==='adaptive'
     const diagnostic=suite.value==='hard'||suite.value==='adaptive'
@@ -89,9 +92,11 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     $('wfFlashPicker').hidden=!account
     $('wfPrice').hidden=account
     $('wfDiagnosticInfo').textContent=(account?'계정 Flash':'deepseek-flash · 100만 토큰당 입력 $0.30, 출력 $1.20')+
-      (suite.value==='hard'?' · 후보 16개, 30과제 × 5개 공정 × 2회':' · 조건 51개 · 2세대 탐색 48건 · 중간 검증 8건 · 검사 생성 2회 · 독립 30과제 × 4회 · '+(reviewMode.value?'선택 정책 실행':'첫 풀이 공유'))+' · 배포 제외'
+      (suite.value==='hard'?' · 후보 16개, 30과제 × 5개 공정 × 2회':' · 조건 51개 · '+rounds+'세대 탐색 '+(24*rounds)+'건 · 중간 검증 8건 · 검사 생성 '+rounds+'회 · 독립 30과제 × 4회 · '+(reviewMode.value?'선택 정책 실행':'첫 풀이 공유'))+' · 배포 제외'
     $('wfMode').hidden=diagnostic && !demo
   }
+  $('wfRounds').oninput=displaySuite
+  $('wfContinue').onchange=()=>{if($('wfContinue').value) $('wfSave').checked=true}
   reviewMode.onchange=displaySuite
   suite.onchange=displaySuite
   let failedTask
@@ -121,7 +126,8 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     }
   })
   async function list(selected = runs.value) {
-    const { key, runs: ids, archived=[], stopped=[], diagnostics=[], deployment, pending, environment } = await call('status')
+    const { key, runs: ids, archived=[], stopped=[], diagnostics=[], deployment, pending, adaptivePending=[], environment } = await call('status')
+    $('wfContinue').replaceChildren(new Option('새 실험',''),...adaptivePending.map(id=>new Option(id,id)))
     $('wfResume').replaceChildren(new Option('새 실험',''),...pending.map(id=>new Option(id,id)))
     $('wfKey').textContent = environment.platform+' · Bun '+environment.bun+' · 하네스 '+(environment.desktop?'감지':'미감지')+' · Docker '+(environment.docker?'감지':'미감지')+' · 프로젝트 키 '+key
     runs.replaceChildren(...ids.map(id => new Option((archived.includes(id)?'v2 · ':stopped.includes(id)?'중간 탈락 · ':diagnostics.includes(id)?'진단 · ':'')+id, id)))
@@ -218,6 +224,8 @@ export function workflowPanel({ $, api, bind, toast, download }) {
           (plan.offline?'':' · 평균 '+Math.round(tokens/count)+' 토큰')+(reviews==null?'':' · 검토 '+reviews+'회'))
       }
       if(plan.suite==='adaptive'){
+        if(plan.generations) lines.push(plan.generations+'세대 · 탐색 '+search.trainingCount+'건'+(result.resumed?' · 재개 완료':''))
+
         const rule=g=>g.evidenceOnly?'공개 검사 실패만':(g.probes?'확장 공개 검사 실패 또는 ':'')+'기본 검사 실패 또는 출력 '+g.length+'토큰 이상 또는 분기 '+g.branches+'개 이상'
         if(plan.policy){
           const row=data.conditional
@@ -365,11 +373,16 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     if(mode!=='quality' && !field.reportValidity()) return
     const selection=mode==='quality'?{mode}:{mode,percent:+field.value}
     if(suite.value && suite.value!=='expanded'){
+      const adaptive=suite.value==='adaptive'
+      if(adaptive && !$('wfRounds').reportValidity()) return
+      const generations=adaptive?Number($('wfRounds').value):undefined
+      const resume=adaptive&&!demo?$('wfContinue').value||undefined:undefined
+      const checkpoint=adaptive&&($('wfSave').checked||!!resume)||undefined
       const policy=suite.value==='adaptive'?reviewMode.value||undefined:undefined
-      if(demo) return execute('race',{selection,policy,suite:suite.value,simulate:$('simulate').checked})
+      if(demo) return execute('race',{generations,selection,policy,suite:suite.value,simulate:$('simulate').checked})
       if(!$('wfLimit').reportValidity() || (!account && !$('wfBudget').reportValidity())) return
       if(account && !$('wfFlash').value) throw Error('계정에서 사용 가능한 Flash 모델이 없어요.')
-      return execute('race',{selection,policy,suite:suite.value,config:{account,model:account?$('wfFlash').value:'deepseek-flash',
+      return execute('race',{resume,generations,selection,policy,suite:suite.value,config:{checkpoint,account,model:account?$('wfFlash').value:'deepseek-flash',
         requests:+$('wfLimit').value,cost:account?undefined:+$('wfBudget').value}})
     }
     if (demo) return execute('race',{selection,suite:suite.value,simulate:$('simulate').checked})
