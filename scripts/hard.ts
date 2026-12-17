@@ -8,11 +8,11 @@ import {Spending} from '../src/spending'
 import {grade,checkIsolation} from './harness-runner'
 
 const action=process.argv[2]??'verify'
-const dir='.cache/hard-v1-flash-1214'
+const dir=action==='adaptive'?'.cache/hard-adaptive-flash-1214':'.cache/hard-v1-flash-1214'
 mkdirSync(dir,{recursive:true})
 const flash:Model={provider:'deepseek',model:'deepseek-flash',inputPrice:0.3,outputPrice:1.2}
 const searchMode=action==='search'
-const spend=new Spending({requests:2000,cost:searchMode?0.55:1.65,rates:{worker:flash,optimizer:flash},inputPrice:flash.inputPrice,outputPrice:flash.outputPrice})
+const spend=new Spending({requests:2000,cost:action==='adaptive'?1.8:searchMode?0.55:1.65,rates:{worker:flash,optimizer:flash},inputPrice:flash.inputPrice,outputPrice:flash.outputPrice})
 let invalid=0
 function solver(optimizer=false):Solve {
   const send:typeof fetch=Object.assign(async (url:Parameters<typeof fetch>[0],init?:RequestInit)=>{
@@ -54,6 +54,11 @@ async function verify(tasks:Task[]){
 await checkIsolation()
 const dataset=fingerprint([...discovery,...screen])
 if(action==='verify') await verify([...discovery,...screen,...holdout])
+else if(action==='adaptive'){
+  if(!process.argv.includes('--approve-paid'))throw Error('Paid mode requires approval')
+  const {adaptive}=await import('./hard-adaptive')
+  await adaptive(dir,worker,spend,()=>invalid)
+}
 else {
   if(!process.argv.includes('--approve-paid')||!['search','evaluate'].includes(action))throw Error('Paid mode requires approval')
   const path=dir+'/'+action+'.json'
