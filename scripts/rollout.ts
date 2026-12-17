@@ -207,7 +207,7 @@ export async function rollout(root:string,key:string,legacy:Workflow,action:stri
           save({...state,percent:0,recheck:{id,reason:state.advice.join(' · '),at:Date.now()}})
           return {route,id,projectSource:state.projectSource,candidate,percent:0,recheck:true,spending,...result}
         }
-        if (state.history.slice(-5).filter((v:boolean)=>!v).length>=2) state.percent=0
+        if (samples.slice(-5).filter(sample=>!sample.passed).length>=2) state.percent=0
         if(!state.percent) {
           const fallback=!release && state.previous?.id!==id?state.previous:undefined
           save({...fallback??state,recheck:{id,reason:'최근 5회 중 2회 실패',at:Date.now()}})

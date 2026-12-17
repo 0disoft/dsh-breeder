@@ -81,7 +81,20 @@ test('project revalidation, staged activation, comparison, rollback and model dr
       while(parseInt(fingerprint([run,'edit-'+i]).slice(0,8),16)%100>=5) i++
       expect(await execute('run',task(i++))).toMatchObject({candidate:true,passed:true})
     }
+    const failingCandidate=()=>{
+      while(parseInt(fingerprint([run,'edit-'+i]).slice(0,8),16)%100>=5) i++
+      const row=task(i++)
+      row.checks=[[Object.keys(row.files)[0],'missing','contains@1']]
+      return row
+    }
+    expect(await execute('run',failingCandidate())).toMatchObject({candidate:true,passed:false,percent:5})
     expect(await deploy()).toEqual({percent:20})
+    await expect(deploy()).rejects.toThrow('five')
+    const deployment=join(root,'deployment.json')
+    const promoted=readFileSync(deployment)
+    expect(await execute('run',failingCandidate())).toMatchObject({candidate:true,passed:false,percent:0,recheck:true})
+    expect(JSON.parse(readFileSync(deployment,'utf8')).recheck.reason).toBe('최근 5회 중 2회 실패')
+    writeFileSync(deployment,promoted)
     model='changed'
     await expect(execute('compare',task(16))).rejects.toThrow('모델')
     const state=JSON.parse(readFileSync(join(root,'deployment.json'),'utf8'))
