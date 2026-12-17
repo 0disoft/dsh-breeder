@@ -5,6 +5,17 @@ import type {Grade} from './workflow-run'
 type PublicTask=Pick<Task,'id'|'prompt'|'files'|'example'>
 type Contract={helper:Check,inputs:unknown[],exact?:Check[]}
 
+const families={
+  numeric: ['prefix-peaks', 'odd-counts', 'weighted-bookings', 'batching', 'ring-gain', 'smooth-cut', 'increasing-paths', 'balanced-split', 'pair-distance', 'paint-blocks', 'min-product', 'cooldown', 'mod-window', 'rank-stream'],
+  text: ['line-diff', 'unicode-runs', 'unique-points', 'pal-cut', 'nonoverlap', 'one-swap', 'rotation', 'erase-runs', 'distinct-cover', 'prefix-borders', 'edit-pal', 'alternating', 'unique-token'],
+  graph: ['reach-zero', 'mutual-links', 'shortest-simple', 'cycle-members', 'topo-count', 'feedback', 'dominators'],
+  events: ['active-ids', 'window-count', 'ledger', 'lfu', 'undo-redo', 'queue-aging', 'nested', 'lease']
+}
+export type Family=keyof typeof families
+export function taskFamily(id:string){
+  return (Object.keys(families) as Family[]).find(key=>families[key].includes(id))
+}
+
 // Only properties stated by the public Hard v1 contract. No reference execution.
 function contract({id}:PublicTask):Contract {
   switch(id){
@@ -21,18 +32,19 @@ function contract({id}:PublicTask):Contract {
     case 'ledger': return {helper:[-9,9],inputs:[[],[['x',4],['y','x'],['z','x']]]}
     case 'batching': return {helper:[11,true],inputs:[[]],exact:[[[10,11,1],[[10],[11],[1]]]]}
   }
-  if(['ring-gain', 'smooth-cut', 'increasing-paths', 'balanced-split', 'pair-distance', 'paint-blocks', 'min-product', 'cooldown', 'mod-window', 'rank-stream'].includes(id)){
+  const family=taskFamily(id)
+  if(family==='numeric'){
     const empty:Record<string,unknown>={'ring-gain':null,'min-product':null,'balanced-split':null,
       'increasing-paths':[0,1],'paint-blocks':[0,1],cooldown:[0,0]}
     return {helper:[-8,1],inputs:[[-7],[0,6,6,-2]],exact:[[[],Object.hasOwn(empty,id)?empty[id]:[]]]}
   }
-  if(['pal-cut', 'nonoverlap', 'one-swap', 'rotation', 'erase-runs', 'distinct-cover', 'prefix-borders', 'edit-pal', 'alternating', 'unique-token'].includes(id)){
+  if(family==='text'){
     return {helper:['😀 x',3],inputs:['',' ','😀😀Z']}
   }
-  if(['shortest-simple', 'cycle-members', 'topo-count', 'feedback', 'dominators'].includes(id)){
+  if(family==='graph'){
     return {helper:[[3,1],[1,3]],inputs:[[],[[2,2]],[[0,3],[0,3]]]}
   }
-  if(['lfu', 'undo-redo', 'queue-aging', 'nested', 'lease'].includes(id)){
+  if(family==='events'){
     return {helper:[-9,9],inputs:[[],[5,5,0,-5,0,0,0]]}
   }
   throw Error('Missing public contract for '+id)

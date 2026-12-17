@@ -1,7 +1,7 @@
 import {adaptiveRounds} from '../src/run-contract'
 import {appendFileSync, writeFileSync} from 'node:fs'
 import {adaptiveDiscovery as discovery, adaptiveScreen as screen, holdout} from '../src/hard-suite'
-import {inspectDraft} from '../src/hard-probes'
+import {inspectDraft,taskFamily,type Family} from '../src/hard-probes'
 import {trial, type Grade, type Solve} from '../src/workflow-run'
 import {materialize} from '../src/workflow-plan'
 import {single, fingerprint, type Task, type Step} from '../src/workflow'
@@ -9,9 +9,11 @@ import {grade} from './harness-runner'
 import type {Spending} from '../src/spending'
 
 type Signals = {failed:boolean, length:number, branches:number}
-type Gate = {length:number, branches:number, probes?:true}
+type Gate = {length:number, branches:number, probes?:true, evidenceOnly?:never} |
+  {evidenceOnly:true, probes?:never, length?:never, branches?:never}
 export function review(s:Signals, gate:Gate, flagged?:boolean) {
-  if(gate.probes && typeof flagged!=='boolean') throw Error('Missing public probe decision')
+  if((gate.probes || gate.evidenceOnly) && typeof flagged!=='boolean') throw Error('Missing public probe decision')
+  if(gate.evidenceOnly) return flagged===true
   return (gate.probes && flagged===true) || s.failed || s.length >= gate.length || s.branches >= gate.branches
 }
 
@@ -57,11 +59,11 @@ export function score(rows:Comparison[],gate?:Gate | false | 'evidence') {
   return {gate,passed,tokens,cost,reviews}
 }
 
-export function selectGate(train:Comparison[],validation:Comparison[]=[]){
+function rankGates(train:Comparison[],validation:Comparison[]){
   if(!train.length) throw Error('Missing review samples')
   const thresholds=[180,250,350,500,2049].flatMap(length=>
     [4,7,10,15,9999].map(branches=>({length,branches})))
-  const gates:Gate[]=[...thresholds,...thresholds.map(g=>({...g,probes:true as const}))]
+  const gates:Gate[]=[...thresholds,...thresholds.map(g=>({...g,probes:true as const})),{evidenceOnly:true}]
   const candidates=gates.map(gate=>({...score(train,gate),gate}))
     .sort((a,b)=>b.passed-a.passed || a.tokens-b.tokens)
   const evaluated=candidates.map(c=>({...c,screen:score(validation,c.gate)}))
@@ -72,12 +74,45 @@ export function selectGate(train:Comparison[],validation:Comparison[]=[]){
     return {winner:tied[0],ties:tied.length}
   }
   const {winner,ties}=quality(evaluated)
-  const legacyGate=quality(evaluated.filter(c=>!c.gate.probes)).winner.gate
+  const legacyGate=quality(evaluated.filter(c=>!c.gate.probes && !c.gate.evidenceOnly)).winner.gate
   const efficient=evaluated.filter(c=>c.passed+c.screen.passed>0)
     .sort((a,b)=>(a.tokens+a.screen.tokens)/(a.passed+a.screen.passed)-
       (b.tokens+b.screen.tokens)/(b.passed+b.screen.passed) ||
       b.passed+b.screen.passed-a.passed-a.screen.passed)[0]??winner
-  return {gate:winner.gate,legacyGate,economyGate:efficient.gate,ties,candidates:evaluated}
+  const wins=(c:typeof winner)=>c.passed+c.screen.passed
+  const tokens=(c:typeof winner)=>c.tokens+c.screen.tokens
+  const best=Math.max(...evaluated.map(wins))
+  const margin=2
+  const balanced=evaluated.filter(c=>(best-wins(c))*100<=margin*(train.length+validation.length))
+    .sort((a,b)=>tokens(a)-tokens(b)||wins(b)-wins(a))[0]
+  return {gate:winner.gate,legacyGate,economyGate:efficient.gate,balancedGate:balanced.gate,margin,ties,candidates:evaluated}
+}
+
+type Sample=Comparison & {id?:string}
+export function selectGate(train:Sample[],validation:Sample[]=[]){
+  const global=rankGates(train,validation)
+  const families:Partial<Record<Family,Gate>>={}
+  const family=(row:Sample)=>row.id && taskFamily(row.id)
+  for(const key of new Set(train.map(family))){
+    if(!key) continue
+    const local=rankGates(train.filter(r=>family(r)===key),validation.filter(r=>family(r)===key))
+    families[key]=local.balancedGate
+  }
+  return {...global,families}
+}
+
+export function scoreFamilies(rows:(Comparison & {id:string})[],selection:ReturnType<typeof selectGate>){
+  const total={passed:0,tokens:0,cost:0,reviews:0}
+  for(const row of rows){
+    const family=taskFamily(row.id)
+    const gate=(family && selection.families[family])??selection.balancedGate
+    const result=score([row],gate)
+    total.passed+=result.passed
+    total.tokens+=result.tokens
+    total.cost+=result.cost
+    total.reviews+=result.reviews
+  }
+  return total
 }
 
 export function detection(rows:Pick<Row,'base'|'full'|'selected'|'flagged'>[],key:'selected'|'flagged'){
@@ -138,7 +173,9 @@ export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()
   }))
   const legacyRows=rows.map(row=>({...row,selected:review(row.signals,legacyGate)}))
   const economy=score(rows,economyGate)
-  const summary={economy,legacy:score(rows,legacyGate),conditionalTrials,revisions,model,dataset:fingerprint(holdout),count:rows.length,
+  const balanced=score(rows,selection.balancedGate)
+  const byFamily=scoreFamilies(rows,selection)
+  const summary={balanced,byFamily,economy,legacy:score(rows,legacyGate),conditionalTrials,revisions,model,dataset:fingerprint(holdout),count:rows.length,
     evidence,counts,detection:{legacy:detection(legacyRows,'selected'),chosen:detection(rows,'selected'),evidence:detection(rows,'flagged')},
     base:score(rows,false),always:score(rows),conditional:score(rows,gate),spend,invalid:invalid()}
   writeFileSync(dir+'/result.json',JSON.stringify(summary,null,2))

@@ -86,7 +86,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     $('wfFlashPicker').hidden=!account
     $('wfPrice').hidden=account
     $('wfDiagnosticInfo').textContent=(account?'계정 Flash':'deepseek-flash · 100만 토큰당 입력 $0.30, 출력 $1.20')+
-      (suite.value==='hard'?' · 후보 16개, 30과제 × 5개 공정 × 2회':' · 조건 50개 · 탐색 8과제 · 중간 검증 4과제 · 독립 30과제 × 4회 · 첫 풀이 공유')+' · 배포 제외'
+      (suite.value==='hard'?' · 후보 16개, 30과제 × 5개 공정 × 2회':' · 조건 51개 · 탐색 8과제 · 중간 검증 4과제 · 독립 30과제 × 4회 · 첫 풀이 공유')+' · 배포 제외'
     $('wfMode').hidden=diagnostic && !demo
   }
   suite.onchange=displaySuite
@@ -201,7 +201,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
           (plan.offline?'':' · 평균 '+Math.round(tokens/count)+' 토큰')+(reviews==null?'':' · 검토 '+reviews+'회'))
       }
       if(plan.suite==='adaptive'){
-        const rule=g=>(g.probes?'확장 공개 검사 실패 또는 ':'')+'기본 검사 실패 또는 출력 '+g.length+'토큰 이상 또는 분기 '+g.branches+'개 이상'
+        const rule=g=>g.evidenceOnly?'공개 검사 실패만':(g.probes?'확장 공개 검사 실패 또는 ':'')+'기본 검사 실패 또는 출력 '+g.length+'토큰 이상 또는 분기 '+g.branches+'개 이상'
         lines.push('품질 기준 · '+rule(search.gate),
           '중간 검증 '+search.validation.passed+'/4 · 같은 첫 풀이를 공유한 비교')
         for(const [label,row] of [['첫 풀이',data.base],['상시 검토',data.always],['조건부 검토',data.conditional]])
@@ -214,6 +214,13 @@ export function workflowPanel({ $, api, bind, toast, download }) {
             const perPass=r=>r.passed?Math.round(r.tokens/r.passed)+' 토큰':'계산 불가'
             lines.push('성공당 사용량 · 품질 '+perPass(data.conditional)+' · 가성비 '+perPass(data.economy))
           }
+        }
+        if(data.balanced && data.byFamily){
+          lines.push('균형 기준 · 최고 대비 '+search.margin+'%p 이내 · '+rule(search.balancedGate))
+          show('균형 공정',data.balanced.passed,data.count,data.balanced.tokens,data.balanced.reviews)
+          show('유형별 공정',data.byFamily.passed,data.count,data.byFamily.tokens,data.byFamily.reviews)
+          const labels={numeric:'수열',text:'문자열',graph:'그래프',events:'이벤트 처리'}
+          for(const [key,g] of Object.entries(search.families)) lines.push(labels[key]+' · '+rule(g))
         }
         if(data.legacy){
           show('기존 25개 중 최선',data.legacy.passed,data.count,data.legacy.tokens,data.legacy.reviews)

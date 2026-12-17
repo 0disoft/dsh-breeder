@@ -1,5 +1,5 @@
 import {test,expect} from 'bun:test'
-import {review,score,selectGate} from '../scripts/hard-adaptive'
+import {review,score,selectGate,scoreFamilies} from '../scripts/hard-adaptive'
 
 const gate={length:350,branches:15}
 const signals={failed:false,length:349,branches:14}
@@ -33,12 +33,14 @@ test('public diagnostics improve selection without reviewing a clean draft',()=>
     {signals:short,flagged:false,base:{...base,passed:true},full}
   ]
   const {gate,legacyGate,candidates}=selectGate(rows)
-  expect(candidates).toHaveLength(50)
+  expect(candidates).toHaveLength(51)
+  expect(candidates.filter(c=>!c.gate.evidenceOnly)).toHaveLength(50)
   expect(candidates.filter(c=>c.gate.probes)).toHaveLength(25)
   expect(gate.probes).toBeTrue()
   expect(score(rows,gate)).toMatchObject({passed:2,tokens:170,reviews:1})
   expect(score(rows,legacyGate)).toMatchObject({passed:1,tokens:100,reviews:0})
   expect(()=>review(short,gate)).toThrow('Missing public probe')
+  if(gate.evidenceOnly) throw Error('Expected threshold gate')
   expect(review({...short,length:gate.length},gate,false)).toBeTrue()
   expect(review({...short,failed:true},gate,false)).toBeTrue()
 })
@@ -62,7 +64,7 @@ test('screening resolves discovery ties and preserves a cheaper second policy',(
   const clean={signals:short,flagged:false,base,full}
   const recovered={...clean,flagged:true,base:{...base,passed:false}}
   const chosen=selectGate([clean],[recovered])
-  expect(chosen.ties).toBe(50)
+  expect(chosen.ties).toBe(51)
   expect(chosen.gate.probes).toBeTrue()
   expect(chosen.legacyGate.probes).toBeUndefined()
   expect(chosen.economyGate.probes).toBeUndefined()
@@ -77,4 +79,37 @@ test('economy avoids zero-success candidates and handles all failures',()=>{
   expect(selectGate([row]).economyGate.probes).toBeTrue()
   const failed=selectGate([{...row,full:base}])
   expect(failed.economyGate).toEqual(failed.gate)
+})
+
+test('evidence alone can win and ignores length and heuristic failures',()=>{
+  const base={passed:true,tokens:10,cost:0}
+  const full={...base,tokens:100}
+  const row={signals:{...signals,failed:true},flagged:false,base,full}
+  const selection=selectGate([row])
+  expect(selection.gate).toEqual({evidenceOnly:true})
+  expect(selection.legacyGate.evidenceOnly).toBeUndefined()
+  expect(score([row],selection.gate).tokens).toBe(10)
+  expect(review(signals,selection.gate,true)).toBeTrue()
+  expect(()=>review(signals,selection.gate)).toThrow('Missing')
+})
+
+test('balanced selection allows exactly two points but never rounds up',()=>{
+  const base={passed:true,tokens:10,cost:0}
+  const clean={signals:{failed:false,length:10,branches:0},flagged:false,base,full:{...base,tokens:100}}
+  const repair={...clean,flagged:true,base:{...base,passed:false}}
+  for(const n of [28,49,50]){
+    const rows=[repair,...Array.from({length:n-1},()=>clean)]
+    const {balancedGate}=selectGate(rows.slice(0,-1),rows.slice(-1))
+    expect(score(rows,balancedGate).reviews).toBe(n===50?0:1)
+  }
+})
+
+test('family rules selected from training route unseen tasks and fall back to global balance',()=>{
+  const base={passed:true,tokens:10,cost:0}
+  const clean={signals:{failed:false,length:10,branches:0},flagged:true,base,full:{...base,tokens:100}}
+  const repair={...clean,base:{...base,passed:false}}
+  const selection=selectGate([{...clean,id:'unicode-runs'},{...repair,id:'reach-zero'}])
+  expect(selection.families.text).not.toEqual(selection.families.graph)
+  const rows=['pal-cut','cycle-members','unknown'].map(id=>({...clean,id}))
+  expect(scoreFamilies(rows,selection)).toMatchObject({reviews:2,tokens:210,passed:3})
 })
