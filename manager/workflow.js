@@ -86,7 +86,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     $('wfFlashPicker').hidden=!account
     $('wfPrice').hidden=account
     $('wfDiagnosticInfo').textContent=(account?'계정 Flash':'deepseek-flash · 100만 토큰당 입력 $0.30, 출력 $1.20')+
-      (suite.value==='hard'?' · 후보 16개, 30과제 × 5개 공정 × 2회':' · 조건 51개 · 탐색 8과제 · 중간 검증 4과제 · 독립 30과제 × 4회 · 첫 풀이 공유')+' · 배포 제외'
+      (suite.value==='hard'?' · 후보 16개, 30과제 × 5개 공정 × 2회':' · 조건 51개 · 2세대 탐색 48건 · 중간 검증 8건 · 검사 생성 2회 · 독립 30과제 × 4회 · 첫 풀이 공유')+' · 배포 제외'
     $('wfMode').hidden=diagnostic && !demo
   }
   suite.onchange=displaySuite
@@ -203,7 +203,8 @@ export function workflowPanel({ $, api, bind, toast, download }) {
       if(plan.suite==='adaptive'){
         const rule=g=>g.evidenceOnly?'공개 검사 실패만':(g.probes?'확장 공개 검사 실패 또는 ':'')+'기본 검사 실패 또는 출력 '+g.length+'토큰 이상 또는 분기 '+g.branches+'개 이상'
         lines.push('품질 기준 · '+rule(search.gate),
-          '중간 검증 '+search.validation.passed+'/4 · 같은 첫 풀이를 공유한 비교')
+          '중간 검증 '+search.validation.passed+'/'+(search.validationCount??4)+' · 같은 첫 풀이를 공유한 비교')
+        for(const g of search.generations??[]) lines.push(g.generation+'세대 · 탐색 '+g.samples+'건 · 생성 검사 실패 '+g.detected+'건 · '+rule(g.gate))
         for(const [label,row] of [['첫 풀이',data.base],['상시 검토',data.always],['조건부 검토',data.conditional]])
           show(label,row.passed,data.count,row.tokens,row.reviews)
         if(data.economy){
@@ -235,7 +236,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
           show('실행 검사 기반 검토',row.passed,data.count,row.tokens,row.reviews)
           for(const [label,d] of [['기존',data.detection.legacy],...(data.detection.chosen?[['선발 조건',data.detection.chosen]]:[]),['실행 검사',data.detection.evidence]])
             lines.push(label+' · 첫 풀이 오류 탐지 '+d.detected+'건 · 누락 '+d.missed+'건 · 정답 검토 '+d.unnecessary+'건 · 복구 '+d.recovered+'건 · 훼손 '+d.damaged+'건')
-          const names={example:'공개 예시',preservation:'null 보존',helper:'보조 함수',file:'파일 누락·미변경',throw:'예외',invalid:'실행 불가',format:'반환 형식',boundary:'경계값'}
+          const names={evolved:'생성 검사',example:'공개 예시',preservation:'null 보존',helper:'보조 함수',file:'파일 누락·미변경',throw:'예외',invalid:'실행 불가',format:'반환 형식',boundary:'경계값'}
           lines.push('검토 사유별 건수 (중복 가능)',Object.entries(data.counts).map(([k,n])=>names[k]+' '+n).join(' · ')||'없음')
         }
       }else{

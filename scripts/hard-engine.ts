@@ -38,7 +38,7 @@ export function hardEngine(dir:string,model:Model,spend:Spending,offline=false,s
   const evaluate=offline?cachedGrade(serial):serial
   const tick=(phase:string,task:string)=>progress?.(phase,task,account?spend.tokens:spend.cost)
   let invalid=0
-  function solver(optimizer=false):Solve {
+  function solver(optimizer:boolean|'probes'=false):Solve {
     const call=client(model,spend,fetch,optimizer,true)
     return async (task,instruction,index,partial)=>{
       if(offline){
@@ -56,10 +56,10 @@ export function hardEngine(dir:string,model:Model,spend:Spending,offline=false,s
       return out
     }
   }
-  const worker=solver(),suggest=solver(true)
+  const worker=solver(),suggest=solver(true),propose=offline?undefined:solver('probes')
   const dataset=fingerprint([...discovery,...screen])
   return async (action:'search'|'evaluate'|'adaptive')=>{
-    if(action==='adaptive') return adaptive(dir,worker,spend,()=>invalid,model.model,tick,evaluate,finish)
+    if(action==='adaptive') return adaptive(dir,worker,spend,()=>invalid,model.model,tick,evaluate,finish,propose)
     const searchMode=action==='search'
     const path=dir+'/'+action+'.json'
     if(existsSync(path))throw Error('Already completed')

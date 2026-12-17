@@ -1,3 +1,4 @@
+import {extendPool,prepareProbes,probeFailure,probePrompt,type ProbePool} from '../src/evolved-probes'
 import {adaptiveRounds} from '../src/run-contract'
 import {appendFileSync, writeFileSync} from 'node:fs'
 import {adaptiveDiscovery as discovery, adaptiveScreen as screen, holdout} from '../src/hard-suite'
@@ -23,7 +24,7 @@ function metrics(passed:boolean, steps:Step[]) {
     cost:steps.reduce((n,s)=>n+(s.usd??0),0)}
 }
 
-async function pair(task:Task, repeat:number, worker:Solve, grade:Grade, gate?:Gate) {
+async function pair(task:Task, repeat:number, worker:Solve, grade:Grade, checks:Awaited<ReturnType<typeof prepareProbes>>, gate?:Gate) {
   const {prompt,files,example}=task
   const draft=await worker({prompt,files,example},'',0)
   if(!draft.usage) throw Error('Missing usage')
@@ -35,6 +36,8 @@ async function pair(task:Task, repeat:number, worker:Solve, grade:Grade, gate?:G
     branches:(code.match(/\b(if|for|while|case|catch)\b|\?|&&|\|\|/g)??[]).length
   }
   // Freeze routing before any private grading. The control always runs, sharing the draft.
+  const evolved=await probeFailure(draft.files,checks,grade)
+  if(evolved) reasons.push('evolved')
   const flagged=reasons.length>0
   const selected=gate && review(signals,gate,flagged)
   const solve:Solve=async()=>draft
@@ -131,16 +134,18 @@ export function detection(rows:Pick<Row,'base'|'full'|'selected'|'flagged'>[],ke
   return {missed,detected,unnecessary,recovered,damaged}
 }
 
-export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()=>number,model='deepseek-flash',tick?:(phase:string,task:string)=>void,evaluate:Grade=grade,finish?:(stage:'discovery'|'screen')=>void) {
+export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()=>number,model='deepseek-flash',tick?:(phase:string,task:string)=>void,evaluate:Grade=grade,finish?:(stage:'discovery'|'screen')=>void,propose?:Solve) {
   const log=dir+'/pairs.jsonl'
   writeFileSync(log,'',{flag:'wx'})
-  async function collect(name:string,tasks:Task[],count:number,gate?:Gate) {
-    const jobs=tasks.flatMap(task=>Array.from({length:count},(_,i)=>({task,i})))
+  let pool:ProbePool={}
+  async function collect(name:string,tasks:Task[],count:number,gate?:Gate,offset=0) {
+    const prepared=await Promise.all(tasks.map(async task=>({task,checks:await prepareProbes(task,pool,evaluate)})))
+    const jobs=prepared.flatMap(({task,checks})=>Array.from({length:count},(_,i)=>({task,checks,i:i+offset})))
     const rows:Row[]=[]
     for(let i=0;i<jobs.length;i+=6) {
       tick?.(name,String(i+1))
       rows.push(...await Promise.all(jobs.slice(i,i+6).map(async job=>{
-        const row=await pair(job.task,job.i,worker,evaluate,gate)
+        const row=await pair(job.task,job.i,worker,evaluate,job.checks,gate)
         appendFileSync(log,JSON.stringify({name,...row})+'\n')
         return row
       })))
@@ -148,13 +153,25 @@ export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()
     }
     return rows
   }
-  const train=await collect('search',discovery,adaptiveRounds.discovery)
+  const train:Row[]=[]
+  const generations=[]
+  for(let generation=0;generation<2;generation++){
+    tick?.('공개 검사 생성',String(generation+1))
+    const feedback={previous:pool,missed:train.filter(row=>!row.flagged&&!row.base.passed).map(row=>taskFamily(row.id))}
+    const proposal=propose? (await propose({prompt:JSON.stringify(feedback),files:{},example:[null,null]},probePrompt,0)).files:
+      {numeric:[[1,0,-1]],events:[[0,-2,2]],text:['😀x😀x'],graph:[[[0,3],[3,3]]]}
+    pool=extendPool(pool,proposal)
+    const batch=await collect('search',discovery,adaptiveRounds.discovery/2,undefined,train.length/discovery.length)
+    train.push(...batch)
+    generations.push({generation:generation+1,pool,samples:batch.length,detected:batch.filter(row=>row.reasons.includes('evolved')).length,
+      gate:selectGate(train).gate})
+  }
   finish?.('discovery')
   const validation=await collect('screen',screen,adaptiveRounds.screen)
   finish?.('screen')
   const selection=selectGate(train,validation)
   const {gate,legacyGate,economyGate}=selection
-  const search={...selection,train:score(train),validation:score(validation,gate),
+  const search={...selection,generations,trainingCount:train.length,validationCount:validation.length,train:score(train),validation:score(validation,gate),
     economyValidation:score(validation,economyGate),control:score(validation)}
   writeFileSync(dir+'/search.json',JSON.stringify(search))
   const rows=await collect('holdout',holdout,adaptiveRounds.holdout,gate)

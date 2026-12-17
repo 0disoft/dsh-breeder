@@ -22,7 +22,7 @@ export async function diagnose(root:string,key:string,suite:string,config?:Confi
       config.model!==flash.model||!Number.isFinite(config.cost)||!(config.cost!>0)))) throw Error('Flash 모델과 실행 상한을 확인하세요.')
   const worker=config?model.model:'fixture'
   const sets=suite==='adaptive'?{discovery:adaptiveDiscovery,screen:adaptiveScreen,holdout}:{discovery,screen,holdout}
-  const execution=runPlan(suite,sets,config,{worker,optimizer:suite==='hard'&&config?worker:undefined})
+  const execution=runPlan(suite,sets,config,{worker,optimizer:config?worker:undefined})
   const {requests,range}=execution.budget
   if(range && requests<range.minimum) throw Error('조건부 검토 진단에는 최소 '+range.minimum+'회가 필요해요. 수정 포함 최대 '+range.maximum+'회입니다.')
   const plan={execution,version,key,suite,selection,config,simulate,offline:!config,dataset:execution.dataset,
