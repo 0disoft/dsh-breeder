@@ -5,11 +5,11 @@ import { join } from 'node:path'
 import { requireDesktop, hostScript } from './desktop'
 import { matches, type Result, type ToolEvent } from '../src/graders'
 import type { Task } from '../src/workflow'
-function child(script: string, payload: object, timeout: number): Promise<any> {
+function child(script: string, payload: object, timeout: number, maxBuffer = 65536): Promise<any> {
   const args = script === hostScript ? ['--expose-internals', script, '--replay'] : [script]
   return new Promise((resolve, reject) => {
     const proc = execFile(requireDesktop(), args, { encoding: 'utf8', timeout,
-    windowsHide: true, maxBuffer: 65536, env: { ELECTRON_RUN_AS_NODE: '1', SystemRoot: process.env.SystemRoot,
+    windowsHide: true, maxBuffer, env: { ELECTRON_RUN_AS_NODE: '1', SystemRoot: process.env.SystemRoot,
       HOME: process.env.HOME, TEMP: process.env.TEMP, TMP: process.env.TMP, LOCALAPPDATA: process.env.LOCALAPPDATA, USERPROFILE: process.env.USERPROFILE } }, (error, stdout) => {
       if (error) return reject(Error('Harness or isolated evaluator unavailable; experiment stopped'))
       try { resolve(JSON.parse(stdout)) } catch { reject(Error('Invalid host response')) }
@@ -20,7 +20,9 @@ function child(script: string, payload: object, timeout: number): Promise<any> {
 }
 const isolate = join(import.meta.dir, 'isolate.cjs')
 export function grade(files: Record<string,string>, inputs: unknown[]) {
-  return child(isolate, { files, inputs, detailed:true }, 10000) as Promise<Result[]>
+  // Each result can repeat a 4096-character document, including JSON escapes.
+  const maxBuffer = Math.max(65536, inputs.length * 32 * 1024)
+  return child(isolate, { files, inputs, detailed:true }, 10000, maxBuffer) as Promise<Result[]>
 }
 export async function checkIsolation() {
   const probe = await grade({ 'solution.ts': 'function solve(x:number){return typeof process+typeof fetch === "undefinedundefined" ? x+1 : 0}' }, [1])

@@ -9,10 +9,21 @@ import { classify, selection } from '../src/turns'
 import { projectKey } from '../src/project-state'
 import { trend, type Preferences } from '../src/management'
 import { catalog } from '../scripts/catalog'
+import { quick } from '../scripts/evaluators'
 import { Spending } from '../src/spending'
 
 export const docs:Virtual = {schema:4,task:'manual',family:'guide',split:'holdout',prompt:'Replace old with new',
   files:{'guide.md':'old'},answer:{'guide.md':'new'},example:['guide.md','new'],checks:[['guide.md','old','notContains@1']]}
+
+test('local grading returns all 25 results for a long multibyte document', async () => {
+  const text = '가'.repeat(3000)
+  const checks = Array.from({length:12}, (_, i): Virtual['checks'][number] =>
+    ['guide.md', '가'.repeat(i + 1), 'contains@1'])
+  const task: Virtual = {...docs, files:{'guide.md':text}, example:['guide.md',text], publicProbes:checks, checks}
+  expect((await quick(task)).passed).toBe(true)
+  task.checks = [...checks.slice(0,11), ['guide.md','나','contains@1']]
+  expect((await quick(task)).passed).toBe(false)
+}, 15000)
 
 test('private partitions, legacy holdout and unsafe file rejection', () => {
   const root = mkdtempSync(join(tmpdir(),'virtual-'))
