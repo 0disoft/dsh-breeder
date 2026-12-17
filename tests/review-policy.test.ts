@@ -52,3 +52,27 @@ test('all five modes bind approval and allow one to three calls per holdout',asy
   expect(signatures.size).toBe(5)
   await expect(diagnose('.','project','adaptive',{...config,requests:233},undefined,false,undefined,undefined,'quality')).rejects.toThrow('234')
 })
+
+import {pair} from '../scripts/hard-adaptive'
+import {prepareProbes} from '../src/evolved-probes'
+
+test('comparison and selected execution both repair a failure visible only to evolved probes',async()=>{
+  const pool={numeric:[[9,9,9]]}
+  const checks=await prepareProbes(task,pool,grade)
+  expect(checks).toHaveLength(1)
+  const draft={...task.answer,'solution.js':task.answer['solution.js'].replace('let b=null','if(JSON.stringify(x)==="[9,9,9]")return [];let b=null')}
+  function solver(){
+    let calls=0
+    return async()=>({files:++calls===1?draft:calls===2?{}:task.answer,usage})
+  }
+  const pack=freezePolicy('evidence',selection,pool,'fixture')
+  const comparison=await pair(task,0,solver(),grade,checks,pack.policy.gate)
+  const live=await runPolicy(task,0,solver(),grade,pack)
+  expect(live.reasons).toEqual(['evolved'])
+  expect(live.repaired).toBe(true)
+  expect(live.tokens).toBe(36)
+  expect(comparison.decision).toEqual(live.decision)
+  expect(comparison.checksHash).toBe(live.checksHash)
+  expect(comparison.full).toEqual({passed:live.passed,tokens:live.tokens,cost:live.cost})
+  expect(comparison.base).toEqual(live.base)
+},15000)

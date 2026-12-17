@@ -1,5 +1,5 @@
 import {isDeepStrictEqual} from 'node:util'
-import type {Step} from './workflow'
+import {fingerprint,type Step} from './workflow'
 import type {runPlan,runUsage,stageUsage} from './run-contract'
 
 type Usage=ReturnType<typeof runUsage>
@@ -12,7 +12,7 @@ type Report={
   stages?:ReturnType<typeof stageUsage>['stages']
   resolved?:Record<string,string>
   rows?:Row[]
-  result?:{rows?:Row[];conditionalTrials?:Trial[];count?:number;conditional?:{passed:number;tokens?:number}}
+  result?:{conditions?:{probes:string;grader:string;checks:string;repair:string;model:string;digest:string};rows?:Row[];conditionalTrials?:Trial[];count?:number;conditional?:{passed:number;tokens?:number}}
 }
 
 function trialTokens(row:Trial,adaptive:boolean){
@@ -81,6 +81,25 @@ export function compareReports(base:Report,current:Report){
   const a=base.plan.execution,b=current.plan.execution
   if(a.suite!==b.suite || a.dataset!==b.dataset || a.repeats!==b.repeats || !isDeepStrictEqual(a.counts,b.counts))
     throw Error('평가 종류, 과제 구성과 반복 수가 같아야 해요.')
+  if(a.suite==='adaptive'){
+    const left=base.result?.conditions,right=current.result?.conditions
+    if(!!left!==!!right || !!a.evaluation!==!!b.evaluation) throw Error('평가 조건 지문이 없는 이전 기록과 비교할 수 없어요.')
+    for(const report of reports){
+      const expected=report.plan.execution.evaluation
+      const actual=report.result?.conditions
+      if(!actual && !expected) continue
+      if(!actual || !expected) throw Error('평가 조건 지문이 누락됐어요.')
+      const {digest,probes,...rules}=actual
+      if(digest!==fingerprint({probes,...rules})||!isDeepStrictEqual(rules,expected))
+        throw Error('저장된 평가 조건과 승인 계획이 다릅니다.')
+    }
+    if(left && right){
+      if(left.probes!==right.probes || left.checks!==right.checks) throw Error('공개 검사 집합이 달라요.')
+      if(left.repair!==right.repair) throw Error('수정 규칙이 달라요.')
+      if(left.grader!==right.grader) throw Error('채점기 버전이 달라요.')
+      if(left.model!==right.model) throw Error('평가 모델이 달라요.')
+    }
+  }
   if(a.mode!==b.mode || !isDeepStrictEqual(a.roles,b.roles) || !isDeepStrictEqual(base.resolved,current.resolved))
     throw Error('실행 모드 또는 역할별 모델이 달라요.')
   if(a.schema!==b.schema || !isDeepStrictEqual(a.manifests,b.manifests) || a.grader!==b.grader || !isDeepStrictEqual(base.plan.contract,current.plan.contract) ||

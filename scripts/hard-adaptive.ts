@@ -1,7 +1,7 @@
 import {trialScope} from './recovery'
 import {graphOf} from '../src/experiment'
 import {extendPool,prepareProbes,probeFailure,probePrompt,type ProbePool} from '../src/evolved-probes'
-import {adaptiveRounds} from '../src/run-contract'
+import {adaptiveRounds,evaluationRules} from '../src/run-contract'
 import {appendFileSync, writeFileSync} from 'node:fs'
 import {adaptiveDiscovery as discovery, adaptiveScreen as screen, holdout} from '../src/hard-suite'
 import {inspectDraft,taskFamily,type Family} from '../src/hard-probes'
@@ -45,22 +45,31 @@ async function draftSignals(task:Task,worker:Solve,grade:Grade,checks:Checks) {
   return {draft,signals,reasons,flagged}
 }
 
-async function pair(task:Task, repeat:number, worker:Solve, grade:Grade, checks:Checks, gate?:Gate) {
+const paths={review:graphOf(full),skip:graphOf(single('baseline'))}
+async function executeDraft(task:Task,worker:Solve,grade:Grade,checks:Checks,
+  rules:Rules|undefined,compare:boolean,graphs=paths){
   const {draft,signals,reasons,flagged}=await draftSignals(task,worker,grade,checks)
-  const selected=gate && review(signals,gate,flagged)
+  const decision=rules && decide(rules,task.id,signals,flagged)
+  const reviewed=compare||decision?.selected
   const solve:Solve=async()=>draft
-  const always=await trial(full,task,solve,grade,undefined,true,worker,true)
-  const base=await trial(single('baseline'),task,solve,grade)
-  if(base.steps[0].hash!==always.steps[0].hash) throw Error('Draft mismatch')
-  return {diagnostics:always.diagnostics,id:task.id,repeat,signals,selected,flagged,reasons,base:metrics(base.passed,base.steps),full:metrics(always.passed,always.steps)}
+  const result=await trial(reviewed?graphs.review:graphs.skip,task,solve,grade,undefined,true,worker,true,checks)
+  const original=reviewed?await trial(graphs.skip,task,solve,grade):result
+  if(original.steps[0].hash!==result.steps[0].hash) throw Error('Draft mismatch')
+  return {result,decision,signals,reasons,flagged,base:metrics(original.passed,original.steps),checksHash:fingerprint(checks)}
+}
+
+export async function pair(task:Task,repeat:number,worker:Solve,grade:Grade,checks:Checks,gate?:Gate){
+  const {result,decision,signals,reasons,flagged,base,checksHash}=await executeDraft(task,worker,grade,checks,
+    gate?{gate,families:{}}:undefined,true)
+  return {diagnostics:result.diagnostics,id:task.id,repeat,signals,selected:decision?.selected,flagged,reasons,
+    checksHash,decision,base,full:metrics(result.passed,result.steps)}
 }
 type Row=Awaited<ReturnType<typeof pair>>
 type Comparison=Pick<Row,'base'|'full'|'signals'> & {flagged?:boolean}
 export function score(rows:Comparison[],gate?:Gate | false | 'evidence') {
   let passed=0,tokens=0,cost=0,reviews=0
   for(const row of rows) {
-    if(gate==='evidence' && row.flagged===undefined) throw Error('Missing public probe decision')
-    const use=gate==='evidence'?row.flagged:gate===undefined || (gate!==false && review(row.signals,gate,row.flagged))
+    const use=gate===undefined || (gate!==false && review(row.signals,gate==='evidence'?{evidenceOnly:true}:gate,row.flagged))
     const result=use?row.full:row.base
     if(use) reviews++
     if(result.passed) passed++
@@ -115,8 +124,7 @@ export function selectGate(train:Sample[],validation:Sample[]=[]){
 export function scoreFamilies(rows:(Comparison & {id:string})[],selection:ReturnType<typeof selectGate>){
   const total={passed:0,tokens:0,cost:0,reviews:0}
   for(const row of rows){
-    const family=taskFamily(row.id)
-    const gate=(family && selection.families[family])??selection.balancedGate
+    const {gate}=decide(policyRules('family',selection),row.id,row.signals,row.flagged)
     const result=score([row],gate)
     total.passed+=result.passed
     total.tokens+=result.tokens
@@ -144,12 +152,24 @@ export function detection(rows:Pick<Row,'base'|'full'|'selected'|'flagged'>[],ke
 
 export const policies=['quality','economy','balanced','family','evidence'] as const
 export type Policy=typeof policies[number]
-export function freezePolicy(mode:Policy,selection:ReturnType<typeof selectGate>,pool:ProbePool,model:string){
+type Rules={gate:Gate;families:Partial<Record<Family,Gate>>}
+export function policyRules(mode:Policy,selection:Pick<ReturnType<typeof selectGate>,'gate'|'balancedGate'|'economyGate'|'families'>):Rules{
   const gate:Gate=mode==='quality'?selection.gate:mode==='economy'?selection.economyGate:
     mode==='evidence'?{evidenceOnly:true}:selection.balancedGate
   const families:Partial<Record<Family,Gate>>=mode==='family'?selection.families:{}
-  const policy=structuredClone({schema:1,mode,model,gate,families,pool,
-    skip:graphOf(single('baseline')),review:graphOf(full)})
+  return {gate,families}
+}
+export function decide(rules:Rules,id:string,signals:Signals,flagged?:boolean){
+  const family=taskFamily(id)
+  const local=family && rules.families[family]
+  const gate=local??rules.gate
+  const selected=review(signals,gate,flagged)
+  const reason=!selected?'skip':(gate.evidenceOnly||gate.probes)&&flagged?'probe':
+    signals.failed?'failure':signals.length>=gate.length!?'length':'branches'
+  return {gate,selected,reason,source:local?family:'global'}
+}
+export function freezePolicy(mode:Policy,selection:ReturnType<typeof selectGate>,pool:ProbePool,model:string){
+  const policy=structuredClone({schema:1,mode,model,...policyRules(mode,selection),pool,...paths})
   return {policy,digest:fingerprint(policy)}
 }
 
@@ -157,18 +177,17 @@ export async function runPolicy(task:Task,repeat:number,worker:Solve,grade:Grade
   const {policy,digest}=pack
   if(fingerprint(policy)!==digest) throw Error('Changed review policy')
   const checks=await prepareProbes(task,policy.pool,grade)
-  const {draft,signals,reasons,flagged}=await draftSignals(task,worker,grade,checks)
-  const family=taskFamily(task.id)
-  const gate=(family && policy.families[family])??policy.gate
-  const selected=review(signals,gate,flagged)
-  const path=selected?policy.review:policy.skip
-  const result=await trial(path,task,async()=>draft,grade,undefined,true,worker,true,checks)
+  const {result,decision,signals,reasons,base,checksHash}=await executeDraft(task,worker,grade,checks,policy,false,policy)
+  if(!decision) throw Error('Missing decision')
   const {steps,hash,diagnostics}=result
-  // Grade the original draft only after routing and all model calls have finished.
-  const original=selected?await trial(policy.skip,task,async()=>draft,grade):result
-  const base=metrics(original.passed,original.steps)
-  return {base,task:task.id,repeat,digest,hash,gate,selected,signals,reasons,diagnostics,steps,
+  return {base,task:task.id,repeat,digest,hash,decision,checksHash,gate:decision.gate,selected:decision.selected,signals,reasons,diagnostics,steps,
     repaired:steps.some(step=>step.kind==='repair' && !!step.usage),...metrics(result.passed,steps)}
+}
+
+export function conditions(rows:{id?:string;task?:string;repeat:number;checksHash:string}[],model:string){
+  const probes=fingerprint(rows.map(r=>[r.task??r.id,r.repeat,r.checksHash]))
+  const fields={probes,...evaluationRules(model),model}
+  return {...fields,digest:fingerprint(fields)}
 }
 
 export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()=>number,model='deepseek-flash',tick?:(phase:string,task:string)=>void,evaluate:Grade=grade,finish?:(stage:'discovery'|'screen')=>void,propose?:Solve,mode?:Policy,rounds=2,resume=false) {
@@ -234,7 +253,7 @@ export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()
       conditional.tokens+=row.tokens
       conditional.cost+=row.cost
     }
-    const result={mode,model,digest:pack.digest,count:conditionalTrials.length,conditional,conditionalTrials,invalid:invalid()}
+    const result={conditions:conditions(conditionalTrials,model),mode,model,digest:pack.digest,count:conditionalTrials.length,conditional,conditionalTrials,invalid:invalid()}
     writeFileSync(dir+'/result.json',JSON.stringify(result))
     return
   }
@@ -256,7 +275,7 @@ export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()
   const economy=score(rows,economyGate)
   const balanced=score(rows,selection.balancedGate)
   const byFamily=scoreFamilies(rows,selection)
-  const summary={pairs:rows,balanced,byFamily,economy,legacy:score(rows,legacyGate),conditionalTrials,revisions,model,dataset:fingerprint(holdout),count:rows.length,
+  const summary={conditions:conditions(rows,model),pairs:rows,balanced,byFamily,economy,legacy:score(rows,legacyGate),conditionalTrials,revisions,model,dataset:fingerprint(holdout),count:rows.length,
     evidence,counts,detection:{legacy:detection(legacyRows,'selected'),chosen:detection(rows,'selected'),evidence:detection(rows,'flagged')},
     base:score(rows,false),always:score(rows),conditional:score(rows,gate),spend,invalid:invalid()}
   writeFileSync(dir+'/result.json',JSON.stringify(summary,null,2))

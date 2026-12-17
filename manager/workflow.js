@@ -224,6 +224,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
           (plan.offline?'':' · 평균 '+Math.round(tokens/count)+' 토큰')+(reviews==null?'':' · 검토 '+reviews+'회'))
       }
       if(plan.suite==='adaptive'){
+        lines.push(data.conditions?'평가 조건 지문 '+data.conditions.digest.slice(0,12):'이전 기록 · 평가 조건 지문 없음')
         if(plan.generations) lines.push(plan.generations+'세대 · 탐색 '+search.trainingCount+'건'+(result.resumed?' · 재개 완료':''))
 
         const rule=g=>g.evidenceOnly?'공개 검사 실패만':(g.probes?'확장 공개 검사 실패 또는 ':'')+'기본 검사 실패 또는 출력 '+g.length+'토큰 이상 또는 분기 '+g.branches+'개 이상'

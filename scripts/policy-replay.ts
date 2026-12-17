@@ -1,6 +1,6 @@
 import {fingerprint} from '../src/workflow'
-import {taskFamily,type Family} from '../src/hard-probes'
-import {review,policies,type Policy,type Signals,type Gate} from './hard-adaptive'
+import {type Family} from '../src/hard-probes'
+import {decide,policyRules,policies,type Policy,type Signals,type Gate} from './hard-adaptive'
 
 type Outcome={passed:boolean;tokens:number;cost:number}
 type Observation={id:string;repeat:number;signals:Signals;flagged:boolean;selected:boolean;base?:Outcome;full?:Outcome}
@@ -58,10 +58,7 @@ export function replay(report:Report,legacyPairs?:Observation[]){
     let passed=0,reviews=0,tokens=0,cost=0,improved=0,regressed=0
     const missing:{task:string;repeat:number;review:boolean}[]=[]
     for(const row of rows){
-      const family=taskFamily(row.id)
-      const gate=policy==='quality'?search.gate:policy==='economy'?search.economyGate:
-        policy==='family'&&family?search.families[family]??search.balancedGate:search.balancedGate
-      const selected=policy==='always'||(policy!=='never'&&(policy==='evidence'?row.flagged:review(row.signals,gate,row.flagged)))
+      const selected=policy==='always'||(policy!=='never'&&decide(policyRules(policy,search),row.id,row.signals,row.flagged).selected)
       if(policy===baseline && selected!==row.selected) throw Error('Inconsistent routing decision')
       reviews+=Number(selected)
       const outcome=selected?row.full:row.base

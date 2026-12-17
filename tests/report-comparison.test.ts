@@ -1,4 +1,5 @@
 import {test,expect} from 'bun:test'
+import {conditions} from '../scripts/hard-adaptive'
 import {compareReports} from '../src/report-comparison'
 import {runPlan,runUsage,type Suite} from '../src/run-contract'
 import {holdout} from '../src/hard-suite'
@@ -8,7 +9,7 @@ function report(suite:Suite='competition',account=false):Parameters<typeof compa
   const rows=[0,1].map(repeat=>({task:'a',arm:'E',repeat,passed:repeat===0,exhausted:false}))
   const usage=runUsage(execution,[])
   return {format:suite==='competition'?'breeder-review-v3':'breeder-diagnostic-v1',plan:{execution},
-    usage,rows,result:{rows,count:4,conditional:{passed:3}},stages:{discovery:{...usage,tokens:10}}}
+    usage,rows,result:{conditions:suite==='adaptive'?conditions([0,1,2,3].map(repeat=>({task:'a',repeat,checksHash:'same'})),'flash'):undefined,rows,count:4,conditional:{passed:3}},stages:{discovery:{...usage,tokens:10}}}
 }
 test('report comparison matches repeated trials by task and separates stage costs',()=>{
   const a=report(),b=report()
@@ -100,4 +101,18 @@ test('adaptive token comparison verifies totals and supports older trials',()=>{
   expect(()=>compareReports(a,b)).toThrow('토큰 합계')
   delete b.result!.conditionalTrials![0].tokens
   expect(compareReports(a,b).efficiency?.excluded).toBe(1)
+})
+
+test('adaptive fingerprints distinguish probe differences, corruption and old reports',()=>{
+  const a=report('adaptive'),b=report('adaptive')
+  b.result!.conditions=conditions([{task:'a',repeat:0,checksHash:'different'}],'flash')
+  expect(()=>compareReports(a,b)).toThrow('공개 검사')
+  b.result!.conditions!.digest='changed'
+  expect(()=>compareReports(a,b)).toThrow('승인 계획')
+  delete b.result!.conditions
+  delete b.plan.execution.evaluation
+  expect(()=>compareReports(a,b)).toThrow('이전 기록')
+  delete a.result!.conditions
+  delete a.plan.execution.evaluation
+  expect(compareReports(a,b).rows[0].delta).toBe(0)
 })
