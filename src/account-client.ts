@@ -5,9 +5,11 @@ import type {AccountCall} from './account-host'
 export const linked=process.env.BREEDER_ACCOUNT_PIPE==='1'
 const pending=new Map<string,(err?:Error,value?:unknown)=>void>()
 let listening=false
+let closed=false
 export function accountRequest(op:'models'|'complete',signal:AbortSignal,request?:AccountCall):Promise<unknown>{
   if(!linked) throw Error('DeepSeek Harness에서 /breeder로 관리 화면을 여세요.')
   signal.throwIfAborted()
+  if(closed) return Promise.reject(Error('하네스 연결 종료'))
   if(!listening) {
     listening=true
     const reader=createInterface({input:process.stdin})
@@ -16,6 +18,7 @@ export function accountRequest(op:'models'|'complete',signal:AbortSignal,request
       pending.get(id)?.(error?Error(error):undefined,value)
     })
     reader.on('close',()=>{
+      closed=true
       for(const done of pending.values()) done(Error('하네스 연결 종료'))
     })
   }

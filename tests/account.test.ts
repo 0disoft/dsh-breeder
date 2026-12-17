@@ -52,3 +52,24 @@ test('account plans neither invoke providers nor accept API role fallback',async
 test('cancelled account calls cannot return partial output',async()=>{
   await expect(accountCompletion(llm,'session',{model:'fixture',system:'',user:''},AbortSignal.abort())).rejects.toThrow()
 })
+
+test('closing the harness pipe rejects pending and subsequent requests without sending again',async()=>{
+  const code=`
+    import {accountRequest} from './src/account-client'
+    import assert from 'node:assert/strict'
+    const signal=AbortSignal.timeout(3000)
+    await assert.rejects(accountRequest('models',signal),/하네스 연결 종료/)
+    await assert.rejects(accountRequest('complete',signal),/하네스 연결 종료/)
+    process.exit(0)
+  `
+  const child=spawn(process.execPath,['-e',code],{
+    env:{...process.env,BREEDER_ACCOUNT_PIPE:'1'},windowsHide:true,timeout:4000,stdio:['pipe','pipe','inherit']
+  })
+  let output=''
+  child.stdout.on('data',chunk=>{
+    output+=chunk
+    if(output.includes('\n') && !child.stdin.writableEnded) child.stdin.end()
+  })
+  expect((await once(child,'close'))[0]).toBe(0)
+  expect(output.trim().split('\n')).toHaveLength(1)
+})
