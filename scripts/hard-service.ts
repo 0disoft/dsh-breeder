@@ -15,6 +15,14 @@ import type {Progress} from './race-job'
 import {version} from '../package.json'
 
 type Config={checkpoint?:boolean;account?:boolean;model:string;requests:number;cost?:number}
+export function diagnosticModel(config?:Config){
+  const account=config?.account===true
+  const model=account?{...flash,provider:'deepseek-account' as const,model:config!.model,inputPrice:0,outputPrice:0}:flash
+  if(config && (!Number.isSafeInteger(config.requests)||config.requests<1||
+    (account?config.cost!==undefined||!/^[a-zA-Z0-9._-]*flash[a-zA-Z0-9._-]*$/i.test(config.model)||/pro/i.test(config.model):
+      config.model!==flash.model||!Number.isFinite(config.cost)||!(config.cost!>0)))) throw Error('Flash 모델과 실행 상한을 확인하세요.')
+  return {account,model}
+}
 export async function diagnose(root:string,key:string,suite:string,config?:Config,approval?:string,simulate=false,progress?:Progress,selection:Selection={mode:'quality'},policy?:Policy,resume?:string,generations=2){
   validateSelection(selection)
   if(suite!=='adaptive' && (resume||config?.checkpoint||generations!==2)) throw Error('조건부 검토에서만 재개할 수 있어요.')
@@ -22,11 +30,7 @@ export async function diagnose(root:string,key:string,suite:string,config?:Confi
   if(config?.checkpoint!==undefined && typeof config.checkpoint!=='boolean') throw Error('Invalid checkpoint')
   if(policy!==undefined && (suite!=='adaptive'||!policies.includes(policy))) throw Error('Invalid review policy')
   if(suite!=='hard' && suite!=='adaptive') throw Error('Unknown diagnostic')
-  const account=config?.account===true
-  const model=account?{...flash,provider:'deepseek-account' as const,model:config!.model,inputPrice:0,outputPrice:0}:flash
-  if(config && (!Number.isSafeInteger(config.requests)||config.requests<1||
-    (account?config.cost!==undefined||!/^[a-zA-Z0-9._-]*flash[a-zA-Z0-9._-]*$/i.test(config.model)||/pro/i.test(config.model):
-      config.model!==flash.model||!Number.isFinite(config.cost)||!(config.cost!>0)))) throw Error('Flash 모델과 실행 상한을 확인하세요.')
+  const {account,model}=diagnosticModel(config)
   const worker=config?model.model:'fixture'
   const sets=suite==='adaptive'?{discovery:adaptiveDiscovery,screen:adaptiveScreen,holdout}:{discovery,screen,holdout}
   const execution=runPlan(suite,sets,config,{worker,optimizer:config?worker:undefined},false,policy,generations)

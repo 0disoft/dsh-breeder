@@ -6,7 +6,7 @@ import {adaptiveRounds,evaluationRules} from '../src/run-contract'
 import {appendFileSync, writeFileSync} from 'node:fs'
 import {adaptiveDiscovery as discovery, adaptiveScreen as screen, holdout} from '../src/hard-suite'
 import {inspectDraft,taskFamily,type Family} from '../src/hard-probes'
-import {trial, type Grade, type Solve} from '../src/workflow-run'
+import {inspectProject,trial, type Grade, type Solve} from '../src/workflow-run'
 import {materialize} from '../src/workflow-plan'
 import {single, fingerprint, type Task, type Step} from '../src/workflow'
 import {grade} from './harness-runner'
@@ -22,20 +22,21 @@ export function review(s:Signals, gate:Gate, flagged?:boolean) {
 }
 
 const full = materialize({prompts:[''],review:true,routes:[{start:'solve',steps:['review','repair']}]})
-function metrics(passed:boolean, steps:Step[]) {
+export function metrics(passed:boolean, steps:Step[]) {
   return {passed, tokens:steps.reduce((n,s)=>n+(s.usage?s.usage.inputTokens+s.usage.outputTokens:0),0),
     cost:steps.reduce((n,s)=>n+(s.usd??0),0)}
 }
 
 type Checks=Awaited<ReturnType<typeof prepareProbes>>
-async function draftSignals(task:Task,worker:Solve,grade:Grade,checks:Checks) {
+async function draftSignals(task:Task,worker:Solve,grade:Grade,checks:Checks,project=false) {
   const {prompt,files,example}=task
   const draft=await worker({prompt,files,example},'',0)
   if(!draft.usage) throw Error('Missing usage')
-  const {reasons,publicFailed,nullFailed}=await inspectDraft({id:task.id,prompt,example,files},draft.files,grade)
-  const code=draft.files['solution.js']
+  const {reasons,publicFailed,nullFailed}=project?
+    {...await inspectProject(task,draft.files,grade),nullFailed:false}:await inspectDraft({id:task.id,prompt,example,files},draft.files,grade)
+  const code=project?Object.values(draft.files).join('\n'):draft.files['solution.js']
   const signals={
-    failed:publicFailed || nullFailed || !code.includes('probe'),
+    failed:publicFailed || nullFailed || (!project && !code.includes('probe')),
     length:draft.usage.outputTokens,
     branches:(code.match(/\b(if|for|while|case|catch)\b|\?|&&|\|\|/g)??[]).length
   }
@@ -47,13 +48,13 @@ async function draftSignals(task:Task,worker:Solve,grade:Grade,checks:Checks) {
 }
 
 const paths={review:graphOf(full),skip:graphOf(single('baseline'))}
-async function executeDraft(task:Task,worker:Solve,grade:Grade,checks:Checks,
-  rules:Rules|undefined,compare:boolean,graphs=paths){
-  const {draft,signals,reasons,flagged,probes}=await draftSignals(task,worker,grade,checks)
+export async function executeDraft(task:Task,worker:Solve,grade:Grade,checks:Checks,
+  rules:Rules|undefined,compare:boolean,graphs=paths,project=false){
+  const {draft,signals,reasons,flagged,probes}=await draftSignals(task,worker,grade,checks,project)
   const decision=rules && decide(rules,task.id,signals,flagged)
   const reviewed=compare||decision?.selected
   const solve:Solve=async()=>draft
-  const result=await trial(reviewed?graphs.review:graphs.skip,task,solve,grade,undefined,true,worker,true,checks)
+  const result=await trial(reviewed?graphs.review:graphs.skip,task,solve,grade,undefined,!project,worker,!project,checks)
   const original=reviewed?await trial(graphs.skip,task,solve,grade):result
   if(original.steps[0].hash!==result.steps[0].hash) throw Error('Draft mismatch')
   return {result,decision,signals,reasons,flagged,probes,base:metrics(original.passed,original.steps),checksHash:fingerprint(checks)}
@@ -80,7 +81,7 @@ export function score(rows:Comparison[],gate?:Gate | false | 'evidence') {
   return {gate,passed,tokens,cost,reviews}
 }
 
-function rankGates(train:Comparison[],validation:Comparison[]){
+export function rankGates(train:Comparison[],validation:Comparison[]){
   if(!train.length) throw Error('Missing review samples')
   const thresholds=[180,250,350,500,2049].flatMap(length=>
     [4,7,10,15,9999].map(branches=>({length,branches})))

@@ -84,15 +84,17 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     $('wfSaveBox').hidden=$('wfContinueBox').hidden=demo
     const rounds=Number($('wfRounds').value)
     $('wfReviewBox').hidden=suite.value!=='adaptive'
-    $('wfSelection').hidden=suite.value==='adaptive'
-    const diagnostic=suite.value==='hard'||suite.value==='adaptive'
+    const project=suite.value==='project'
+    $('wfProjectBox').hidden=!project
+    $('wfSelection').hidden=project||suite.value==='adaptive'
+    const diagnostic=project||suite.value==='hard'||suite.value==='adaptive'
     form.hidden=demo || diagnostic
     releaseFields()
     $('wfDiagnostic').hidden=demo || !diagnostic
     $('wfFlashPicker').hidden=!account
     $('wfPrice').hidden=account
     $('wfDiagnosticInfo').textContent=(account?'계정 Flash':'deepseek-flash · 100만 토큰당 입력 $0.30, 출력 $1.20')+
-      (suite.value==='hard'?' · 후보 16개, 30과제 × 5개 공정 × 2회':' · 조건 51개 · 최대 '+rounds+'세대 탐색 최대 '+(24*rounds)+'건 · 중간 검증 8건 · 검사 생성 '+rounds+'회 · 독립 30과제 × 4회 · '+(reviewMode.value?'선택 정책 실행':'첫 풀이 공유'))+' · 배포 제외'
+      (project?' · 탐색, 중간 검증, 독립 평가 과제 필수':suite.value==='hard'?' · 후보 16개, 30과제 × 5개 공정 × 2회':' · 조건 51개 · 최대 '+rounds+'세대 탐색 최대 '+(24*rounds)+'건 · 중간 검증 8건 · 검사 생성 '+rounds+'회 · 독립 30과제 × 4회 · '+(reviewMode.value?'선택 정책 실행':'첫 풀이 공유'))+' · 배포 제외'
     $('wfMode').hidden=diagnostic && !demo
   }
   $('wfRounds').oninput=displaySuite
@@ -234,6 +236,17 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     const labels={restored:'재개 전 누적',discovery:'탐색',screen:'중간 검증',holdout:'독립 평가'}
     const stageLines=usageLine?Object.entries(result.stages??{}).map(([stage,row])=>
       labels[stage]+' · '+row.calls+'회 · '+row.tokens+' 토큰'+(row.usd==null?'':' · $'+row.usd.toFixed(6))):[]
+    if(result.format==='breeder-project-v1'){
+      $('wfTable').hidden=true
+      const pack=result.package
+      const v=pack.validation
+      output.textContent=[result.plan.offline?'오프라인 · 현재 파일 검증':'프로젝트 맞춤 검토',
+        reviewNames[pack.policy.mode]+' · 비활성 패키지 · 배포 제외',
+        '탐색 '+result.discovery.length+'건 · 중간 검증 '+result.screen.length+'건',
+        '독립 평가 '+v.count+'건 · 초안 통과 '+v.baseline+'건 · 최종 통과 '+v.passed+'건 · 검토 '+v.reviews+'회',
+        '정책 '+JSON.stringify(pack.policy.gate),'패키지 '+pack.digest,usageLine,...stageLines].join('\n')
+      return
+    }
     if(result.format==='breeder-screening-v1'){
       $('wfTable').hidden=true
       output.textContent=['중간 검증 '+result.screening.passed+'/'+result.screening.evaluated+' 통과 · 독립 평가 미실행 · 배포 제외',
@@ -409,7 +422,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
   form.onsubmit = event => event.preventDefault()
   bind('wfDemo',()=>execute('demo'))
   bind('wfRace',async ()=>{
-    const mode=suite.value==='adaptive'?'quality':policy.value
+    const mode=['adaptive','project'].includes(suite.value)?'quality':policy.value
     const field=mode==='balanced'?$('wfDelta'):$('wfMinimum')
     if(mode!=='quality' && !field.reportValidity()) return
     const selection=mode==='quality'?{mode}:{mode,percent:+field.value}
@@ -420,11 +433,13 @@ export function workflowPanel({ $, api, bind, toast, download }) {
       const resume=adaptive&&!demo?$('wfContinue').value||undefined:undefined
       if(resume&&resume!==restoredId) throw Error('재개 설정을 먼저 확인하세요.')
       const checkpoint=adaptive&&($('wfSave').checked||!!resume)||undefined
-      const policy=suite.value==='adaptive'?reviewMode.value||undefined:undefined
-      if(demo) return execute('race',{generations,selection,policy,suite:suite.value,simulate:$('simulate').checked})
+      const project=suite.value==='project'
+      const cases=project&&$('wfProjectCases').files.length?await file('wfProjectCases'):undefined
+      const policy=project?$('wfProjectPolicy').value:adaptive?reviewMode.value||undefined:undefined
+      if(demo) return execute('race',{cases,generations,selection,policy,suite:suite.value,simulate:$('simulate').checked})
       if(!$('wfLimit').reportValidity() || (!account && !$('wfBudget').reportValidity())) return
       if(account && !$('wfFlash').value) throw Error('계정에서 사용 가능한 Flash 모델이 없어요.')
-      return execute('race',{resume,generations,selection,policy,suite:suite.value,config:{checkpoint,account,model:account?$('wfFlash').value:'deepseek-flash',
+      return execute('race',{cases,resume,generations,selection,policy,suite:suite.value,config:{checkpoint,account,model:account?$('wfFlash').value:'deepseek-flash',
         requests:+$('wfLimit').value,cost:account?undefined:+$('wfBudget').value}})
     }
     if (demo) return execute('race',{selection,suite:suite.value,simulate:$('simulate').checked})

@@ -2,8 +2,8 @@ import {fingerprint,type Task} from './workflow'
 import type {Spending} from './spending'
 import type {Caps} from './trial-budget'
 
-export type Suite='competition'|'expanded'|'hard'|'adaptive'
-export const repeats={competition:2,expanded:2,hard:2,adaptive:4} as const
+export type Suite='competition'|'expanded'|'hard'|'adaptive'|'project'
+export const repeats={competition:2,expanded:2,hard:2,adaptive:4,project:1} as const
 export const adaptiveRounds={discovery:6,screen:2,holdout:repeats.adaptive} as const
 export const hardCaps=(account:boolean)=>account?{calls:4}:{calls:4,usd:0.035}
 type Config={final?:boolean;account?:boolean;requests:number;cost?:number;caps?:Caps}
@@ -13,7 +13,7 @@ export function evaluationRules(model:string|undefined){
 export function runPlan(suite:Suite,sets:{discovery:Task[];screen:Task[];holdout:Task[]},
   config:Config|undefined,roles:Record<string,string|undefined>,custom=false,policy?:string,generations=2){
   const {discovery,screen,holdout}=sets
-  const diagnostic=suite==='hard'||suite==='adaptive'
+  const diagnostic=suite==='project'||suite==='hard'||suite==='adaptive'
   const mode=!config?'offline':config.account?'account':'api'
   const pools=!config?0:diagnostic?1:Object.values(roles).filter(Boolean).length
   const requests=(config?.requests??0)*pools
@@ -22,7 +22,8 @@ export function runPlan(suite:Suite,sets:{discovery:Task[];screen:Task[];holdout
   // Each pair shares the draft, always reviews it, and may repair it once.
   if(!Number.isInteger(generations)||generations<2||generations>6) throw Error('공개 검사 생성은 2~6세대만 지원합니다.')
   const pairs=discovery.length*adaptiveRounds.discovery/2*generations+screen.length*adaptiveRounds.screen+holdout.length*adaptiveRounds.holdout
-  const range=suite==='adaptive' && config?{minimum:2*pairs+generations-(policy?holdout.length*adaptiveRounds.holdout:0),maximum:3*pairs+generations}:undefined
+  const training=discovery.length+screen.length
+  const range=suite==='project'&&config?{minimum:2*training+holdout.length,maximum:3*(training+holdout.length)}:suite==='adaptive' && config?{minimum:2*pairs+generations-(policy?holdout.length*adaptiveRounds.holdout:0),maximum:3*pairs+generations}:undefined
   const budget={pools,requests,usd,range}
   return {
     ...(suite==='adaptive'?{evaluation:evaluationRules(roles.worker)}:{}),

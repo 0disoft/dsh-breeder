@@ -10,7 +10,7 @@ const input=['sandbox','harbor'].includes(action)?await Bun.file(path).json():
   action==='convert'?await Bun.file(arg).json():
   action==='verify'?await Bun.file(arg).json().then(value=>value.flow?value:{task:value}):
   action==='diff'?{base:arg,id:signature}:
-  race?(race.suite?{suite:race.suite,policy:race.policy,generations:race.generations,config:race.config,simulate:race.simulate,resume:process.env.BREEDER_RESUME_ID||undefined,selection:race.selection}:{config:race,selection:race.selection,resume:process.env.BREEDER_RESUME_ID||undefined}):
+  race?(race.suite?{suite:race.suite,cases:race.cases,policy:race.policy,generations:race.generations,config:race.config,simulate:race.simulate,resume:process.env.BREEDER_RESUME_ID||undefined,selection:race.selection}:{config:race,selection:race.selection,resume:process.env.BREEDER_RESUME_ID||undefined}):
   ['run','compare'].includes(action)?{auto,task:await Bun.file(arg).json()}:{id:arg}
 const result=await workflow(key,action,input,action==='diff'?undefined:action==='migrate'?arg:signature,consent==='--approve-sources')
 console.log(action==='convert'||action==='replay'?JSON.stringify(result):result)

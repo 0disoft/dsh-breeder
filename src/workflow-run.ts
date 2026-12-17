@@ -8,6 +8,18 @@ export type Solve = (task:Challenge,instruction:string,index:number,partial?:boo
 export type Grade = (files:Files, inputs:unknown[]) => Promise<Result[]>
 export { branches } from './workflow-plan'
 
+export async function inspectProject(task:Pick<Task,'files'|'example'|'publicProbes'>,result:Files,grade:Grade){
+  const probes=[task.example,...task.publicProbes??[]]
+  const outputs=await grade(result,probes.map(c=>c[0]))
+  if(outputs.length!==probes.length) throw Error('Incomplete public probe results')
+  const failed=new Set<string>()
+  const changes=Object.keys(task.files).filter(name=>task.files[name]!==result[name]).map(file=>({op:'write',file}))
+  probes.forEach((c,i)=>{
+    if(!matches(c,outputs[i],changes)) failed.add(i?'boundary:'+i:'example')
+  })
+  return {publicFailed:failed.has('example'),failed,reasons:[...failed]}
+}
+
 export async function trial(flow:Workflow|import('./graph').Graph, task:Task, solve:Solve, grade:Grade, log?:(step:Step)=>void, adaptive=false, reviewer:Solve=solve,hard=false,probes:{input:unknown;value:unknown}[]=[]) {
   const {prompt,files,example} = task
   let calls=0
@@ -40,17 +52,7 @@ export async function trial(flow:Workflow|import('./graph').Graph, task:Task, so
       }
       return report
     }
-    if(task.publicProbes){
-      const probes=[example,...task.publicProbes]
-      const outputs=await grade(result,probes.map(c=>c[0]))
-      if(outputs.length!==probes.length) throw Error('Incomplete public probe results')
-      const failed=new Set<string>()
-      const changes=events(result)
-      probes.forEach((c,i)=>{
-        if(!matches(c,outputs[i],changes)) failed.add(i?'boundary:'+i:'example')
-      })
-      return {publicFailed:failed.has('example'),failed,reasons:[...failed]}
-    }
+    if(task.publicProbes) return inspectProject(task,result,grade)
     const x=example[0]
     const extra=boundaryInputs()
     const checks=await grade(result,[x,...extra])

@@ -5,6 +5,7 @@ import {caseList} from '../src/observations'
 import {compareReports} from '../src/report-comparison'
 import {routeWorkflow} from '../src/workflow-routing'
 import {resumeInfo} from './recovery'
+import {projectPolicy} from './project-policy'
 import {diagnose} from './hard-service'
 import { existsSync, readdirSync, readFileSync, mkdirSync, writeFileSync, appendFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -93,6 +94,10 @@ export async function workflow(key:string,action:string,input:any={},approval?:s
   }
   if (action==='sandbox') return project(input)
   if(action==='harbor') return harbor(input)
+  if(action==='race' && input.suite==='project'){
+    const cases=input.cases??caseList(storage(!input.config),key).filter(row=>row.schema===4)
+    return projectPolicy(root,key,cases,input.config,approval,sources,progress,input.policy)
+  }
   if(action==='race' && input.suite && input.suite!=='expanded') return diagnose(root,key,input.suite,input.config,approval,!input.config && input.simulate===true,progress,input.selection,input.policy,input.resume,input.generations)
   const legacy=single(active(readState(storage(false),key)))
   if (action==='race') return compete(root,key,legacy,input.config,approval,sources,!input.config && input.simulate===true,input.resume,progress,input.selection,input.suite==='expanded')
