@@ -72,7 +72,7 @@ export function detection(rows:Pick<Row,'base'|'full'|'selected'|'flagged'>[],ke
   return {missed,detected,unnecessary,recovered,damaged}
 }
 
-export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()=>number,model='deepseek-flash',tick?:(phase:string,task:string)=>void,evaluate:Grade=grade) {
+export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()=>number,model='deepseek-flash',tick?:(phase:string,task:string)=>void,evaluate:Grade=grade,finish?:(stage:'discovery'|'screen')=>void) {
   const log=dir+'/pairs.jsonl'
   writeFileSync(log,'',{flag:'wx'})
   async function collect(name:string,tasks:Task[],count:number,gate?:Gate) {
@@ -90,6 +90,7 @@ export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()
     return rows
   }
   const train=await collect('search',discovery,adaptiveRounds.discovery)
+  finish?.('discovery')
   const candidates=[180,250,350,500,2049].flatMap(length=>
     [4,7,10,15,9999].map(branches=>score(train,{length,branches})))
   const ranked=candidates.sort((a,b)=>b.passed-a.passed || a.tokens-b.tokens)
@@ -97,6 +98,7 @@ export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()
   if(!gate || gate==='evidence') throw Error('Missing review policy')
   console.log('winner',ranked[0],'always',score(train))
   const validation=await collect('screen',screen,adaptiveRounds.screen,gate)
+  finish?.('screen')
   const search={gate,candidates,train:score(train),validation:score(validation,gate),control:score(validation)}
   writeFileSync(dir+'/search.json',JSON.stringify(search))
   const rows=await collect('holdout',holdout,adaptiveRounds.holdout,gate)

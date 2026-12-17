@@ -1,4 +1,4 @@
-import {runPlan,runUsage} from '../src/run-contract'
+import {runPlan,runUsage,stageUsage} from '../src/run-contract'
 import {validateSavings,savingsDecision,type Savings} from '../src/savings'
 import {expanded} from '../src/expanded-suite'
 import {armIds,armRate,candidate as candidateArm,type ArmId} from '../src/competition-arms'
@@ -76,7 +76,7 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   if (resume && (!config?.checkpoint || !/^[a-f0-9-]{36}$/.test(resume))) throw Error('Invalid resume')
   const id=resume||randomUUID()
   const path=join(root,id+'.resume')
-  if (resume && (!existsSync(path)||existsSync(join(root,id+'.json')))) throw Error('No pending run')
+  if (resume && (existsSync(join(root,id+'.stopped.json'))||!existsSync(path)||existsSync(join(root,id+'.json')))) throw Error('No pending run')
   const lock=path+'.lock'
   writeFileSync(lock,String(process.pid),{flag:'wx',mode:0o600})
   try {
@@ -108,6 +108,8 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   const frontier=connect('frontier',config?.frontier)
   const reviewer=config?.reviewer?connect('reviewer',config.reviewer):undefined
   const optimizer=config?.optimizer?connect('optimizer',config.optimizer):undefined
+  const spending=[worker.spending,frontier.spending,reviewer?.spending,optimizer?.spending]
+  const {stages,finish}=stageUsage(execution,spending)
   const image=config?.image
   const verify=image ? async (_task:Task,files:Task['files'])=>(await sandbox(image,files)).passed : undefined
   const reuse=cachedGrade(grade)
@@ -147,8 +149,16 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   }:undefined,selection,discovery.length)
   const {prompts}=search.winner.genome
   const winner=materialize(search.winner.genome)
+  finish('discovery')
   const screening=await score(winner,screen)
-  if (screening.passed!==screen.length) return {id,screening,stopped:true}
+  finish('screen')
+  if (screening.passed!==screen.length) {
+    const report={format:'breeder-screening-v1',id,stopped:true,at:new Date().toISOString(),plan,signature,
+      screening,search,resolved,usage:runUsage(execution,spending,shared),stages}
+    publishReport(join(root,id+'.stopped.json'),report,log)
+    if(recover) unlinkSync(path)
+    return report
+  }
   const baseline=single('baseline')
   const variants:Record<ArmId,()=>Workflow>={
     A:()=>baseline,
@@ -181,8 +191,8 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   const summary={savings,account,shared,spent:spent(),paired:result.paired,matched:config?(account?{calls:result.matched.calls,ms:result.matched.ms}:result.matched):null,id,offline:!config,scores:account?result.scores.map(s=>({...s,perSuccess:null})):result.scores,gap:config?gap(armRate(result.scores,'A'),currentRate,armRate(result.scores,'F')):null}
   const transfer=prior?{project:source?.key,version:prior.plan.version,at:prior.at,
     previousRate:armRate(prior.summary.scores,candidateArm),currentRate,changedModel:prior.plan.config.worker.model!==config?.worker.model || prior.resolved?.worker!==resolved.worker}:null
-  const spending=[worker.spending,frontier.spending,reviewer?.spending,optimizer?.spending]
-  const report={usage:runUsage(execution,spending,shared),resolved,transfer,lineage:[...lineage,...holdoutIds],at:new Date().toISOString(),format:'breeder-review-v3',plan,signature,summary,search,screening,rows:result.rows,
+  finish('holdout')
+  const report={stages,usage:runUsage(execution,spending,shared),resolved,transfer,lineage:[...lineage,...holdoutIds],at:new Date().toISOString(),format:'breeder-review-v3',plan,signature,summary,search,screening,rows:result.rows,
     spending}
   publishReport(join(root,id+'.json'),report,log)
   if (recover) unlinkSync(path)

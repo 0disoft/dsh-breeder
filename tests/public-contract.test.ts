@@ -4,7 +4,7 @@ import {projectCases} from '../src/observations'
 import {reproduce} from '../scripts/reproduce'
 import {trial,branches,type Grade} from '../src/workflow-run'
 import {materialize} from '../src/workflow-plan'
-import {runPlan,runUsage} from '../src/run-contract'
+import {runPlan,runUsage,stageUsage} from '../src/run-contract'
 import {Spending} from '../src/spending'
 import {discovery,screen,holdout} from '../src/hard-suite'
 
@@ -81,4 +81,26 @@ test('aggregate limits count separate roles even on the same model and exclude m
   expect(runPlan('expanded',sets,{account:true,requests:500},roles).budget.usd).toBeNull()
   expect(runPlan('competition',sets,undefined,roles).budget.requests).toBe(0)
   expect(()=>runPlan('competition',sets,{requests:Number.MAX_SAFE_INTEGER},roles)).toThrow('상한')
+})
+
+test('stage totals separate restored usage and charge each role only once',()=>{
+  const worker=new Spending({requests:5,inputPrice:1,outputPrice:2})
+  const reviewer=new Spending({requests:5,inputPrice:2,outputPrice:3})
+  const plan=runPlan('competition',{discovery,screen,holdout},{requests:5,cost:1},{worker:'flash',reviewer:'flash'})
+  worker.reserve(2,3)({inputTokens:2,outputTokens:3})
+  const {finish,stages}=stageUsage(plan,[worker,undefined,reviewer])
+  worker.reserve(2,2)({inputTokens:1,outputTokens:1})
+  reviewer.reserve(5,5)({inputTokens:4,outputTokens:3})
+  finish('discovery')
+  finish('screen')
+  worker.reserve(3,3)({inputTokens:3,outputTokens:3})
+  finish('holdout')
+  expect(stages.restored?.tokens).toBe(5)
+  expect(stages.discovery?.tokens).toBe(9)
+  expect(stages.discovery?.calls).toBe(2)
+  expect(stages.screen).toEqual({calls:0,tokens:0,usd:0})
+  expect(stages.holdout?.tokens).toBe(6)
+  expect(Object.values(stages).reduce((sum,row)=>sum+(row.usd??0),0)).toBeCloseTo(worker.cost+reviewer.cost,12)
+  const account=stageUsage(runPlan('hard',{discovery,screen,holdout},{account:true,requests:10},{worker:'flash'}),[worker])
+  expect(account.stages.restored?.usd).toBeNull()
 })

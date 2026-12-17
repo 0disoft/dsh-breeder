@@ -22,7 +22,7 @@ export async function verify(tasks:Task[]){
   console.log('Verified',tasks.length)
 }
 
-export function hardEngine(dir:string,model:Model,spend:Spending,offline=false,simulate=false,progress?:Progress,selection?:Selection) {
+export function hardEngine(dir:string,model:Model,spend:Spending,offline=false,simulate=false,progress?:Progress,selection?:Selection,finish?:(stage:'discovery'|'screen')=>void) {
   const account=model.provider==='deepseek-account'
   if(!offline && !(account ? /flash/i.test(model.model) && !/pro/i.test(model.model) :
     model.provider==='deepseek' && model.model===flash.model)) throw Error('Flash 전용 진단입니다.')
@@ -59,7 +59,7 @@ export function hardEngine(dir:string,model:Model,spend:Spending,offline=false,s
   const worker=solver(),suggest=solver(true)
   const dataset=fingerprint([...discovery,...screen])
   return async (action:'search'|'evaluate'|'adaptive')=>{
-    if(action==='adaptive') return adaptive(dir,worker,spend,()=>invalid,model.model,tick,evaluate)
+    if(action==='adaptive') return adaptive(dir,worker,spend,()=>invalid,model.model,tick,evaluate,finish)
     const searchMode=action==='search'
     const path=dir+'/'+action+'.json'
     if(existsSync(path))throw Error('Already completed')
@@ -78,7 +78,9 @@ export function hardEngine(dir:string,model:Model,spend:Spending,offline=false,s
         record({flow,score})
         return score
       },16,undefined,offline?undefined:async(parent,score)=>(await suggest({prompt:JSON.stringify({parent,score}),files:{},example:[null,null]},'',0)).files,selection,discovery.length)
+      finish?.('discovery')
       const screening=await trial(materialize(result.winner.genome),screen[0],worker,evaluate,undefined,true,worker,true)
+      finish?.('screen')
       writeFileSync(path,JSON.stringify({model:model.model,dataset,result,screening:screening.passed,spend,invalid}))
       console.log('screen',screening.passed,result.winner.genome)
     } else {

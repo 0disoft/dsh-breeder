@@ -1,4 +1,4 @@
-import {runPlan,runUsage} from '../src/run-contract'
+import {runPlan,runUsage,stageUsage} from '../src/run-contract'
 import {type Selection,validateSelection} from '../src/workflow-search'
 import {randomUUID} from 'node:crypto'
 import {join} from 'node:path'
@@ -34,14 +34,16 @@ export async function diagnose(root:string,key:string,suite:string,config?:Confi
   const dir=join(root,id+'.diagnostic')
   const spend=new Spending({requests:config?.requests??1,...(account||!config?{}:
     {cost:config.cost,inputPrice:flash.inputPrice,outputPrice:flash.outputPrice})})
-  const run=hardEngine(dir,model,spend,!config,simulate,progress,selection)
+  const {stages,finish}=stageUsage(execution,[spend])
+  const run=hardEngine(dir,model,spend,!config,simulate,progress,selection,finish)
   if(suite==='hard'){
     await run('search')
     await run('evaluate')
   }else await run('adaptive')
   const search=await Bun.file(join(dir,'search.json')).json()
   const result=await Bun.file(join(dir,suite==='hard'?'evaluate.json':'result.json')).json()
-  const report={usage:runUsage(execution,[spend]),format:'breeder-diagnostic-v1',id,plan,signature,search,result,spend}
+  finish('holdout')
+  const report={stages,usage:runUsage(execution,[spend]),format:'breeder-diagnostic-v1',id,plan,signature,search,result,spend}
   writeFileSync(join(root,id+'.json'),JSON.stringify(report),{flag:'wx',mode:0o600})
   return {id,scores:true}
 }

@@ -40,3 +40,18 @@ export function runUsage(plan:ReturnType<typeof runPlan>,accounts:(Spending|unde
   return {calls,tokens,usd:plan.mode==='api'?cost:null,
     independent:{calls:calls+shared.calls,tokens:tokens+shared.tokens,usd:plan.mode==='api'?cost+shared.usd:null}}
 }
+
+export type Stage='restored'|'discovery'|'screen'|'holdout'
+export function stageUsage(plan:ReturnType<typeof runPlan>,accounts:(Spending|undefined)[]){
+  const stages:Partial<Record<Stage,{calls:number;tokens:number;usd:number|null}>>={}
+  let calls=0,tokens=0,usd=0
+  function finish(stage:Stage){
+    const current=runUsage(plan,accounts)
+    stages[stage]={calls:current.calls-calls,tokens:current.tokens-tokens,usd:current.usd===null?null:current.usd-usd}
+    calls=current.calls
+    tokens=current.tokens
+    usd=current.usd??0
+  }
+  if(accounts.some(a=>a?.requests)) finish('restored')
+  return {stages,finish}
+}

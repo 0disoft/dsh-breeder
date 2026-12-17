@@ -117,14 +117,14 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     }
   })
   async function list(selected = runs.value) {
-    const { key, runs: ids, diagnostics=[], deployment, pending, environment } = await call('status')
+    const { key, runs: ids, stopped=[], diagnostics=[], deployment, pending, environment } = await call('status')
     $('wfResume').replaceChildren(new Option('새 실험',''),...pending.map(id=>new Option(id,id)))
     $('wfKey').textContent = environment.platform+' · Bun '+environment.bun+' · 하네스 '+(environment.desktop?'감지':'미감지')+' · Docker '+(environment.docker?'감지':'미감지')+' · 프로젝트 키 '+key
-    runs.replaceChildren(...ids.map(id => new Option((diagnostics.includes(id)?'진단 · ':'')+id, id)))
+    runs.replaceChildren(...ids.map(id => new Option((stopped.includes(id)?'중간 탈락 · ':diagnostics.includes(id)?'진단 · ':'')+id, id)))
     if (!ids.length) runs.add(new Option('저장된 기록 없음', ''))
     if (ids.includes(selected)) runs.value = selected
     for (const id of ['wfReport','wfDeploy','wfExport']) $(id).disabled = !ids.length
-    runs.onchange=()=>{ $('wfDeploy').disabled=!ids.length || diagnostics.includes(runs.value) }
+    runs.onchange=()=>{ $('wfDeploy').disabled=!ids.length || stopped.includes(runs.value) || diagnostics.includes(runs.value) }
     runs.onchange()
     $('wfDeployment').textContent = deployment?.percent ? deployment.id + ' · ' + deployment.percent + '% 적용' : '적용 중인 공정 없음'
     $('wfRecheck').textContent='재검증 후보로 선택'
@@ -166,11 +166,21 @@ export function workflowPanel({ $, api, bind, toast, download }) {
   function render(result) {
     const usageLine=result.plan?.execution?.budget && result.usage && !result.plan.offline && !result.summary?.offline
       ? budgetLabel(result.plan.execution,result.usage) : ''
+    const labels={restored:'재개 전 누적',discovery:'탐색',screen:'중간 검증',holdout:'독립 평가'}
+    const stageLines=usageLine?Object.entries(result.stages??{}).map(([stage,row])=>
+      labels[stage]+' · '+row.calls+'회 · '+row.tokens+' 토큰'+(row.usd==null?'':' · $'+row.usd.toFixed(6))):[]
+    if(result.format==='breeder-screening-v1'){
+      $('wfTable').hidden=true
+      output.textContent=['중간 검증 '+result.screening.passed+'/'+result.screening.evaluated+' 통과 · 독립 평가 미실행 · 배포 제외',
+        usageLine||'오프라인 연습',...stageLines,'탈락 원인',JSON.stringify(result.screening.failures,null,2)].join('\n')
+      return
+    }
     if(result.format==='breeder-diagnostic-v1'){
       $('wfTable').hidden=true
       const {plan,search,spend,result:data}=result
       const lines=[(plan.offline?'오프라인 연습 · 실제 성능 제외':plan.model)+' · 진단 전용 · 배포 제외',
         usageLine || '총 '+spend.requests+'회 · '+spend.tokens+' 토큰'+(plan.offline||plan.config.account?'':' · 추정 $'+spend.cost.toFixed(6))]
+      lines.push(...stageLines)
       function show(label,passed,count,tokens,reviews){
         lines.push(label+' · '+passed+'/'+count+' ('+(100*passed/count).toFixed(1)+'%)'+
           (plan.offline?'':' · 평균 '+Math.round(tokens/count)+' 토큰')+(reviews==null?'':' · 검토 '+reviews+'회'))
@@ -222,7 +232,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     }
     output.textContent = result.summary ? [
       summary.offline ? '오프라인 · 실제 성능 측정 제외' : (summary.account?'DeepSeek 계정':'API 키')+' · 격차 해소율 ' + (summary.gap?.closed == null ? '계산 불가' : (summary.gap.closed*100).toFixed(1)+'%'),
-      ...(usageLine?[usageLine]:[]),
+      ...(usageLine?[usageLine,...stageLines]:[]),
       ...(result.plan?.extended?['확장 평가 100개 · 배포 제외']:[]),
       ...(summary.savings?[
         '토큰 절감형 · '+(summary.savings.eligible?'배포 검토 가능':'판정 보류')+' · 독립 과제 '+summary.savings.tasks+'개',

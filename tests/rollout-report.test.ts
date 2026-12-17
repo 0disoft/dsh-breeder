@@ -67,3 +67,23 @@ test('historical seed approval cannot authorize deployment',()=>{
   expect(stored.load(true)).toEqual(report)
   expect(stored.load).toThrow('Unverified workflow')
 })
+
+import {workflow} from '../scripts/workflow-service'
+import {homedir} from 'node:os'
+import {mkdirSync} from 'node:fs'
+test('screening records can be opened but cannot resume, seed or deploy',async()=>{
+  const key=randomUUID().replaceAll('-','').repeat(2)
+  const root=join(homedir(),'.dsh-breeder','v2',key)
+  mkdirSync(root,{recursive:true})
+  roots.push(root)
+  const id=randomUUID()
+  const report={format:'breeder-screening-v1',id,stopped:true}
+  publishReport(join(root,id+'.stopped.json'),report,()=>{})
+  writeFileSync(join(root,id+'.resume'),'pending')
+  const status=await workflow(key,'status')
+  expect(status.runs).toEqual([id])
+  expect(status.stopped).toEqual([id])
+  expect(status.pending).toEqual([])
+  expect(await workflow(key,'report',{id})).toEqual(report)
+  for(const seed of [true,false]) expect(()=>loadReport(root,id,key,seed)).toThrow()
+})
