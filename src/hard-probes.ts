@@ -37,6 +37,13 @@ export async function inspectDraft(task:PublicTask,files:Files,grade:Grade){
   const results=await grade(files,[...checks.map(c=>c[0]),...inputs])
   if(results.length!==checks.length+inputs.length) throw Error('Incomplete public probe results')
   const reasons=new Set<string>()
+  const failed=new Set<string>()
+  for(const [i,check] of checks.entries()){
+    if(!matches(check,results[i],[])) failed.add('check:'+i)
+  }
+  for(const name of Object.keys(task.files)){
+    if(!files[name]?.trim() || files[name]===task.files[name]) failed.add('file:'+name)
+  }
   const publicFailed=!matches(task.example,results[0],[])
   const nullFailed=!matches(checks[1],results[1],[])
   if(publicFailed) reasons.add('example')
@@ -46,14 +53,18 @@ export async function inspectDraft(task:PublicTask,files:Files,grade:Grade){
   const nullable=['nonoverlap','shortest-simple','balanced-split']
   for(const [i,result] of results.entries()){
     if(result.kind!=='value'){
+      failed.add('execution:'+i)
       reasons.add(result.kind)
       continue
     }
     if(i>=3 && i<checks.length && !matches(checks[i],result,[])) reasons.add('boundary')
     if(i===0 || i>=checks.length){
       if(i>0 && result.value===null && nullable.includes(task.id)) continue
-      if(task.id==='one-swap' ? !Number.isSafeInteger(result.value) : !Array.isArray(result.value)) reasons.add('format')
+      if(task.id==='one-swap' ? !Number.isSafeInteger(result.value) : !Array.isArray(result.value)){
+        reasons.add('format')
+        failed.add('format:'+i)
+      }
     }
   }
-  return {reasons:[...reasons],publicFailed,nullFailed}
+  return {reasons:[...reasons],publicFailed,nullFailed,failed}
 }

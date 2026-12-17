@@ -39,15 +39,15 @@ export function hardEngine(dir:string,model:Model,spend:Spending,offline=false,s
   let invalid=0
   function solver(optimizer=false):Solve {
     const call=client(model,spend,fetch,optimizer,true)
-    return async (task,instruction,index)=>{
+    return async (task,instruction,index,partial)=>{
       if(offline){
         const item=[...discovery,...screen,...holdout].find(t=>t.prompt===task.prompt)
         if(!item) throw Error('Unknown fixture')
         return {files:simulate && !index?item.files:item.answer,usage:{inputTokens:0,outputTokens:0},model:'fixture'}
       }
-      const out=await call(task,instruction,index)
+      const out=await call(task,instruction,index,partial)
       if(out.model!==model.model) throw Error('Unexpected response model')
-      if(!optimizer && (!out.files || Object.keys(out.files).length!==2 ||
+      if(!optimizer && !partial && (!out.files || Object.keys(out.files).length!==2 ||
         Object.keys(task.files).some(k=>typeof out.files[k]!=='string'||out.files[k].length>4096))){
         invalid++
         out.files={'rule.js':'','solution.js':''}

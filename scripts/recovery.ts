@@ -21,8 +21,8 @@ export function recovery(path:string,signature:string) {
   }
   return (role:string,solve:Solve,spend:Spending):Solve=>{
     const counts=new Map<string,number>()
-    return async (task,instruction,index)=>{
-      const key=fingerprint([role,task,instruction,index])
+    return async (task,instruction,index,partial)=>{
+      const key=fingerprint([role,task,instruction,index,!!partial])
       const count=counts.get(key)??0
       counts.set(key,count+1)
       const id=key+':'+count
@@ -34,7 +34,7 @@ export function recovery(path:string,signature:string) {
       }
       state.calls[id]=null
       save()
-      const output=await solve(task,instruction,index)
+      const output=await solve(task,instruction,index,partial)
       if (!output.usage) throw Error('Missing usage')
       state.calls[id]={output,hash:fingerprint(output)}
       save()

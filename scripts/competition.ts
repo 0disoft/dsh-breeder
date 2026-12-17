@@ -80,7 +80,7 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
     if (config && !account && (!model || ![model.inputPrice,model.outputPrice,config.cost,config.requests].every(n=>typeof n==='number'&&Number.isFinite(n)&&n>0))) throw Error('Positive prices and per-model caps required')
     const spending=account && config?new Spending({requests:config.requests}):new Spending({requests:config?.requests??1,cost:config?.cost,inputPrice:model?.inputPrice,outputPrice:model?.outputPrice})
     const online=model && client(model,spending,fetch,role==='optimizer')
-    const solve:Solve=async (task,instruction,index)=>{
+    const solve:Solve=async (task,instruction,index,partial)=>{
       if (!online) {
         const item=[...discovery,...screen,...holdout].find(t=>t.prompt===task.prompt)!
         const corrected=/boundary|counterexample|regression|correct/i.test(instruction)
@@ -88,7 +88,7 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
       }
       const call=randomUUID()
       log({call,index,model:model!.model,status:'pending'})
-      const result=await online(task,instruction,index)
+      const result=await online(task,instruction,index,partial)
       log({call,index,status:'settled',usage:result.usage,model:result.model})
       return result
     }

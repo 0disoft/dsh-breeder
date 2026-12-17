@@ -13,13 +13,15 @@ export function client(config:Model, spending:Spending, send=fetch,optimizer=fal
   const account=provider==='deepseek-account'
   if (!['deepseek','openai','deepseek-account'].includes(provider) || !/^[a-zA-Z0-9._-]{1,100}$/.test(model)) throw Error('Invalid provider or model')
   let resolved:string|undefined
-  return async (task,instruction)=>{
+  return async (task,instruction,_index,partial)=>{
     const key = account?undefined:process.env[provider==='deepseek'?'DEEPSEEK_API_KEY':'OPENAI_API_KEY']
     if (!account && !key) throw Error('Missing provider key')
     const url = provider==='deepseek'?'https://api.deepseek.com/chat/completions':'https://api.openai.com/v1/chat/completions'
     const messages = [{role:'system',content:optimizer?'Design a coding workflow based on the failure statistics. Return JSON with prompts (1 to 4 short independent solver instructions) and review (boolean). Optional routes array, one per prompt, with start (solve, inspect, specify or hypothesize) and steps (up to two distinct values from review, repair, finalize). Repair only runs on a failed probe. Routes with review may set when to failure (failed public example) or evidence (also check additional signals).': 'Repair solve(x) or the requested document. JS/TS files share scope. Return only a JSON object mapping all original filenames to full source strings. '+instruction},
       {role:'user',content:JSON.stringify(task)}]
-    if(hard) messages[0].content+=optimizer?' Prefer one concise prompt and at most one review stage. No tools.':
+    if(partial) messages[0].content='Review the supplied files in shared scope. Return only a JSON object mapping changed original filenames to complete replacement source strings. Omit unchanged files. If no changes are needed return {}. '+instruction
+    if(hard && partial) messages[0].content+=' Keep rule and solve in their respective files. No modules.'
+    if(hard && !partial) messages[0].content+=optimizer?' Prefer one concise prompt and at most one review stage. No tools.':
       ' Return JSON with exactly keys rule.js and solution.js, both complete JS strings, no modules. Keep functions in their own files.'
     const body = JSON.stringify({model,messages,...(hard && provider==='deepseek'?{thinking:{type:'disabled'}}:{}),response_format:{type:'json_object'},...(provider==='deepseek'?{max_tokens:2048}:{max_completion_tokens:2048})})
     const budget=activeBudget.getStore()
@@ -46,9 +48,10 @@ export function client(config:Model, spending:Spending, send=fetch,optimizer=fal
     charge?.(usage.inputTokens,usage.outputTokens)
     if (!result.model || (resolved && resolved!==result.model)) throw new ModelChange('Model changed')
     resolved=result.model
-    let files = {}
-    try { files=JSON.parse(result.choices[0].message.content) } catch {}
-    return {files,usage,model:resolved,usd:account?undefined:(usage.inputTokens*config.inputPrice+usage.outputTokens*config.outputPrice)/1e6}
+    let invalidPatch=false
+    let files:Record<string,string> = {}
+    try { files=JSON.parse(result.choices[0].message.content) } catch { invalidPatch=!!partial }
+    return {files,...(invalidPatch?{invalidPatch}:{}),usage,model:resolved,usd:account?undefined:(usage.inputTokens*config.inputPrice+usage.outputTokens*config.outputPrice)/1e6}
   }
 }
 

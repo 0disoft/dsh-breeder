@@ -9,7 +9,7 @@ export type ReviewCondition='failure'|'evidence'
 export type Node = {when?:ReviewCondition; kind:'specify'|'inspect'|'hypothesize'|'probe'|'repair'|'finalize'|'solve'|'review'|'test'|'select'; from:number[]; instruction?:string}
 export type Workflow = {schema:1; nodes:Node[]}
 export type Step = {index:number; kind:Node['kind']; hash:string; ms:number; usd?:number; model?:string; usage?:Usage; pass?:boolean; cached?:boolean}
-export type Output = {files:Files; pass?:boolean; usd?:number; model?:string; usage?:Usage; cached?:boolean}
+export type Output = {files:Files; invalidPatch?:boolean; pass?:boolean; usd?:number; model?:string; usage?:Usage; cached?:boolean}
 export type Driver = (node:Node, inputs:Output[], index:number) => Promise<Output>
 export function fingerprint(data:unknown) { return digest(JSON.stringify(data)) }
 

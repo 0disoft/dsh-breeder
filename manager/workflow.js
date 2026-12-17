@@ -145,6 +145,10 @@ export function workflowPanel({ $, api, bind, toast, download }) {
           '중간 검증 '+search.validation.passed+'/4 · 같은 첫 풀이를 공유한 비교')
         for(const [label,row] of [['첫 풀이',data.base],['상시 검토',data.always],['조건부 검토',data.conditional]])
           show(label,row.passed,data.count,row.tokens,row.reviews)
+        if(data.revisions){
+          const r=data.revisions
+          lines.push('상시 검토 단계 · 부분 응답 '+r.partial+'회 · 변경 없음 '+r.unchanged+'회 · 회귀 복원 '+r.restored+'회 · 잘못된 수정 거부 '+r.invalid+'회')
+        }
         if(data.evidence){
           const row=data.evidence
           show('실행 검사 기반 검토',row.passed,data.count,row.tokens,row.reviews)

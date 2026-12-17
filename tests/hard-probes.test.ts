@@ -3,7 +3,7 @@ import {inspectDraft} from '../src/hard-probes'
 import {holdout,screen,discovery} from '../src/hard-suite'
 import {score,detection} from '../scripts/hard-adaptive'
 import {execFileSync} from 'node:child_process'
-import type {Grade} from '../src/workflow-run'
+import {trial,branches,type Grade} from '../src/workflow-run'
 
 const grade:Grade=async (files,inputs)=>JSON.parse(execFileSync('node',['scripts/isolate.cjs'],{
   encoding:'utf8',timeout:4000,input:JSON.stringify({files,inputs,detailed:true})
@@ -32,4 +32,39 @@ test('evidence routing reports missed, recovered and damaged answers separately'
   const rows=[row,{...row,flagged:false},{...row,base:{...row.base,passed:true},full:{...row.full,passed:false}}]
   expect(detection(rows,'flagged')).toEqual({missed:1,detected:1,unnecessary:1,recovered:1,damaged:1})
   expect(score(rows,'evidence')).toEqual({gate:'evidence',passed:1,reviews:2,tokens:12,cost:0})
+})
+
+test('merge a single repaired file and retain the previous solution and usage',async()=>{
+  const task=holdout[0]
+  const draft={...task.answer,'rule.js':task.files['rule.js']}
+  const result=await trial(branches([''],true),task,async()=>({files:draft}),grade,undefined,true,
+    async (input,instruction,index,partial)=>{
+      expect(partial).toBe(true)
+      expect(instruction).toContain('rule.js')
+      return {files:{'rule.js':task.answer['rule.js']},usage:{inputTokens:20,outputTokens:3}}
+    },true)
+  expect(result.artifact).toEqual(task.answer)
+  expect(result.passed).toBe(true)
+  expect(result.steps[1].usage?.outputTokens).toBe(3)
+  expect(result.diagnostics.partialReview).toBe(1)
+})
+
+test('restore a draft if the example passes but a boundary breaks',async()=>{
+  const task=holdout[0]
+  const code=task.answer['solution.js'].replace('function solve(x){','function solve(x){if(Array.isArray(x)&&!x.length)return [];')
+  const result=await trial(branches([''],true),task,async()=>({files:task.answer}),grade,undefined,true,
+    async()=>({files:{'solution.js':code},usd:0.01}),true)
+  expect(result.diagnostics.damaged).toBe(1)
+  expect(result.artifact).toEqual(task.answer)
+  expect(result.steps[1].usd).toBe(0.01)
+})
+
+test('reject unknown patch names and require complete first drafts',async()=>{
+  const task=holdout[0]
+  const flow=branches([''],true)
+  const bad=async()=>({files:{'extra.js':'x'}})
+  await expect(trial(flow,task,bad,grade)).rejects.toThrow('Invalid files')
+  const result=await trial(flow,task,async()=>({files:task.answer}),grade,undefined,true,bad,true)
+  expect(result.diagnostics.invalidPatch).toBe(1)
+  expect(result.artifact).toEqual(task.answer)
 })

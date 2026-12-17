@@ -34,10 +34,10 @@ async function pair(task:Task, repeat:number, worker:Solve, grade:Grade, gate?:G
   const selected=gate && review(signals,gate)
   const flagged=reasons.length>0
   const solve:Solve=async()=>draft
-  const always=await trial(full,task,solve,grade,undefined,true,worker)
+  const always=await trial(full,task,solve,grade,undefined,true,worker,true)
   const base=await trial(single('baseline'),task,solve,grade)
   if(base.steps[0].hash!==always.steps[0].hash) throw Error('Draft mismatch')
-  return {id:task.id,repeat,signals,selected,flagged,reasons,base:metrics(base.passed,base.steps),full:metrics(always.passed,always.steps)}
+  return {diagnostics:always.diagnostics,id:task.id,repeat,signals,selected,flagged,reasons,base:metrics(base.passed,base.steps),full:metrics(always.passed,always.steps)}
 }
 type Row=Awaited<ReturnType<typeof pair>>
 type Comparison=Pick<Row,'base'|'full'|'signals'> & {flagged?:boolean}
@@ -55,7 +55,7 @@ export function score(rows:Comparison[],gate?:Gate | false | 'evidence') {
   return {gate,passed,tokens,cost,reviews}
 }
 
-export function detection(rows:Row[],key:'selected'|'flagged'){
+export function detection(rows:Pick<Row,'base'|'full'|'selected'|'flagged'>[],key:'selected'|'flagged'){
   let missed=0,detected=0,unnecessary=0,recovered=0,damaged=0
   for(const row of rows){
     if(!row[key]){
@@ -102,7 +102,14 @@ export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()
   const counts:Record<string,number>={}
   for(const row of rows) for(const reason of row.reasons) counts[reason]=(counts[reason]??0)+1
   const evidence=score(rows,'evidence')
-  const summary={model,dataset:fingerprint(holdout),count:rows.length,
+  const revisions={partial:0,restored:0,invalid:0,unchanged:0}
+  for(const {diagnostics} of rows){
+    revisions.partial+=diagnostics.partialReview??0
+    revisions.restored+=diagnostics.damaged??0
+    revisions.invalid+=diagnostics.invalidPatch??0
+    revisions.unchanged+=diagnostics.noChange??0
+  }
+  const summary={revisions,model,dataset:fingerprint(holdout),count:rows.length,
     evidence,counts,detection:{legacy:detection(rows,'selected'),evidence:detection(rows,'flagged')},
     base:score(rows,false),always:score(rows),conditional:score(rows,gate),spend,invalid:invalid()}
   writeFileSync(dir+'/result.json',JSON.stringify(summary,null,2))

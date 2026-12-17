@@ -3,7 +3,7 @@ import { executeFlow, type Task, type Files, type Workflow, type Output, type St
 import { matches, type Result, type Check } from './graders'
 
 export type Challenge = Pick<Task,'prompt'|'files'|'example'>
-export type Solve = (task:Challenge,instruction:string,index:number) => Promise<Output>
+export type Solve = (task:Challenge,instruction:string,index:number,partial?:boolean) => Promise<Output>
 export type Grade = (files:Files, inputs:unknown[]) => Promise<Result[]>
 export { branches } from './workflow-plan'
 
@@ -15,6 +15,20 @@ export async function trial(flow:Workflow, task:Task, solve:Solve, grade:Grade, 
   async function test(result:Files, checks:Check[]) {
     const outputs = await grade(result,checks.map(c=>c[0]))
     return checks.every((check,i)=>matches(check,outputs[i] ?? {kind:'invalid'},events(result)))
+  }
+  async function inspect(result:Files){
+    if(hard) return inspectDraft({id:task.id,prompt,files,example},result,grade)
+    const x=example[0]
+    const extra=typeof x==='number'?[x-1,x+1,0]:
+      typeof x==='string' && Object.keys(files).every(k=>/[.][jt]s$/.test(k))?['',x.trim()]:[]
+    const checks=await grade(result,[x,...extra])
+    const publicFailed=!matches(example,checks[0]??{kind:'invalid'},events(result))
+    const failed=new Set<string>()
+    if(publicFailed) failed.add('example')
+    extra.forEach((_,i)=>{
+      if(checks[i+1]?.kind!=='value') failed.add('boundary:'+i)
+    })
+    return {publicFailed,failed,reasons:[...failed]}
   }
   const run = await executeFlow(flow,async (node,inputs,index)=>{
     if (node.kind==='test') return {files:inputs[0].files,pass:await test(inputs[0].files,[example])}
@@ -47,38 +61,44 @@ export async function trial(flow:Workflow, task:Task, solve:Solve, grade:Grade, 
     }
     const guide=guides[node.kind] ?? ''
     const reviewing=['review','repair','finalize'].includes(node.kind)
-    let before=false
-    if (reviewing) {
-      const passed = await test(inputs[0].files,[example])
-      before=passed
+    const names=Object.keys(files)
+    const previous=inputs[0]?.files ?? files
+    const before=reviewing?await inspect(previous):undefined
+    if(before){
+      const passed=!before.publicFailed
       if(node.when){
-        let needed=!passed
-        if(passed && node.when==='evidence'){
-          if(hard){
-            const probe=await inspectDraft({id:task.id,prompt,files,example},inputs[0].files,grade)
-            needed=probe.reasons.length>0
-          }else {
-            const x=example[0]
-            const extra=typeof x==='number'?[x-1,x+1,0]:typeof x==='string' && Object.keys(files).every(k=>/[.][jt]s$/.test(k))?['',x.trim()]:[]
-            needed=events(inputs[0].files).length===0 || (extra.length>0 &&
-              (await grade(inputs[0].files,extra)).some(r=>r.kind==='invalid'||r.kind==='throw'))
-          }
-        }
+        const needed=!passed || (node.when==='evidence' &&
+          (before.failed.size>0 || (!hard && events(previous).length===0)))
         record(needed?'reviewRequested':'reviewSkipped')
-        if(!needed) return {files:inputs[0].files,pass:true}
+        if(!needed) return {files:previous,pass:true}
       }
-      if (!node.when && adaptive && passed && Object.keys(files).length===1 && events(inputs[0].files).length===0) return {files:inputs[0].files,pass:true}
-      if (!passed) node = {...node,instruction:'The public example failed. Trace the mismatch and fix the cause. '+node.instruction}
+      if(!node.when && adaptive && passed && names.length===1 && events(previous).length===0)
+        return {files:previous,pass:true}
+      if(!passed) node={...node,instruction:'The public example failed. Trace the mismatch and fix the cause. '+node.instruction}
     }
-    const out = await (reviewing?reviewer:solve)(structuredClone({prompt,files:inputs[0]?.files ?? files,example}),[guide,node.instruction].filter(Boolean).join(' '),index)
-    const names = Object.keys(files)
-    if (Object.keys(out.files).length !== names.length || names.some(k=>typeof out.files[k]!=='string' || out.files[k].length>4096)) throw Error('Invalid files')
-    if (reviewing) {
-      const after=await test(out.files,[example])
-      record(before===after?'unchanged':after?'corrected':'damaged')
-      if (before && !after) return {...out,files:inputs[0].files,pass:true}
+    const partial=reviewing && names.length>1
+    const hints=hard && partial && before?.reasons.length?
+      'Public diagnostics: '+before.reasons.join(', ')+'. Check '+(before.reasons.includes('helper')?'rule.js and probe handling':'solution.js')+' first.':''
+    const instruction=[guide,node.instruction,hints].filter(Boolean).join(' ')
+    const out=await (reviewing?reviewer:solve)(structuredClone({prompt,files:previous,example}),instruction,index,partial)
+    const valid=!out.invalidPatch && out.files && typeof out.files==='object' && !Array.isArray(out.files) &&
+      Object.keys(out.files).every(k=>Object.hasOwn(files,k) && typeof out.files[k]==='string' && out.files[k].length<=4096)
+    if(!valid || (!partial && Object.keys(out.files).length!==names.length)){
+      if(!partial || !before) throw Error('Invalid files')
+      record('invalidPatch')
+      return {...out,files:previous,pass:!before.publicFailed}
     }
-    return {...out,files:Object.fromEntries(names.map(k=>[k,out.files[k]]))}
+    const merged=Object.fromEntries(names.map(k=>[k,Object.hasOwn(out.files,k)?out.files[k]:previous[k]]))
+    if(before){
+      if(partial && Object.keys(out.files).length<names.length) record(Object.keys(out.files).length?'partialReview':'noChange')
+      const after=names.every(k=>merged[k]===previous[k])?before:await inspect(merged)
+      if([...after.failed].some(key=>!before.failed.has(key))){
+        record('damaged')
+        return {...out,files:previous,pass:!before.publicFailed}
+      }
+      record(after.failed.size<before.failed.size?'corrected':'unchanged')
+    }
+    return {...out,files:merged}
   },log)
   // Hidden checks never participate in branch selection.
   const checks=[example,...task.checks]
