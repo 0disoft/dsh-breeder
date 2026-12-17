@@ -32,12 +32,13 @@ test('project revalidation, staged activation, comparison, rollback and model dr
   const config={model:'deepseek-flash',cost:1,requests:40}
   const fresh=Array.from({length:8},(_,i)=>task(i+3))
   let model='flash-fixture'
+  let promptTokens=10
   const previous=process.env.DEEPSEEK_API_KEY
   const mock=spyOn(globalThis,'fetch').mockImplementation(Object.assign(async(_url:Parameters<typeof fetch>[0],init?:Parameters<typeof fetch>[1])=>{
     const {messages}=JSON.parse(String(init?.body))
     const {files}=JSON.parse(messages[1].content)
     const content=JSON.stringify({[Object.keys(files)[0]]:messages[0].content.includes('boundary values')?'bad':'done'})
-    return Response.json({model,choices:[{message:{content}}],usage:{prompt_tokens:10,completion_tokens:5}})
+    return Response.json({model,choices:[{message:{content}}],usage:{prompt_tokens:promptTokens,completion_tokens:5}})
   },{preconnect:fetch.preconnect}))
   process.env.DEEPSEEK_API_KEY='fixture'
   try{
@@ -121,11 +122,32 @@ test('project revalidation, staged activation, comparison, rollback and model dr
     await expect(execute('compare',inside)).rejects.toThrow('No active workflow')
     expect(mock.mock.calls.length).toBe(calls)
     expect(await deploy()).toEqual({percent:5})
+    promptTokens=15
     let i=0
     for(let j=0;j<5;j++){
       while(parseInt(fingerprint([run,'edit-'+i]).slice(0,8),16)%100>=5) i++
       expect(await execute('run',task(i++))).toMatchObject({candidate:true,passed:true})
     }
+    const firstFive=readFileSync(deployment)
+    // Five 20-token runs followed by four 26-token runs. Only input usage increases.
+    promptTokens=21
+    for(let bucket=0;bucket<4;bucket++){
+      expect(await execute('run',atBucket(bucket))).toMatchObject({candidate:true,passed:true,percent:5})
+    }
+    const firstNine=readFileSync(deployment)
+    promptTokens=20
+    expect(await execute('run',inside)).toMatchObject({passed:true,percent:5,advice:[]})
+    writeFileSync(deployment,firstNine)
+    promptTokens=21
+    expect(await execute('run',inside)).toMatchObject({passed:true,percent:0,recheck:true})
+    const stopped=JSON.parse(readFileSync(deployment,'utf8'))
+    expect(stopped.samples.map((sample:{tokens:number})=>sample.tokens)).toEqual([20,20,20,20,20,26,26,26,26,26])
+    expect(stopped).toMatchObject({
+      percent:0,blockedRuns:[run],recheck:{id:run,reason:'평균 토큰 30% 이상 증가'}
+    })
+    await expect(deploy()).rejects.toThrow('중단')
+    writeFileSync(deployment,firstFive)
+    promptTokens=15
     const promotion=await rollout(root,key,legacy,'deploy',run)
     if(typeof promotion==='string'||!('signature' in promotion)) throw Error('Missing promotion preview')
     expect(promotion).toMatchObject({plan:{percent:20}})
