@@ -126,6 +126,9 @@ test('project revalidation, staged activation, comparison, rollback and model dr
       while(parseInt(fingerprint([run,'edit-'+i]).slice(0,8),16)%100>=5) i++
       expect(await execute('run',task(i++))).toMatchObject({candidate:true,passed:true})
     }
+    const promotion=await rollout(root,key,legacy,'deploy',run)
+    if(typeof promotion==='string'||!('signature' in promotion)) throw Error('Missing promotion preview')
+    expect(promotion).toMatchObject({plan:{percent:20}})
     const failingCandidate=()=>{
       while(parseInt(fingerprint([run,'edit-'+i]).slice(0,8),16)%100>=5) i++
       const row=task(i++)
@@ -133,6 +136,9 @@ test('project revalidation, staged activation, comparison, rollback and model dr
       return row
     }
     expect(await execute('run',failingCandidate())).toMatchObject({candidate:true,passed:false,percent:5})
+    const changed=readFileSync(deployment,'utf8')
+    await expect(rollout(root,key,legacy,'deploy',run,promotion.signature)).rejects.toThrow('Review deployment again')
+    expect(readFileSync(deployment,'utf8')).toBe(changed)
     expect(await deploy()).toEqual({percent:20})
     await expect(deploy()).rejects.toThrow('five')
     const promoted=readFileSync(deployment)
