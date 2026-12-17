@@ -45,6 +45,12 @@ test('reproduction validates before approval, saves once and rejects passing dra
   try{
     const row={prompt:'absolute',files:{'solution.js':'function solve(x){return x}'},
       answer:{'solution.js':'function solve(x){return Math.abs(x)}'},example:[-2,2] as [number,number],checks:[[1,1] as [number,number]]}
+    await expect(reproduce(dir,'project','bad-preservation',{
+      ...row,checks:[[-3,3,'preserves@1']]
+    },grade)).rejects.toThrow('보존')
+    expect(caseList(dir,'project')).toHaveLength(0)
+    const valid=await reproduce(dir,'project','preserved',{...row,checks:[[3,3,'preserves@1']]},grade)
+    expect(valid.added).toBe(1)
     const preview=await reproduce(dir,'project','case',row,grade)
     expect(caseList(dir,'project')).toHaveLength(0)
     await reproduce(dir,'project','case',row,grade,preview.approval)
