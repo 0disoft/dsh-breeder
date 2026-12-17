@@ -113,7 +113,7 @@ export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()
     revisions.unchanged+=diagnostics.noChange??0
   }
   const conditionalTrials=rows.map(({id,repeat,selected,base,full})=>({
-    task:id,repeat,passed:(selected?full:base).passed
+    task:id,repeat,passed:(selected?full:base).passed,tokens:(selected?full:base).tokens
   }))
   const summary={conditionalTrials,revisions,model,dataset:fingerprint(holdout),count:rows.length,
     evidence,counts,detection:{legacy:detection(rows,'selected'),evidence:detection(rows,'flagged')},

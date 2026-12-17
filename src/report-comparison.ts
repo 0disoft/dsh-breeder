@@ -1,8 +1,9 @@
 import {isDeepStrictEqual} from 'node:util'
+import type {Step} from './workflow'
 import type {runPlan,runUsage,stageUsage} from './run-contract'
 
 type Usage=ReturnType<typeof runUsage>
-type Trial={task:string;repeat:number;passed:boolean;exhausted?:boolean}
+type Trial={task:string;repeat:number;passed:boolean;exhausted?:boolean;tokens?:number;steps?:Pick<Step,'kind'|'model'|'usage'>[]}
 type Row=Trial & {arm:string}
 type Report={
   format:string
@@ -11,7 +12,23 @@ type Report={
   stages?:ReturnType<typeof stageUsage>['stages']
   resolved?:Record<string,string>
   rows?:Row[]
-  result?:{rows?:Row[];conditionalTrials?:Trial[];count?:number;conditional?:{passed:number}}
+  result?:{rows?:Row[];conditionalTrials?:Trial[];count?:number;conditional?:{passed:number;tokens?:number}}
+}
+
+function trialTokens(row:Trial,adaptive:boolean){
+  if(adaptive) return row.tokens!==undefined && Number.isSafeInteger(row.tokens) && row.tokens>0?row.tokens:null
+  if(row.exhausted!==false || !Array.isArray(row.steps)) return null
+  let total=0
+  for(const step of row.steps){
+    if(!step.usage){
+      if(step.model || ['solve','inspect','hypothesize','specify'].includes(step.kind)) return null
+      continue
+    }
+    const {inputTokens,outputTokens}=step.usage
+    if(![inputTokens,outputTokens].every(n=>Number.isSafeInteger(n)&&n>=0)) return null
+    total+=inputTokens+outputTokens
+  }
+  return total>0 && Number.isSafeInteger(total)?total:null
 }
 
 function outcome(report:Report){
@@ -33,15 +50,23 @@ function outcome(report:Report){
   if(new Set(keys).size!==count || new Set(rows.map(row=>row.task)).size!==counts.holdout)
     throw Error('독립 평가 과제 또는 반복이 중복됐어요.')
   const wins=new Map<string,number>()
+  const tokens=new Map<string,number|null>()
   let passed=0
   for(const row of rows){
     const win=Number(row.passed&&!row.exhausted)
     wins.set(row.task,(wins.get(row.task)??0)+win)
+    const used=trialTokens(row,suite==='adaptive')
+    const previous=tokens.get(row.task)
+    tokens.set(row.task,used===null||previous===null?null:(previous??0)+used)
     passed+=win
   }
   if(suite==='adaptive' && passed!==report.result?.conditional?.passed)
     throw Error('조건부 검토 합계와 과제별 결과가 달라요.')
-  return {keys,wins,rate:100*passed/count}
+  const expected=report.result?.conditional?.tokens
+  if(suite==='adaptive' && expected!==undefined && ![...tokens.values()].includes(null) &&
+    [...tokens.values()].reduce<number>((sum,n)=>sum+(n??0),0)!==expected)
+    throw Error('조건부 검토 토큰 합계와 과제별 기록이 달라요.')
+  return {keys,wins,tokens,rate:100*passed/count}
 }
 
 export function compareReports(base:Report,current:Report){
@@ -61,19 +86,24 @@ export function compareReports(base:Report,current:Report){
     base.plan.config?.image!==current.plan.config?.image || !!base.plan.config?.controls!==!!current.plan.config?.controls ||
     !isDeepStrictEqual(a.limits.caps,b.limits.caps)) throw Error('채점 환경, 실험군 또는 과제별 한도가 달라요.')
   const left=outcome(base),right=outcome(current)
-  let tasks=null
+  let tasks=null,efficiency=null
   if(left.wins && right.wins){
     if(!isDeepStrictEqual(left.keys,right.keys)) throw Error('독립 평가 과제가 달라요.')
     const changes=[]
+    const details=[]
     let improved=0,regressed=0
     for(const [task,before] of left.wins){
       const after=right.wins.get(task)!
+      const x=left.tokens.get(task),y=right.tokens.get(task)
+      if(x!=null && y!=null) details.push({task,base:x,current:y,delta:y-x,baseWins:before,currentWins:after})
       if(before===after) continue
       if(after>before) improved++
       else regressed++
       changes.push({task,base:before,current:after,delta:after-before})
     }
     changes.sort((x,y)=>x.delta-y.delta || x.task.localeCompare(y.task))
+    details.sort((x,y)=>Math.abs(y.delta)-Math.abs(x.delta)||x.task.localeCompare(y.task))
+    efficiency={details,excluded:left.wins.size-details.length}
     tasks={repeats:a.repeats,improved,regressed,unchanged:left.wins.size-changes.length,changes}
   }
   const rows:{label:string;base:number;current:number;delta:number}[]=[]
@@ -82,6 +112,11 @@ export function compareReports(base:Report,current:Report){
     rows.push({label,base:x,current:y,delta:y-x})
   }
   add(a.suite==='adaptive'?'조건부 검토 성공률 (%)':'선발 공정 E 성공률 (%)',left.rate,right.rate)
+  if(efficiency && !efficiency.excluded){
+    const before=efficiency.details.reduce((sum,row)=>sum+row.base,0)
+    const after=efficiency.details.reduce((sum,row)=>sum+row.current,0)
+    add(a.suite==='adaptive'?'조건부 정책 추정 토큰':'선발 공정 E 토큰',before,after)
+  }
   add('전체 요청 (회)',base.usage.calls,current.usage.calls)
   add('전체 토큰',base.usage.tokens,current.usage.tokens)
   if(a.mode==='api') add('전체 추정 비용 (USD)',base.usage.usd,current.usage.usd)
@@ -91,5 +126,5 @@ export function compareReports(base:Report,current:Report){
     const x=base.stages?.[key],y=current.stages?.[key]
     if(x&&y) add(stages[key]+' 토큰',x.tokens,y.tokens)
   }
-  return {suite:a.suite,rows,restored,tasks}
+  return {suite:a.suite,rows,restored,tasks,efficiency}
 }

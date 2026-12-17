@@ -71,3 +71,33 @@ test('adaptive comparison preserves legacy totals and verifies new trial details
   b.result!.conditionalTrials[1].repeat=0
   expect(()=>compareReports(a,b)).toThrow('중복')
 })
+
+test('winner token totals include all repeats but exclude controls and incomplete tasks',()=>{
+  const a=report(),b=report()
+  for(const item of [a,b]){
+    for(const row of item.rows!) row.steps=[{kind:'solve',usage:{inputTokens:10,outputTokens:item===a?5:2}},{kind:'test'}]
+    item.rows!.push({...item.rows![0],arm:'A'})
+  }
+  const diff=compareReports(a,b)
+  expect(diff.efficiency?.details).toEqual([{task:'a',base:30,current:24,delta:-6,baseWins:1,currentWins:1}])
+  expect(diff.rows.find(row=>row.label==='선발 공정 E 토큰')?.delta).toBe(-6)
+  b.rows![0].exhausted=true
+  expect(compareReports(a,b).efficiency?.excluded).toBe(1)
+  b.rows![0].exhausted=false
+  b.rows![0].steps=[{kind:'solve'}]
+  expect(compareReports(a,b).efficiency?.details).toEqual([])
+  expect(compareReports(a,b).rows.some(row=>row.label==='선발 공정 E 토큰')).toBeFalse()
+})
+
+test('adaptive token comparison verifies totals and supports older trials',()=>{
+  const a=report('adaptive'),b=report('adaptive')
+  for(const item of [a,b]){
+    item.result!.conditionalTrials=[0,1,2,3].map(repeat=>({task:'a',repeat,passed:repeat<3,tokens:10}))
+    item.result!.conditional!.tokens=40
+  }
+  expect(compareReports(a,b).efficiency?.details[0].current).toBe(40)
+  b.result!.conditional!.tokens=39
+  expect(()=>compareReports(a,b)).toThrow('토큰 합계')
+  delete b.result!.conditionalTrials![0].tokens
+  expect(compareReports(a,b).efficiency?.excluded).toBe(1)
+})

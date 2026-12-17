@@ -361,6 +361,14 @@ export function workflowPanel({ $, api, bind, toast, download }) {
       for(const row of tasks.changes){
         lines.push((row.delta<0?'악화':'개선')+' · '+row.task+' · 통과 '+row.base+'/'+tasks.repeats+' → '+row.current+'/'+tasks.repeats)
       }
+      const efficiency=result.efficiency
+      if(efficiency){
+        lines.push(result.suite==='adaptive'?'조건부 정책 추정 토큰 · 반복 합계':'선발 공정 E 토큰 · 반복 합계')
+        if(efficiency.excluded) lines.push('기록 부족 또는 예산 초과로 '+efficiency.excluded+'개 과제 제외')
+        for(const row of efficiency.details){
+          lines.push(row.task+' · '+row.base+' → '+row.current+' 토큰 ('+(row.delta>0?'+':'')+row.delta+') · 통과 '+row.baseWins+' → '+row.current+'회')
+        }
+      }
     }else lines.push('과제별 결과가 없는 조건부 검토 기록은 합계만 비교해요.')
     output.textContent=lines.join('\n')
   })
