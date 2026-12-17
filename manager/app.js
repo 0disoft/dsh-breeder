@@ -135,6 +135,23 @@ bind('generateDraft', async () => {
   $('draftExpected').value = JSON.stringify(result.expected)
   toast('등록 전 AI가 제안한 입력과 기대값을 확인하세요.')
 })
+function clearReproduction(){
+  for(const field of $('reproducePanel').querySelectorAll('input,textarea')) field.value=''
+}
+$('failureRecord').onchange=clearReproduction
+bind('saveFailure',async()=>{
+  const request={id:$('failureRecord').value,model:$('trackedModel').value.trim(),case:{
+    prompt:$('failurePrompt').value.trim(),files:{'solution.js':$('failureCode').value},
+    answer:{'solution.js':$('failureFix').value},example:[JSON.parse($('failureInput').value),JSON.parse($('failureExpected').value)],
+    checks:JSON.parse($('failureChecks').value)}}
+  const {actual,approval,added}=await api('reproduce',request)
+  if(!added) return toast('이미 등록한 실패 기록이에요.')
+  if(!confirm('실패 결과 '+JSON.stringify(actual)+' · 수정본 검사 통과. 이 내용을 프로젝트 검증 과제로 저장할까요?\n'+JSON.stringify(request.case,null,2))) return
+  await api('reproduce',{...request,approval})
+  clearReproduction()
+  await refresh()
+  toast('재현 과제를 등록했어요.')
+})
 bind('addDraft', async () => {
   const [,task,kind,grader] = templates[$('draftTask').value]
   const cases = [{ task, schema: 3, kind, split: 'holdout', grader,
@@ -250,6 +267,13 @@ function renderTrend(result) {
   }
   $('category').replaceChildren(new Option('실패 유형 선택',''), ...result.categories.map(label => new Option(label,label)))
   const reasons = result.reasons.filter(item => item.count)
+  const picker=$('failureRecord')
+  const priorRecord=picker.value
+  picker.replaceChildren(...result.records.map(r=>new Option(new Date(r.at).toLocaleString()+' · '+(r.category||'미분류'),r.id)))
+  if(result.records.some(r=>r.id===priorRecord)) picker.value=priorRecord
+  else clearReproduction()
+  $('reproducePanel').hidden=!result.records.length
+  $('saveFailure').disabled=!result.desktop
   $('draftPanel').hidden = !reasons.length
   $('draftReason').replaceChildren(...reasons.map(item => new Option(item.category + ' · ' + item.count + '건',item.category)))
   $('draftReason').onchange()
@@ -422,7 +446,8 @@ bind('save', async () => {
   toast('설정을 저장했습니다.')
 })
 $('trackedModel').oninput = () => {
-  $('livePanel').hidden = $('draftPanel').hidden = true
+  clearReproduction()
+  $('reproducePanel').hidden = $('livePanel').hidden = $('draftPanel').hidden = true
   $('recover').hidden = true
   $('pending').hidden = true
   $('currentStats').textContent = $('priorStats').textContent = ''

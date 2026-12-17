@@ -9,7 +9,7 @@
 <nav><button data-tab="overview" aria-pressed="true">개요</button><button data-tab="workflow">진화 공정</button><button data-tab="experiment">실험</button><button data-tab="strategies">전략</button><button data-tab="cases">평가 사례</button><button data-tab="settings">설정</button></nav>
 <div class="tab" id="workflow" hidden>
 <section><div class="row"><h2>공정 경쟁</h2><button id="wfDemo">단일 과제 연습</button><button id="wfImport">현재 전략 이관</button></div>
-<div class="row"><label>평가 방식<select id="wfSuite"><option value="">기본 경쟁 · 등록한 사용자 과제 우선</option><option value="hard">Hard v1 · 고난도 공정 평가</option><option value="adaptive">Hard v1 · 조건부 검토 비교</option></select></label></div>
+<div class="row"><label>평가 방식<select id="wfSuite"><option value="">기본 경쟁 · 등록한 사용자 과제 우선</option><option value="expanded">확장 평가 100개 · 배포 제외</option><option value="hard">Hard v1 · 고난도 공정 평가</option><option value="adaptive">Hard v1 · 조건부 검토 비교</option></select></label></div>
 <div class="row" id="wfSelection"><label>선발 정책<select id="wfPolicy"><option value="quality">품질 우선</option><option value="balanced">균형</option><option value="economy">절약</option></select></label>
 <label hidden id="wfTolerance">최고 성공률 대비 허용 차이(%p)<input id="wfDelta" type="number" min="0" max="100" step="any" value="5" required></label>
 <label hidden id="wfFloor">최소 성공률(%)<input id="wfMinimum" type="number" min="0" max="100" step="any" value="75" required></label></div>
@@ -96,6 +96,14 @@
 <div class="tab" id="cases" hidden><section><h2>프로젝트 검증 사례</h2>
 <p id="availability"></p><div class="row"><label>JSON 배열<input type="file" id="caseFile" accept=".json"></label><button id="importCases">가져오기</button><button id="exportCases">내보내기</button></div>
 <p>예시: [{"task":"pages","input":37,"expected":4}]</p><pre id="caseList"></pre></section>
+<section id="reproducePanel" hidden><h2>실사용 실패 재현</h2>
+<label>확인한 실패 기록<select id="failureRecord"></select></label>
+<label>요구사항<input id="failurePrompt" maxlength="1000" placeholder="예: 음수도 양수로 변환"></label>
+<label>실패 코드<textarea id="failureCode" placeholder="function solve(x){return x}"></textarea></label>
+<label>수정 코드<textarea id="failureFix" placeholder="function solve(x){return Math.abs(x)}"></textarea></label>
+<div class="row"><label>재현 입력 (JSON)<input id="failureInput" placeholder="-3"></label><label>기대값 (JSON)<input id="failureExpected" placeholder="3"></label></div>
+<label>추가 검사 (JSON)<textarea id="failureChecks" placeholder="[[0,0],[2,2]]"></textarea></label>
+<button id="saveFailure">로컬 재현 후 등록 검토</button></section>
 <section id="draftPanel" hidden><h2>실패에서 검증 사례 만들기</h2>
 <div class="row"><label>확인한 실패<select id="draftReason"></select></label><label>검증 과제<select id="draftTask"></select></label></div>
 <div id="aiDraft"><div class="row"><label>DeepSeek 모델 ID<input id="draftModel"></label><label>AI에 보낼 예외 상황 (선택)<input id="draftNote" maxlength="300" placeholder="민감한 정보 제외"></label><button id="generateDraft">유료 초안 요청 검토</button></div></div>

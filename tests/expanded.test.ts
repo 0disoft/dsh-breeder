@@ -1,0 +1,41 @@
+import {batchGrade} from './batch-grade'
+import {test,expect} from 'bun:test'
+import {execFileSync} from 'node:child_process'
+import {mkdtempSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {expanded,additions} from '../src/expanded-suite'
+import {matches} from '../src/graders'
+import {reproduce} from '../scripts/reproduce'
+import {caseList} from '../src/observations'
+import type {Grade} from '../src/workflow-run'
+
+test('100 distinct expanded tasks have working references and new drafts fail',()=>{
+  const tasks=Object.values(expanded).flat()
+  expect(tasks.length).toBe(100)
+  expect(new Set(tasks.map(t=>t.id)).size).toBe(100)
+  const batch=[...tasks,...additions].map((t,i)=>({files:i<100?t.answer:t.files,inputs:[t.example,...t.checks].map(c=>c[0])}))
+  const results=batchGrade(batch)
+  tasks.forEach((t,i)=>{
+    const changes=Object.keys(t.files).filter(k=>t.files[k]!==t.answer[k]).map(file=>({op:'write',file}))
+    for(const [j,c] of [t.example,...t.checks].entries()) expect(matches(c,results[i][j],changes),t.id).toBe(true)
+  })
+  additions.forEach((t,i)=>expect(matches(t.example,results[100+i][0],[]),t.id).toBe(false))
+},30000)
+
+test('reproduction validates before approval, saves once and rejects passing drafts',async()=>{
+  const dir=mkdtempSync(join(tmpdir(),'breeder-repro-'))
+  const grade:Grade=async(files,inputs)=>JSON.parse(execFileSync('node',['scripts/isolate.cjs'],{
+    input:JSON.stringify({files,inputs,detailed:true}),encoding:'utf8'}))
+  try{
+    const row={prompt:'absolute',files:{'solution.js':'function solve(x){return x}'},
+      answer:{'solution.js':'function solve(x){return Math.abs(x)}'},example:[-2,2] as [number,number],checks:[[1,1] as [number,number]]}
+    const preview=await reproduce(dir,'project','case',row,grade)
+    expect(caseList(dir,'project')).toHaveLength(0)
+    await reproduce(dir,'project','case',row,grade,preview.approval)
+    expect(caseList(dir,'project')).toHaveLength(1)
+    expect((await reproduce(dir,'project','case',row,grade)).added).toBe(0)
+    await expect(reproduce(dir,'project','other',{...row,example:[1,1]},grade)).rejects.toThrow('재현')
+    await expect(reproduce(dir,'project','other',{...row,checks:[[1,3]]},grade)).rejects.toThrow('수정')
+  }finally{rmSync(dir,{recursive:true,force:true})}
+},20000)

@@ -70,13 +70,15 @@ export function workflowPanel({ $, api, bind, toast, download }) {
   }
   function displaySuite(){
     $('wfSelection').hidden=suite.value==='adaptive'
-    form.hidden=demo || !!suite.value
-    $('wfDiagnostic').hidden=demo || !suite.value
+    const diagnostic=suite.value==='hard'||suite.value==='adaptive'
+    form.hidden=demo || diagnostic
+    form.elements.final.disabled=suite.value==='expanded'
+    $('wfDiagnostic').hidden=demo || !diagnostic
     $('wfFlashPicker').hidden=!account
     $('wfPrice').hidden=account
     $('wfDiagnosticInfo').textContent=(account?'계정 Flash':'deepseek-flash · 100만 토큰당 입력 $0.30, 출력 $1.20')+
       (suite.value==='hard'?' · 후보 16개, 30과제 × 5개 공정 × 2회':' · 조건 25개, 30과제 × 4회 · 첫 풀이 공유')+' · 배포 제외'
-    $('wfMode').hidden=!!suite.value && !demo
+    $('wfMode').hidden=diagnostic && !demo
   }
   suite.onchange=displaySuite
   let failedTask
@@ -185,6 +187,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     }
     output.textContent = result.summary ? [
       summary.offline ? '오프라인 · 실제 성능 측정 제외' : (summary.account?'DeepSeek 계정':'API 키')+' · 격차 해소율 ' + (summary.gap?.closed == null ? '계산 불가' : (summary.gap.closed*100).toFixed(1)+'%'),
+      ...(result.plan?.extended?['확장 평가 100개 · 배포 제외']:[]),
       policyLabel(result.plan?.selection),
       ...(summary.shared && !summary.offline ? [
         '누적 사용량 '+(summary.account?summary.spent+' 토큰':'$'+summary.spent.toFixed(6))+
@@ -239,21 +242,21 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     const field=mode==='balanced'?$('wfDelta'):$('wfMinimum')
     if(mode!=='quality' && !field.reportValidity()) return
     const selection=mode==='quality'?{mode}:{mode,percent:+field.value}
-    if(suite.value){
+    if(suite.value && suite.value!=='expanded'){
       if(demo) return execute('race',{selection,suite:suite.value,simulate:$('simulate').checked})
       if(!$('wfLimit').reportValidity() || (!account && !$('wfBudget').reportValidity())) return
       if(account && !$('wfFlash').value) throw Error('계정에서 사용 가능한 Flash 모델이 없어요.')
       return execute('race',{selection,suite:suite.value,config:{account,model:account?$('wfFlash').value:'deepseek-flash',
         requests:+$('wfLimit').value,cost:account?undefined:+$('wfBudget').value}})
     }
-    if (demo) return execute('race',{selection,simulate:$('simulate').checked})
+    if (demo) return execute('race',{selection,suite:suite.value,simulate:$('simulate').checked})
     if (!form.reportValidity()) return
     const fields = Object.fromEntries(new FormData(form))
     const role = name => account
       ? {provider:'deepseek-account',model:$(name==='worker'?'accountWorker':'accountFrontier').value,inputPrice:0,outputPrice:0}
       : ({provider:fields[name+'Provider'],model:fields[name+'Model'],inputPrice:+fields[name+'Input'],outputPrice:+fields[name+'Output']})
     const seed = fields.seedKey || fields.seedId ? {key:fields.seedKey.trim(),id:fields.seedId.trim()} : undefined
-    return execute('race',{selection,resume:$('wfResume').value||undefined,config:{
+    return execute('race',{selection,suite:suite.value,resume:$('wfResume').value||undefined,config:{
       account:account||undefined,controls:!!fields.controls,caps:fields.calls||fields.tokens||fields.usd||fields.ms?{calls:+fields.calls||12,tokens:+fields.tokens||undefined,usd:+fields.usd||undefined,ms:+fields.ms||undefined}:undefined,
       reviewer:fields.review?role(fields.review):undefined,optimizer:fields.optimizer?role(fields.optimizer):undefined,
       parallel:+fields.parallel,image:fields.image.trim()||undefined,shareDraft:fields.shareDraft?true:undefined,checkpoint:!!fields.checkpoint,worker:role('worker'),frontier:role('frontier'),requests:+fields.requests,cost:account?undefined:+fields.cost,candidates:+fields.candidates,seed,final:!!fields.final}})

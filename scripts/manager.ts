@@ -1,3 +1,5 @@
+import {reproduce} from './reproduce'
+import {grade} from './harness-runner'
 import {accountRequest,linked} from '../src/account-client'
 import { workflow } from './workflow-service'
 import { experimentBundle } from '../src/experiment-bundle'
@@ -119,7 +121,9 @@ async function api(data: Record<string, any>) {
     try { candidate = alternative(state,root,selected) } catch { /* incompatible previous approval */ }
     const summary = trend(pref,state,selected)
     const changes = pref.mode === 'suggest' ? recheckReasons(pref,state,selected,summary,caseDigest(root,key)) : []
-    return { changes, candidate, library, latest, categories, reasons, live: live && { id: live.id, control: live.control, candidate: live.candidate,
+    const records=pref.outcomes.filter(r=>r.model===selected && r.source==='confirmed' && r.status==='failure' && r.id)
+      .slice(-100).reverse().map(({id,category,at})=>({id,category,at}))
+    return { records, changes, candidate, library, latest, categories, reasons, live: live && { id: live.id, control: live.control, candidate: live.candidate,
         mode: live.mode, percent: live.percent, stopReason: live.stopReason, ...summarize(pref,live),
         health: live.mode === 'route' ? monitor(pref,live) : undefined }, version, routing: pref.routing === true, desktop: !!executable, ...index.page(key, demo, data.offset), revision: state.revision, strategy,
       prompt: strategy ? strategies[strategy] : '승인 지시문이 바뀌었습니다. 이전 전략을 복구하세요.',
@@ -153,6 +157,11 @@ async function api(data: Record<string, any>) {
     const result = await deepSeek(model, process.env.DEEPSEEK_API_KEY, 30000).draft(base.prompt, grader, note)
     if (!valid({ schema: 3, split: 'holdout', task, kind, grader, ...result })) throw Error('AI 초안의 입력 또는 기대값 형식이 맞지 않습니다.')
     return result
+  }
+  if(action==='reproduce'){
+    if(!id || !preferences(root,key).outcomes.some(r=>r.id===id && r.model===model && r.source==='confirmed' && r.status==='failure'))
+      throw Error('실패 기록을 다시 선택하세요.')
+    return reproduce(root,key,id,data.case,grade,approval)
   }
   if (action === 'import') return importCases(root, key, data.cases, approval)
   if (action === 'run' || action === 'plan') {

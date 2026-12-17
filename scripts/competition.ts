@@ -1,3 +1,4 @@
+import {expanded} from '../src/expanded-suite'
 import {armIds,armRate,candidate as candidateArm,type ArmId} from '../src/competition-arms'
 import {trackModel} from '../src/model-version'
 import {workflowContract} from '../src/versions'
@@ -20,7 +21,7 @@ import { grade,checkIsolation } from './harness-runner'
 
 import {TrialBudget,type Caps} from '../src/trial-budget'
 type Config = {shareDraft?:boolean;account?:boolean;caps?:Caps;controls?:boolean;image?:string;parallel?:number;optimizer?:Model;reviewer?:Model;checkpoint?:boolean;seed?:{key:string;id:string}; final?:boolean; worker:Model; frontier:Model; requests:number; cost?:number; candidates:number}
-export async function compete(root:string,key:string,legacy:Workflow,config?:Config,approval?:string,sources=false,simulate=false,resume?:string,progress?:import('./race-job').Progress,selection:Selection={mode:"quality"}) {
+export async function compete(root:string,key:string,legacy:Workflow,config?:Config,approval?:string,sources=false,simulate=false,resume?:string,progress?:import('./race-job').Progress,selection:Selection={mode:"quality"},extended=false) {
   validateSelection(selection)
   const account=config?.account===true
   if(config) {
@@ -29,10 +30,10 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
     }
     if(account && (config.caps?.usd!==undefined || config.cost!==undefined)) throw Error('계정 모드는 요청·토큰 상한을 사용하세요.')
   }
-  const data=validationPlan(storage(!config),key)
-  if (data && !data.discovery.length) throw Error('Register discovery and screen tasks too')
-  const discovery=data?.discovery ?? codeTasks.slice(0,2)
-  const screen=data?.screen ?? projects.slice(0,1)
+  const data=extended?expanded:validationPlan(storage(!config),key)
+  if (data && !data.discovery.length && config?.final) throw Error('Register discovery and screen tasks too')
+  const discovery=data?.discovery.length ? data.discovery : codeTasks.slice(0,2)
+  const screen=data?.screen.length ? data.screen : projects.slice(0,1)
   const holdout=data?.holdout ?? projects.slice(1)
   const candidates=config?.candidates ?? 3
   if (!Number.isInteger(candidates)||candidates<2||candidates>64) throw Error('Use 2..64 candidates')
@@ -47,7 +48,7 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   const holdoutIds=identities(holdout)
   if (new Set(holdoutIds).size!==holdoutIds.length) throw Error('Duplicate holdout task')
   if (holdoutIds.some(id=>lineage.includes(id))) throw Error('Overlapping evaluation tasks')
-  if (config?.final && (!data || holdout.length<8)) throw Error('Use at least eight new custom tasks')
+  if (config?.final && (extended || !data || holdout.length<8)) throw Error('Use at least eight new custom tasks')
   if(config?.caps) {
     new TrialBudget(config.caps)
   }
@@ -58,10 +59,10 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   const estimate={minimum,maximum,outputLimit:2048,holdout:holdout.length,
     warning:holdout.length<8?'독립 과제 8개 미만 · 배포 불가':null}
   if (config && (!Number.isSafeInteger(config.requests) || config.requests<minimum.worker)) throw Error('최소 요청 수 미달 · 역할별 '+minimum.worker+'회 이상 필요')
-  const plan={api:2,selection,contract:workflowContract,simulate,estimate,version,key,legacy,config,seed,adaptive:true,candidates,repeats:2,dataset:fingerprint([discovery,screen,holdout]),custom:!!data}
+  const plan={api:2,selection,contract:workflowContract,simulate,estimate,version,key,legacy,config,seed,adaptive:true,candidates,repeats:2,dataset:fingerprint([discovery,screen,holdout]),extended,custom:!!data&&!extended}
   const signature=fingerprint(plan)
   if (config && !approval) return {plan,signature}
-  if (config && (signature!==approval || (data && !sources))) throw Error('Recheck plan and --approve-sources')
+  if (config && (signature!==approval || (data && !extended && !sources))) throw Error('Recheck plan and --approve-sources')
   await checkIsolation()
   if (resume && (!config?.checkpoint || !/^[a-f0-9-]{36}$/.test(resume))) throw Error('Invalid resume')
   const id=resume||randomUUID()

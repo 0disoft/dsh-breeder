@@ -1,3 +1,4 @@
+import {batchGrade} from './batch-grade'
 import {test,expect} from 'bun:test'
 import {inspectDraft} from '../src/hard-probes'
 import {holdout,screen,discovery} from '../src/hard-suite'
@@ -10,10 +11,14 @@ const grade:Grade=async (files,inputs)=>JSON.parse(execFileSync('node',['scripts
 }))
 
 test('public contracts accept all Hard v1 references without access to private checks',async()=>{
-  for(const {id,prompt,files,example,answer} of [...discovery,...screen,...holdout]){
-    const result=await inspectDraft({id,prompt,files,example},answer,grade)
-    expect(result.reasons).toEqual([])
-  }
+  const batch:Parameters<typeof batchGrade>[0]=[]
+  const pending=[...discovery,...screen,...holdout].map(({id,prompt,files,example,answer})=>
+    inspectDraft({id,prompt,files,example},answer,(files,inputs)=>{
+      const index=batch.push({files,inputs})-1
+      return Promise.resolve().then(()=>results[index])
+    }))
+  const results=batchGrade(batch)
+  for(const result of await Promise.all(pending)) expect(result.reasons).toEqual([])
 },20000)
 
 test('public example alone cannot mask broken boundaries, helper or output type',async()=>{
