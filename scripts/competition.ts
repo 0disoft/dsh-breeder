@@ -19,7 +19,7 @@ import { validateSelection,type Selection,dominated, materialize, searchFlows } 
 import { grade,checkIsolation } from './harness-runner'
 
 import {TrialBudget,type Caps} from '../src/trial-budget'
-type Config = {account?:boolean;caps?:Caps;controls?:boolean;image?:string;parallel?:number;optimizer?:Model;reviewer?:Model;checkpoint?:boolean;seed?:{key:string;id:string}; final?:boolean; worker:Model; frontier:Model; requests:number; cost?:number; candidates:number}
+type Config = {shareDraft?:boolean;account?:boolean;caps?:Caps;controls?:boolean;image?:string;parallel?:number;optimizer?:Model;reviewer?:Model;checkpoint?:boolean;seed?:{key:string;id:string}; final?:boolean; worker:Model; frontier:Model; requests:number; cost?:number; candidates:number}
 export async function compete(root:string,key:string,legacy:Workflow,config?:Config,approval?:string,sources=false,simulate=false,resume?:string,progress?:import('./race-job').Progress,selection:Selection={mode:"quality"}) {
   validateSelection(selection)
   const account=config?.account===true
@@ -50,7 +50,6 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   if (config?.final && (!data || holdout.length<8)) throw Error('Use at least eight new custom tasks')
   if(config?.caps) {
     new TrialBudget(config.caps)
-    if(config.checkpoint) throw Error('동일 예산 평가에서는 체크포인트를 해제하세요.')
   }
   // H solves twice, I and J at least once each, in both repetitions.
   const extra=config?.controls?2*(2+1+1):0
@@ -103,6 +102,7 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   const verify=image ? async (_task:Task,files:Task['files'])=>(await sandbox(image,files)).passed : undefined
   const reuse=cachedGrade(grade)
   const spent=()=>worker.cost()+frontier.cost()+(reviewer?.cost()??0)+(optimizer?.cost()??0)
+  const {shared,discoverySolve}=shareFirstDraft(worker.solve)
   let candidate=0
   const completed:{passed:number;cost:number}[]=[]
   async function score(flow:Workflow,tasks:Task[]) {
@@ -112,7 +112,7 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
     for (const [index,task] of tasks.entries()) {
 
       progress?.(tasks===discovery?'탐색 '+candidate:'중간 검증',task.id,spent())
-      const result=await trial(flow,task,worker.solve,tasks===discovery?reuse:grade,undefined,true,reviewer?.solve)
+      const result=await trial(flow,task,tasks===discovery && config?.shareDraft?discoverySolve:worker.solve,tasks===discovery?reuse:grade,undefined,true,reviewer?.solve)
       if (result.passed && verify) result.passed=await verify(task,result.artifact)
       for (const [label,count] of Object.entries(result.diagnostics)) failures[label]=(failures[label]??0)+count
       if (!result.passed) {
@@ -167,7 +167,7 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   const result=await arena(holdout,arms,grade,2,config?.parallel??1,verify,config?.caps,(task,arm)=>progress?.("최종 평가 "+arm,task,spent()))
   progress?.('집계',id,spent())
   const currentRate=armRate(result.scores,candidateArm)
-  const summary={account,paired:result.paired,matched:config?(account?{calls:result.matched.calls,ms:result.matched.ms}:result.matched):null,id,offline:!config,scores:account?result.scores.map(s=>({...s,perSuccess:null})):result.scores,gap:config?gap(armRate(result.scores,'A'),currentRate,armRate(result.scores,'F')):null}
+  const summary={account,shared,spent:spent(),paired:result.paired,matched:config?(account?{calls:result.matched.calls,ms:result.matched.ms}:result.matched):null,id,offline:!config,scores:account?result.scores.map(s=>({...s,perSuccess:null})):result.scores,gap:config?gap(armRate(result.scores,'A'),currentRate,armRate(result.scores,'F')):null}
   const transfer=prior?{project:source?.key,version:prior.plan.version,at:prior.at,
     previousRate:armRate(prior.summary.scores,candidateArm),currentRate,changedModel:prior.plan.config.worker.model!==config?.worker.model || prior.resolved?.worker!==resolved.worker}:null
   const report={resolved,transfer,lineage:[...lineage,...holdoutIds],at:new Date().toISOString(),format:'breeder-review-v3',plan,signature,summary,search,screening,rows:result.rows,
@@ -216,4 +216,25 @@ export function reserveHoldouts(dir:string,tasks:string[],id:string,final:boolea
     if(failures.length) throw new AggregateError([error,...failures],'Holdout reservation and rollback failed: '+String(error))
     throw error
   }
+}
+
+export function shareFirstDraft(solve:Solve){
+  const drafts=new Map<string,ReturnType<Solve>>()
+  const shared={calls:0,tokens:0,usd:0}
+  const discoverySolve:Solve=async(task,instruction,index,partial)=>{
+    if(index!==0 || partial) return solve(task,instruction,index,partial)
+    const identity=fingerprint([task,instruction])
+    const existing=drafts.get(identity)
+    if(!existing){
+      const pending=solve(task,instruction,index,partial)
+      drafts.set(identity,pending)
+      return pending
+    }
+    const output=await existing
+    shared.calls++
+    shared.tokens+=(output.usage?.inputTokens??0)+(output.usage?.outputTokens??0)
+    shared.usd+=output.usd??0
+    return {...output,cached:true}
+  }
+  return {shared,discoverySolve}
 }

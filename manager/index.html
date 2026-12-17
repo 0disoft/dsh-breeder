@@ -38,6 +38,7 @@
 <label>검토 모델<select name="review"><option value="">작업 모델</option><option value="frontier">비교 모델</option></select></label>
 <label>제안 모델<select name="optimizer"><option value="">규칙만</option><option value="worker">작업 모델</option><option value="frontier">비교 모델</option></select></label>
 <label>Docker 이미지<input name="image" placeholder="이름@sha256:…"></label>
+<label><input type="checkbox" name="shareDraft">탐색에서 동일한 첫 풀이 공유</label>
 <label><input type="checkbox" name="checkpoint">재개용 응답 파일 로컬 저장</label>
 <label><input type="checkbox" name="controls">대조군 3개 추가</label>
 <label>과제별 호출 상한<input name="calls" type="number" min="1"></label>

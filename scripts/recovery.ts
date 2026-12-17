@@ -1,3 +1,4 @@
+import {budgets,ReservationDenied} from '../src/trial-budget'
 import {createHmac,randomBytes} from 'node:crypto'
 import {join,dirname} from 'node:path'
 import { existsSync,readFileSync,writeFileSync,renameSync } from 'node:fs'
@@ -5,7 +6,7 @@ import { fingerprint,type Output } from '../src/workflow'
 import type {Solve} from '../src/workflow-run'
 import type {Spending} from '../src/spending'
 
-type Saved={signature:string;calls:Record<string,{output:Output;hash:string}|null>}
+type Saved={signature:string;calls:Record<string,{role:string;output:Output;hash:string;elapsed:number}|null>}
 export function recovery(path:string,signature:string) {
   const keyFile=join(dirname(path),'recovery.key')
   if (!existsSync(keyFile)) writeFileSync(keyFile,randomBytes(32),{mode:0o600,flag:'wx'})
@@ -20,23 +21,39 @@ export function recovery(path:string,signature:string) {
     renameSync(path+'.tmp',path)
   }
   return (role:string,solve:Solve,spend:Spending):Solve=>{
+    for(const entry of Object.values(state.calls)){
+      if(entry?.role!==role) continue
+      const usage=entry.output.usage
+      if(!usage) throw Error('Missing saved usage')
+      spend.reserve(usage.inputTokens,usage.outputTokens)(usage)
+    }
     const counts=new Map<string,number>()
     return async (task,instruction,index,partial)=>{
-      const key=fingerprint([role,task,instruction,index,!!partial])
+      const budget=budgets.getStore()
+      const key=fingerprint([budget?.scope,role,task,instruction,index,!!partial])
       const count=counts.get(key)??0
       counts.set(key,count+1)
       const id=key+':'+count
       const saved=state.calls[id]
       if (saved) {
         const usage=saved.output.usage!
-        spend.reserve(usage.inputTokens,usage.outputTokens)(usage)
+        budget?.restore(usage.inputTokens+usage.outputTokens,saved.output.usd??0,saved.elapsed)
         return {...saved.output,cached:true}
       }
       state.calls[id]=null
       save()
-      const output=await solve(task,instruction,index,partial)
+      let output:Output
+      try {
+        output=await solve(task,instruction,index,partial)
+      }catch(error){
+        if(error instanceof ReservationDenied){
+          delete state.calls[id]
+          save()
+        }
+        throw error
+      }
       if (!output.usage) throw Error('Missing usage')
-      state.calls[id]={output,hash:fingerprint(output)}
+      state.calls[id]={role,elapsed:budget?performance.now()-budget.start:0,output,hash:fingerprint(output)}
       save()
       return output
     }

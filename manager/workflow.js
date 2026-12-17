@@ -186,6 +186,9 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     output.textContent = result.summary ? [
       summary.offline ? '오프라인 · 실제 성능 측정 제외' : (summary.account?'DeepSeek 계정':'API 키')+' · 격차 해소율 ' + (summary.gap?.closed == null ? '계산 불가' : (summary.gap.closed*100).toFixed(1)+'%'),
       policyLabel(result.plan?.selection),
+      ...(summary.shared && !summary.offline ? [
+        '누적 사용량 '+(summary.account?summary.spent+' 토큰':'$'+summary.spent.toFixed(6))+
+        ' · 탐색 공유 '+summary.shared.calls+'회 · 독립 실행 추정 '+(summary.account?(summary.spent+summary.shared.tokens)+' 토큰':'$'+(summary.spent+summary.shared.usd).toFixed(6))] : []),
       ...result.search.history.map((h,i)=>'후보 '+(i+1)+' · '+h.score.passed+'건 성공 · '+(h.score.pruned?'조기 종료':summary.offline?h.score.cost+'단계':summary.account?h.score.cost+' 토큰':'$'+h.score.cost.toFixed(6))),
       ...(result.transfer?['이전 과제 성공률 '+(result.transfer.previousRate*100).toFixed(1)+'% · 새 과제 '+(result.transfer.currentRate*100).toFixed(1)+'% · 모델 변경 '+(result.transfer.changedModel?'있음':'없음')]:[]),
       ...summary.scores.map((s,i)=>s.id+' · 상한 초과 '+(s.exhausted??0)+'회 · 기본 A 대비 동등성 '+(summary.paired?.[i]?.equivalent?'확인':'미확인')),
@@ -253,7 +256,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     return execute('race',{selection,resume:$('wfResume').value||undefined,config:{
       account:account||undefined,controls:!!fields.controls,caps:fields.calls||fields.tokens||fields.usd||fields.ms?{calls:+fields.calls||12,tokens:+fields.tokens||undefined,usd:+fields.usd||undefined,ms:+fields.ms||undefined}:undefined,
       reviewer:fields.review?role(fields.review):undefined,optimizer:fields.optimizer?role(fields.optimizer):undefined,
-      parallel:+fields.parallel,image:fields.image.trim()||undefined,checkpoint:!!fields.checkpoint,worker:role('worker'),frontier:role('frontier'),requests:+fields.requests,cost:account?undefined:+fields.cost,candidates:+fields.candidates,seed,final:!!fields.final}})
+      parallel:+fields.parallel,image:fields.image.trim()||undefined,shareDraft:fields.shareDraft?true:undefined,checkpoint:!!fields.checkpoint,worker:role('worker'),frontier:role('frontier'),requests:+fields.requests,cost:account?undefined:+fields.cost,candidates:+fields.candidates,seed,final:!!fields.final}})
   })
   async function file(id) {
     const item = $(id).files[0]

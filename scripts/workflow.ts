@@ -6,6 +6,6 @@ const [action='demo',path='.',arg,signature,consent]=process.argv.slice(2)
 const key=projectKey(resolve(action==='sandbox'?'.':path),process.env.BREEDER_TASK_TYPE||undefined)
 const race=action==='race' && arg?await Bun.file(arg).json():undefined
 const input=['sandbox','harbor'].includes(action)?await Bun.file(path).json():
-  race?(race.suite?{suite:race.suite,config:race.config,simulate:race.simulate,selection:race.selection}:{config:race,selection:race.selection}):
+  race?(race.suite?{suite:race.suite,config:race.config,simulate:race.simulate,selection:race.selection}:{config:race,selection:race.selection,resume:process.env.BREEDER_RESUME_ID||undefined}):
   ['run','compare','verify'].includes(action)?{task:await Bun.file(arg).json()}:{id:arg}
 console.log(await workflow(key,action,input,action==='migrate'?arg:signature,consent==='--approve-sources'))

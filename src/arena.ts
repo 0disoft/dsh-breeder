@@ -65,7 +65,7 @@ export async function arena(tasks:Task[],arms:Arm[],grade:Grade,repeats=2,parall
       const batch=await Promise.allSettled(order.slice(offset,offset+parallel).map(async arm=>{
       progress?.(task.id,arm.id)
       const start=performance.now()
-      const budget=caps?new TrialBudget(caps):undefined
+      const budget=caps?new TrialBudget(caps,JSON.stringify([task.id,arm.id,repeat])):undefined
       const trace:Step[]=[]
       const execute=async()=>{
 
@@ -83,7 +83,7 @@ export async function arena(tasks:Task[],arms:Arm[],grade:Grade,repeats=2,parall
         exhausted=true
         result={passed:false,hash:compile(arm.flow),steps:trace}
       }
-      return {...result,exhausted,passed:!exhausted&&result.passed,ms:performance.now()-start,arm:arm.id,model:arm.model,task:task.id,repeat,cost:result.steps.reduce((sum,s)=>sum+(s.usd??0),0)}
+      return {...result,exhausted,passed:!exhausted&&result.passed,ms:performance.now()-(budget?.start??start),arm:arm.id,model:arm.model,task:task.id,repeat,cost:result.steps.reduce((sum,s)=>sum+(s.usd??0),0)}
       }))
       for (const entry of batch) {
         if (entry.status==='rejected') throw entry.reason
