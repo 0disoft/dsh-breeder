@@ -69,10 +69,13 @@ export function hardEngine(dir:string,model:Model,spend:Spending,offline=false,s
       await verify([...discovery,...screen])
       writeFileSync(log,'',{flag:'wx'})
       let i=0
+      let seedPasses:boolean[]|undefined
       const result=await searchFlows(async flow=>{
         tick('탐색',String(i+1))
         const runs=await Promise.all(discovery.map(task=>trial(flow,task,worker,evaluate,undefined,true,worker,true)))
-        const score={passed:runs.filter(r=>r.passed).length,cost:runs.flatMap(r=>r.steps).reduce((a,s)=>a+(s.usd??((s.usage?.inputTokens??0)+(s.usage?.outputTokens??0))),0),
+        seedPasses??=runs.map(r=>r.passed)
+        const regressions=runs.filter((r,index)=>seedPasses?.[index]&&!r.passed).length
+        const score={regressions,passed:runs.filter(r=>r.passed).length,cost:runs.flatMap(r=>r.steps).reduce((a,s)=>a+(s.usd??((s.usage?.inputTokens??0)+(s.usage?.outputTokens??0))),0),
           failures:{public:runs.filter(r=>r.steps.at(-1)?.pass===false).length,private:runs.filter(r=>!r.passed&&r.steps.at(-1)?.pass).length}}
         console.log(++i,score.passed,spend.requests,spend.cost)
         record({flow,score})

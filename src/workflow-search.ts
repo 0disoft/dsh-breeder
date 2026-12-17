@@ -41,22 +41,52 @@ export function mutations(parent:Genome,partner:Genome) {
   if(probe>3) options.splice(3,0,...options.splice(probe,1))
   return options
 }
-export type Score = {evaluated?:number; failures?:Record<string,number>;pruned?:boolean; passed:number; cost:number}
+export type Score = {regressions?:number; evaluated?:number; failures?:Record<string,number>;pruned?:boolean; passed:number; cost:number}
 export type Selection={mode:'quality'|'balanced'|'economy';percent?:number}
 export function validateSelection(value:Selection){
   if(!value || !['quality','balanced','economy'].includes(value.mode) ||
     (value.mode!=='quality' && (typeof value.percent!=='number'||!Number.isFinite(value.percent)||value.percent<0||value.percent>100)))
     throw Error('선발 정책과 백분율을 확인하세요.')
 }
+type Candidate={genome:Genome;hash:string;score:Score;parent?:string;inheritance?:{parent:string;branch:number}[]}
+
+function dominates(a:Score,b:Score){
+  const left=a.regressions??0,right=b.regressions??0
+  return a.passed>=b.passed && a.cost<=b.cost && left<=right &&
+    (a.passed>b.passed || a.cost<b.cost || left<right)
+}
+
+// Keep the instruction, start operation and conditional steps together.
+function crossover(pool:Candidate[],history:Candidate[]){
+  const seen=new Set(history.map(row=>row.hash))
+  for(const left of pool){
+    for(const right of pool){
+      if(left===right) continue
+      const branches=[left,right].map(candidate=>routes(candidate.genome).map((route,branch)=>({
+        prompt:candidate.genome.prompts[branch],route,source:{parent:candidate.hash,branch}
+      })))
+      for(const donor of branches[1]){
+        const kept=branches[0].filter(b=>b.prompt!==donor.prompt ||
+          JSON.stringify(b.route)!==JSON.stringify(donor.route)).slice(0,3)
+        if(!kept.length) continue
+        const child=[...kept,donor]
+        const genome:Genome={prompts:child.map(b=>b.prompt),routes:child.map(b=>structuredClone(b.route)),
+          review:child.some(b=>b.route.steps.includes('review'))}
+        if(!valid(genome)||seen.has(compile(materialize(genome)))) continue
+        return {genome,inheritance:child.map(b=>b.source)}
+      }
+    }
+  }
+}
+
 export async function searchFlows(score:(flow:Workflow)=>Promise<Score>,limit=10,seed:Genome={prompts:[''],review:false},suggest?:(parent:Genome,score:Score)=>Promise<unknown>,selection:Selection={mode:'quality'},total=0) {
   validateSelection(selection)
   if(selection.mode!=='quality' && (!Number.isSafeInteger(total)||total<1)) throw Error('Missing discovery size')
-  const history:{genome:Genome; hash:string; score:Score; parent?:string}[] = []
+  const history:Candidate[] = []
   const ranked = () => history.filter(h=>!h.score.pruned).sort((a,b)=>b.score.passed-a.score.passed || a.score.cost-b.score.cost)
   function survivors() {
     const all=ranked()
-    return all.filter(a=>!all.some(b=>b.score.passed>=a.score.passed && b.score.cost<=a.score.cost &&
-      (b.score.passed>a.score.passed || b.score.cost<a.score.cost)))
+    return all.filter(a=>!all.some(b=>dominates(b.score,a.score)))
   }
   for (let i=0;i<limit;i++) {
     const pool=survivors()
@@ -64,6 +94,11 @@ export async function searchFlows(score:(flow:Workflow)=>Promise<Score>,limit=10
     const order=[...pool.slice(offset),...pool.slice(0,offset),...ranked().filter(h=>!pool.includes(h))]
     let next:Genome|undefined = i===0 ? seed : undefined
     let parent:string|undefined
+    const child=i%4===2 ? crossover(order.slice(0,pool.length),history):undefined
+    if(child){
+      next=child.genome
+      parent=child.inheritance[0].parent
+    }
     if (suggest && i%2===1) {
       const idea=await suggest(order[0].genome,order[0].score) as Genome
       if (idea && typeof idea.review==='boolean' && Array.isArray(idea.prompts) &&
@@ -76,7 +111,7 @@ export async function searchFlows(score:(flow:Workflow)=>Promise<Score>,limit=10
     }
     for (const item of order) {
       if (next) break
-      next = mutations(item.genome,(order[1]??item).genome).find(g=>{
+      next = mutations(item.genome,item.genome).find(g=>{
         const hash = compile(materialize(g))
         return !history.some(row=>row.hash===hash)
       })
@@ -84,7 +119,7 @@ export async function searchFlows(score:(flow:Workflow)=>Promise<Score>,limit=10
     }
     if (!next) break
     const flow = materialize(next)
-    history.push({genome:next,hash:compile(flow),score:await score(flow),parent})
+    history.push({genome:next,hash:compile(flow),score:await score(flow),parent,inheritance:child?.inheritance})
   }
   const complete=ranked()
   if(!complete.length) throw Error('완료한 후보가 없어요.')
@@ -93,7 +128,10 @@ export async function searchFlows(score:(flow:Workflow)=>Promise<Score>,limit=10
   const eligible=complete.filter(({score})=>selection.mode==='quality'?score.passed===best:
     selection.mode==='balanced'?(best-score.passed)*100<=percent*total:score.passed*100>=percent*total)
   if(!eligible.length) throw Error('품질 하한을 만족하는 후보가 없어요.')
-  const winner=eligible.sort((a,b)=>a.score.cost-b.score.cost || b.score.passed-a.score.passed)[0]
+  const risk=(row:Candidate)=>row.score.regressions??0
+  const winner=eligible.sort((a,b)=>
+    (selection.mode==='economy'?0:risk(a)-risk(b)) ||
+    a.score.cost-b.score.cost || b.score.passed-a.score.passed || risk(a)-risk(b))[0]
   const effects = []
   for (const edit of mutations(winner.genome,seed)) {
     if (!(edit.prompts.length<winner.genome.prompts.length || (winner.genome.review && !edit.review))) continue
@@ -108,8 +146,8 @@ export async function searchFlows(score:(flow:Workflow)=>Promise<Score>,limit=10
 }
 
 // At each promotion boundary, give the candidate every remaining win at zero cost.
-export function dominated(evaluated:number,total:number,passed:number,cost:number,completed:Score[]) {
+export function dominated(evaluated:number,total:number,passed:number,cost:number,completed:Score[],regressions=0) {
   if(evaluated===total || ![Math.ceil(total/3),Math.ceil(total*2/3)].includes(evaluated)) return false
   const ceiling=passed+total-evaluated
-  return completed.some(row=>row.passed>=ceiling && row.cost<=cost && (row.passed>ceiling || row.cost<cost))
+  return completed.some(row=>dominates(row,{passed:ceiling,cost,regressions}))
 }

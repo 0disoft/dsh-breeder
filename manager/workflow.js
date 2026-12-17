@@ -166,6 +166,18 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     }
     auto.onchange()
   }
+  function lineage(search){
+    if(!search.history?.some(row=>row.score.regressions!=null)) return []
+    const number=hash=>search.history.findIndex(row=>row.hash===hash)+1
+    const lines=['첫 후보 대비 퇴행 · 선발 후보 '+number(search.winner.hash)+' · 경쟁력 유지 후보 '+search.frontier.map(number).join(', ')]
+    for(const [i,row] of search.history.entries()){
+      if(!row.inheritance && !row.score.regressions) continue
+      const parents=row.inheritance?.map(source=>'후보 '+number(source.parent)+'의 '+(source.branch+1)+'번 경로')
+      lines.push('후보 '+(i+1)+' · 퇴행 '+row.score.regressions+'건'+(row.score.pruned?' (중간 집계)':'')+
+        (parents?' · 교배 '+parents.join(' + '):''))
+    }
+    return lines
+  }
   function policyLabel(selection){
     if(selection?.mode==='balanced') return '균형 · 최고 성공률 대비 '+selection.percent+'%p 이내'
     if(selection?.mode==='economy') return '절약 · 최소 성공률 '+selection.percent+'%'
@@ -256,7 +268,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
           lines.push('검토 사유별 건수 (중복 가능)',Object.entries(data.counts).map(([k,n])=>names[k]+' '+n).join(' · ')||'없음')
         }
       }else{
-        lines.push(policyLabel(plan.selection),'선발 공정 '+JSON.stringify(search.result.winner.genome))
+        lines.push(policyLabel(plan.selection),...lineage(search.result),'선발 공정 '+JSON.stringify(search.result.winner.genome))
         lines.push('중간 검증 '+(search.screening?'통과':'실패'))
         const prompts=data.genome.prompts
         const labels=['기본','강화 지침',prompts.at(-1)?'선발 지침':'추가 지침 없음',prompts.some(Boolean)?'공정만':'선발 공정과 동일','선발 공정']
@@ -294,7 +306,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
         ...summary.savings.reasons,
         ...summary.savings.comparisons.map(c=>c.arm+' 대비 성공률 차이 '+(100*c.mean).toFixed(2)+'%p · 95% 동시 하한 '+(100*c.lower).toFixed(2)+'%p · 토큰 절감 '+(c.saved==null?'측정 불가':(100*c.saved).toFixed(1)+'%'))
       ]:[]),
-      policyLabel(result.plan?.selection),
+      policyLabel(result.plan?.selection),...lineage(result.search),
       ...(summary.shared && !summary.offline && (!usageLine || summary.shared.calls) ? [
         (usageLine?'독립 실행 비교':'누적 사용량 '+(summary.account?summary.spent+' 토큰':'$'+summary.spent.toFixed(6)))+
         ' · 탐색 공유 '+summary.shared.calls+'회 · 독립 실행 추정 '+(summary.account?(summary.spent+summary.shared.tokens)+' 토큰':'$'+(summary.spent+summary.shared.usd).toFixed(6))] : []),

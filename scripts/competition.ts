@@ -115,11 +115,12 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   const spent=()=>worker.cost()+frontier.cost()+(reviewer?.cost()??0)+(optimizer?.cost()??0)
   const {shared,discoverySolve}=shareFirstDraft(worker.solve)
   let candidate=0
-  const completed:{passed:number;cost:number}[]=[]
+  const completed:{passed:number;cost:number;regressions:number}[]=[]
+  const seedPasses=new Set<number>()
   async function score(flow:Workflow,tasks:Task[]) {
     const failures:Record<string,number>={public:0,private:0}
     if(tasks===discovery) candidate++
-    let passed=0,cost=0
+    let passed=0,cost=0,regressions=0
     for (const [index,task] of tasks.entries()) {
 
       progress?.(tasks===discovery?'탐색 '+candidate:'중간 검증',task.id,spent())
@@ -130,16 +131,20 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
         if (result.steps.some(step=>step.kind==='test' && step.pass)) failures.private++
         else failures.public++
       }
+      if(tasks===discovery){
+        if(candidate===1 && result.passed) seedPasses.add(index)
+        if(!result.passed && seedPasses.has(index)) regressions++
+      }
       passed+=Number(result.passed)
       cost+=config?result.steps.reduce((sum,s)=>sum+(account?(s.usage?.inputTokens??0)+(s.usage?.outputTokens??0):(s.usd??0)),0):result.steps.length
       log({task:task.id,flow:result.hash,passed:result.passed,steps:result.steps})
-      if (tasks===discovery && dominated(index+1,tasks.length,passed,cost,completed)) {
+      if (tasks===discovery && dominated(index+1,tasks.length,passed,cost,completed,regressions)) {
         log({pruned:result.hash,passed})
-        return {passed,cost,failures,evaluated:index+1,pruned:true}
+        return {passed,cost,regressions,failures,evaluated:index+1,pruned:true}
       }
     }
-    if (tasks===discovery) completed.push({passed,cost})
-    return {passed,cost,failures,evaluated:tasks.length}
+    if (tasks===discovery) completed.push({passed,cost,regressions})
+    return {passed,cost,regressions,failures,evaluated:tasks.length}
   }
   const search=await searchFlows(flow=>score(flow,discovery),candidates,seed,optimizer?async (parent,score)=>{
     progress?.("후보 제안",String(candidate),spent())
