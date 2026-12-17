@@ -73,3 +73,12 @@ test('run contract distinguishes shared limits, final evaluation and independent
   expect(usage).toEqual({calls:1,tokens:20,usd:spend.cost,independent:{calls:2,tokens:30,usd:spend.cost+0.1}})
   expect(runUsage(account,[spend],shared).independent.usd).toBeNull()
 })
+
+test('aggregate limits count separate roles even on the same model and exclude missing roles',()=>{
+  const sets={discovery,screen,holdout}, roles={worker:'flash',frontier:'flash',optimizer:'flash',reviewer:undefined}
+  const api=runPlan('competition',sets,{requests:500,cost:0.5},roles)
+  expect(api.budget).toEqual({pools:3,requests:1500,usd:1.5,range:undefined})
+  expect(runPlan('expanded',sets,{account:true,requests:500},roles).budget.usd).toBeNull()
+  expect(runPlan('competition',sets,undefined,roles).budget.requests).toBe(0)
+  expect(()=>runPlan('competition',sets,{requests:Number.MAX_SAFE_INTEGER},roles)).toThrow('상한')
+})

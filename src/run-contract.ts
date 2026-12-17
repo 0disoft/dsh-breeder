@@ -4,6 +4,7 @@ import type {Caps} from './trial-budget'
 
 export type Suite='competition'|'expanded'|'hard'|'adaptive'
 export const repeats={competition:2,expanded:2,hard:2,adaptive:4} as const
+export const adaptiveRounds={discovery:6,screen:4,holdout:repeats.adaptive} as const
 export const hardCaps=(account:boolean)=>account?{calls:4}:{calls:4,usd:0.035}
 type Config={final?:boolean;account?:boolean;requests:number;cost?:number;caps?:Caps}
 export function runPlan(suite:Suite,sets:{discovery:Task[];screen:Task[];holdout:Task[]},
@@ -11,8 +12,16 @@ export function runPlan(suite:Suite,sets:{discovery:Task[];screen:Task[];holdout
   const {discovery,screen,holdout}=sets
   const diagnostic=suite==='hard'||suite==='adaptive'
   const mode=!config?'offline':config.account?'account':'api'
+  const pools=!config?0:diagnostic?1:Object.values(roles).filter(Boolean).length
+  const requests=(config?.requests??0)*pools
+  const usd=mode==='api' && config?.cost!==undefined?config.cost*pools:null
+  if(!Number.isSafeInteger(requests) || (usd!==null && !Number.isFinite(usd))) throw Error('전체 실행 상한을 확인하세요.')
+  // Each pair shares the draft, always reviews it, and may repair it once.
+  const pairs=discovery.length*adaptiveRounds.discovery+screen.length*adaptiveRounds.screen+holdout.length*adaptiveRounds.holdout
+  const range=suite==='adaptive' && config?{minimum:2*pairs,maximum:3*pairs}:undefined
+  const budget={pools,requests,usd,range}
   return {
-    schema:1,suite,mode,roles,grader:'quickjs',repeats:repeats[suite],
+    budget,schema:1,suite,mode,roles,grader:'quickjs',repeats:repeats[suite],
     dataset:fingerprint([discovery,screen,holdout]),
     counts:{discovery:discovery.length,screen:screen.length,holdout:holdout.length},
     limits:{scope:diagnostic?'shared':'per-role',requests:config?.requests??0,usd:config?.cost,caps:suite==='hard'?hardCaps(!!config?.account):config?.caps},

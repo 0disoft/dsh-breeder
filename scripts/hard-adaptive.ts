@@ -1,4 +1,4 @@
-import {repeats} from '../src/run-contract'
+import {adaptiveRounds} from '../src/run-contract'
 import {appendFileSync, writeFileSync} from 'node:fs'
 import {discovery, screen, holdout} from '../src/hard-suite'
 import {inspectDraft} from '../src/hard-probes'
@@ -89,17 +89,17 @@ export async function adaptive(dir:string,worker:Solve,spend:Spending,invalid:()
     }
     return rows
   }
-  const train=await collect('search',discovery,6)
+  const train=await collect('search',discovery,adaptiveRounds.discovery)
   const candidates=[180,250,350,500,2049].flatMap(length=>
     [4,7,10,15,9999].map(branches=>score(train,{length,branches})))
   const ranked=candidates.sort((a,b)=>b.passed-a.passed || a.tokens-b.tokens)
   const gate=ranked[0]?.gate
   if(!gate || gate==='evidence') throw Error('Missing review policy')
   console.log('winner',ranked[0],'always',score(train))
-  const validation=await collect('screen',screen,4,gate)
+  const validation=await collect('screen',screen,adaptiveRounds.screen,gate)
   const search={gate,candidates,train:score(train),validation:score(validation,gate),control:score(validation)}
   writeFileSync(dir+'/search.json',JSON.stringify(search))
-  const rows=await collect('holdout',holdout,repeats.adaptive,gate)
+  const rows=await collect('holdout',holdout,adaptiveRounds.holdout,gate)
   const counts:Record<string,number>={}
   for(const row of rows) for(const reason of row.reasons) counts[reason]=(counts[reason]??0)+1
   const evidence=score(rows,'evidence')

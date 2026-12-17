@@ -152,12 +152,25 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     if(selection?.mode==='economy') return '절약 · 최소 성공률 '+selection.percent+'%'
     return '품질 우선'
   }
+  function budgetLabel(execution,usage){
+    const {budget,mode,limits}=execution
+    const money=value=>'$'+Number(value.toPrecision(12))
+    const scope=limits.scope==='shared'?'전체 공유':budget.pools+'개 역할 합계'
+    if(usage) return scope+' · 요청 '+usage.calls+'/'+budget.requests+'회 · '+usage.tokens+' 토큰'+
+      (budget.usd==null?'':' · 추정 비용 '+money(usage.usd)+' / '+money(budget.usd))
+    const range=budget.range
+    return scope+' · 최대 '+budget.requests+'회 · '+
+      (mode==='account'?'DeepSeek 계정 사용량 차감 가능 · API 키 전환 없음':'추정 상한 '+money(budget.usd))+
+      (range?'\n예상 요청 '+range.minimum+'~'+range.maximum+'회'+(budget.requests<range.maximum?' · 수정 횟수에 따라 중단될 수 있어요.':''):'')
+  }
   function render(result) {
+    const usageLine=result.plan?.execution?.budget && result.usage && !result.plan.offline && !result.summary?.offline
+      ? budgetLabel(result.plan.execution,result.usage) : ''
     if(result.format==='breeder-diagnostic-v1'){
       $('wfTable').hidden=true
       const {plan,search,spend,result:data}=result
       const lines=[(plan.offline?'오프라인 연습 · 실제 성능 제외':plan.model)+' · 진단 전용 · 배포 제외',
-        '총 '+spend.requests+'회 · '+spend.tokens+' 토큰'+(plan.offline||plan.config.account?'':' · 추정 $'+spend.cost.toFixed(6))]
+        usageLine || '총 '+spend.requests+'회 · '+spend.tokens+' 토큰'+(plan.offline||plan.config.account?'':' · 추정 $'+spend.cost.toFixed(6))]
       function show(label,passed,count,tokens,reviews){
         lines.push(label+' · '+passed+'/'+count+' ('+(100*passed/count).toFixed(1)+'%)'+
           (plan.offline?'':' · 평균 '+Math.round(tokens/count)+' 토큰')+(reviews==null?'':' · 검토 '+reviews+'회'))
@@ -209,6 +222,7 @@ export function workflowPanel({ $, api, bind, toast, download }) {
     }
     output.textContent = result.summary ? [
       summary.offline ? '오프라인 · 실제 성능 측정 제외' : (summary.account?'DeepSeek 계정':'API 키')+' · 격차 해소율 ' + (summary.gap?.closed == null ? '계산 불가' : (summary.gap.closed*100).toFixed(1)+'%'),
+      ...(usageLine?[usageLine]:[]),
       ...(result.plan?.extended?['확장 평가 100개 · 배포 제외']:[]),
       ...(summary.savings?[
         '토큰 절감형 · '+(summary.savings.eligible?'배포 검토 가능':'판정 보류')+' · 독립 과제 '+summary.savings.tasks+'개',
@@ -216,8 +230,8 @@ export function workflowPanel({ $, api, bind, toast, download }) {
         ...summary.savings.comparisons.map(c=>c.arm+' 대비 성공률 차이 '+(100*c.mean).toFixed(2)+'%p · 95% 동시 하한 '+(100*c.lower).toFixed(2)+'%p · 토큰 절감 '+(c.saved==null?'측정 불가':(100*c.saved).toFixed(1)+'%'))
       ]:[]),
       policyLabel(result.plan?.selection),
-      ...(summary.shared && !summary.offline ? [
-        '누적 사용량 '+(summary.account?summary.spent+' 토큰':'$'+summary.spent.toFixed(6))+
+      ...(summary.shared && !summary.offline && (!usageLine || summary.shared.calls) ? [
+        (usageLine?'독립 실행 비교':'누적 사용량 '+(summary.account?summary.spent+' 토큰':'$'+summary.spent.toFixed(6)))+
         ' · 탐색 공유 '+summary.shared.calls+'회 · 독립 실행 추정 '+(summary.account?(summary.spent+summary.shared.tokens)+' 토큰':'$'+(summary.spent+summary.shared.usd).toFixed(6))] : []),
       ...result.search.history.map((h,i)=>'후보 '+(i+1)+' · '+h.score.passed+'건 성공 · '+(h.score.pruned?'조기 종료':summary.offline?h.score.cost+'단계':summary.account?h.score.cost+' 토큰':'$'+h.score.cost.toFixed(6))),
       ...(result.transfer?['이전 과제 성공률 '+(result.transfer.previousRate*100).toFixed(1)+'% · 새 과제 '+(result.transfer.currentRate*100).toFixed(1)+'% · 모델 변경 '+(result.transfer.changedModel?'있음':'없음')]:[]),
@@ -239,10 +253,9 @@ export function workflowPanel({ $, api, bind, toast, download }) {
         if(['deploy','run','compare'].includes(operation) && !!usesAccount!==account) throw Error('선택한 실험의 실행 환경으로 전환하세요.')
         const transmit = ['run','compare'].includes(operation) || (operation === 'race' && plan.custom)
         if (transmit && !confirm('과제 지시문과 예시, 파일, 중간 결과를 선택한 모델 공급자에 전송할까요?')) return
-        const roles=plan.suite?1:2+Number(!!plan.config?.optimizer)+Number(!!plan.config?.reviewer)
-        const label = usesAccount && ['race','run','compare'].includes(operation)
-          ? 'DeepSeek 계정 사용량 차감 가능 · 최대 '+(plan.config?plan.config.requests*roles:plan.requests*(plan.reviewer?2:1))+'회 · API 키 전환 없음'
-          : operation === 'race' ? roles+'개 역할 합계 최대 ' + plan.config.requests*roles + '회 · 추정 상한 $' + plan.config.cost*roles :
+        const label = operation==='race' ? budgetLabel(plan.execution) :
+          usesAccount && ['run','compare'].includes(operation)
+          ? 'DeepSeek 계정 사용량 차감 가능 · 최대 '+plan.requests*(plan.reviewer?2:1)+'회 · API 키 전환 없음' :
           ['run','compare'].includes(operation) ? '유료 과제 실행 · 합계 상한 $'+plan.cost*(plan.reviewer?2:1) : operation === 'deploy' ? '공정 적용 ' + plan.percent + '%' : '기존 지침의 비활성 사본 저장'
         const routing=plan.route?'분류 '+plan.route.inferred+' · 선택 '+plan.route.scope+' · '+(plan.compare?'비교':plan.candidate?'선발 공정':'기본 공정')+'\n':''
         if (!confirm(routing + label + '\n' + JSON.stringify(plan,null,2))) return
