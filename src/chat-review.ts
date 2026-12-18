@@ -1,3 +1,4 @@
+import { comparisonHistory } from './review-history'
 import { randomUUID } from 'node:crypto'
 import { accountCompletion, type HarnessLlm } from './account-host'
 
@@ -18,6 +19,7 @@ const usage = '/breeder review [--auto | --compare] <요청문> · /breeder revi
 const flash = /^deepseek[-_]v?4[._-]1[-_]flash[-_]1214$/i
 
 export function reviewCommands(getLlm?: () => HarnessLlm | undefined) {
+  const history = comparisonHistory()
   const plans = new Map<string, Plan>()
   const running = new Map<string, AbortController>()
   function forget(id: string) {
@@ -32,6 +34,9 @@ export function reviewCommands(getLlm?: () => HarnessLlm | undefined) {
       running.get(id)?.abort()
       return { kind: 'success', text: '검토 요청을 취소했어요.' }
     }
+    const key = JSON.stringify([id, cwd])
+    const local = history.command(key, input)
+    if (local) return local
     const auto = /^--auto(?:\s|$)/.test(input)
     const compare = /^--compare(?:\s|$)/.test(input)
     const request = auto || compare ? input.slice(compare ? 9 : 6).trim() : input
@@ -96,6 +101,9 @@ export function reviewCommands(getLlm?: () => HarnessLlm | undefined) {
       if (plan.compare) {
         const elapsed = Math.round(performance.now() - start)
         const autoAnswer = plan.review ? answer : draft
+        const full = { calls, tokens, ms: elapsed }
+        const code = history.add(key, { full, identical: autoAnswer === answer,
+          auto: plan.review ? full : { calls: 1, tokens: draftTokens, ms: draftMs } })
         const saved = plan.review ? 0 : tokens - draftTokens
         const rate = tokens ? ' (' + (100 * saved / tokens).toFixed(1) + '%)' : ''
         const total = calls + '회 · ' + tokens + ' 토큰 · ' + elapsed + ' ms'
@@ -105,6 +113,7 @@ export function reviewCommands(getLlm?: () => HarnessLlm | undefined) {
           '항상 검토 · ' + total + (review.pass ? ' · 초안 통과' : ' · 수정 후 재검토 없음'),
           '조건부 검토 · ' + conditional + (plan.review ? ' · 동일 경로' : ' · 검토 생략'),
           '조건부 선택 시 절감 · ' + saved + ' 토큰' + rate,
+          '평가 · /breeder review --rate ' + code + (autoAnswer === answer ? ' both|neither' : ' both|full|auto|neither'),
           '',
           ...(autoAnswer === answer ? ['두 방식의 답변 동일', answer] :
             ['조건부 검토 답변', autoAnswer, '', '항상 검토 답변', answer]),
@@ -120,6 +129,7 @@ export function reviewCommands(getLlm?: () => HarnessLlm | undefined) {
     }
   }
   return { handle, dispose() {
+    history.clear()
     for (const id of plans.keys()) forget(id)
     for (const controller of running.values()) controller.abort()
   } }

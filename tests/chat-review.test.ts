@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { comparisonHistory } from '../src/review-history'
 import { reviewRoute } from '../src/chat-review'
 import type { HarnessLlm } from '../src/account-host'
 import { registerWorkflow, type Commands } from '../src/workflow-command'
@@ -174,4 +175,45 @@ test('comparison rejects conflicting flags and empty requests', async () => {
     }
     expect(f.calls).toHaveLength(0)
   } finally { f.dispose() }
+})
+
+test('rating is local, scoped, replaceable and does not retain answer text', async () => {
+  const f = fixture('{"pass":false,"issue":"too long"}')
+  try {
+    const preview = await f.send('review --compare shorten private request')
+    const confirm = preview.text.match(/review confirm [a-f0-9]{8}/)?.[0]
+    if (!confirm) throw Error('Missing confirmation')
+    const result = await f.send(confirm)
+    const rate = result.text.match(/review --rate [a-f0-9]{8}/)?.[0]
+    if (!rate) throw Error('Missing rating command')
+    const stats = await f.send('review --stats')
+    expect(stats.text).toContain('미평가')
+    expect(stats.text).not.toMatch(/private|draft|corrected/)
+    expect((await f.send(rate + ' both', 'other')).kind).toBe('error')
+    expect((await f.send(rate + ' both', 'one', process.cwd() + '/other')).kind).toBe('error')
+    expect((await f.send(rate + ' full')).text).toContain('조건부 검토 · 사용자 평가 성공률 0/1')
+    const updated = await f.send(rate + ' auto')
+    expect(updated.text).toContain('항상 검토 · 사용자 평가 성공률 0/1')
+    expect(updated.text).toContain('조건부 검토 · 사용자 평가 성공률 1/1')
+    await f.send('review --clear')
+    expect((await f.send(rate + ' both')).kind).toBe('error')
+    expect((await f.send('review --stats')).text).toContain('비교가 없어요')
+    expect(f.calls).toHaveLength(3)
+  } finally { f.dispose() }
+})
+
+test('aggregate savings use total usage, ratings exclude pending and respect identical answers', () => {
+  const history = comparisonHistory()
+  const full = { calls: 3, tokens: 90, ms: 120 }
+  const auto = { calls: 1, tokens: 30, ms: 40 }
+  const code = history.add('s', { full, auto, identical: true })
+  history.add('s', { full: auto, auto, identical: true })
+  expect(history.command('s', '--rate ' + code + ' full')?.kind).toBe('error')
+  const result = history.command('s', '--rate ' + code + ' both')
+  expect(result?.text).toContain('60 토큰 (50.0%)')
+  expect(result?.text).toContain('1/1 (100.0%) · 평균 2.0회 · 60.0 토큰 · 80.0 ms')
+  expect(history.command('s', '--rate ' + code + ' neither')?.text).toContain('0/1 (0.0%)')
+  for (let i = 0; i < 99; i++) history.add('s', { full, auto, identical: false })
+  expect(history.command('s', '--stats')?.text).toContain('100건 · 평가 0건')
+  expect(history.command('s', '--rate ' + code + ' both')?.kind).toBe('error')
 })
