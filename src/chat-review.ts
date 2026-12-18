@@ -1,4 +1,4 @@
-import { comparisonHistory } from './review-history'
+import { comparisonHistory, reviewKey } from './review-history'
 import { randomUUID } from 'node:crypto'
 import { accountCompletion, type HarnessLlm } from './account-host'
 
@@ -18,8 +18,7 @@ const fail = (text: string): Result => ({ kind: 'error', text })
 const usage = '/breeder review [--auto | --compare] <요청문> · /breeder review cancel'
 const flash = /^deepseek[-_]v?4[._-]1[-_]flash[-_]1214$/i
 
-export function reviewCommands(getLlm?: () => HarnessLlm | undefined) {
-  const history = comparisonHistory()
+export function reviewCommands(getLlm?: () => HarnessLlm | undefined, history = comparisonHistory()) {
   const plans = new Map<string, Plan>()
   const running = new Map<string, AbortController>()
   function forget(id: string) {
@@ -34,7 +33,7 @@ export function reviewCommands(getLlm?: () => HarnessLlm | undefined) {
       running.get(id)?.abort()
       return { kind: 'success', text: '검토 요청을 취소했어요.' }
     }
-    const key = JSON.stringify([id, cwd])
+    const key = reviewKey(id, cwd)
     const local = history.command(key, input)
     if (local) return local
     const auto = /^--auto(?:\s|$)/.test(input)

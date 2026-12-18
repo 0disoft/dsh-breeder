@@ -1,4 +1,5 @@
 import {attachAccount,type HarnessLlm} from './account-host'
+import type { comparisonHistory } from './review-history'
 import { reviewCommands } from './chat-review'
 import { classify } from './turns'
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
@@ -16,8 +17,8 @@ export type Commands = {register(command:{
 }):void}
 
 const base=join(dirname(fileURLToPath(import.meta.url)),'..')
-export function registerWorkflow(commands:Commands,getLlm?:()=>HarnessLlm|undefined) {
-  const reviews = reviewCommands(getLlm)
+export function registerWorkflow(commands:Commands,getLlm?:()=>HarnessLlm|undefined, history?: ReturnType<typeof comparisonHistory>) {
+  const reviews = reviewCommands(getLlm, history)
   const servers=new Map<string,ChildProcess>()
   commands.register({
     definitionId:'dsh-breeder/workflow',name:'breeder',recordInput:false,

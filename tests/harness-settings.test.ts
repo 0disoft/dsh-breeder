@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { runInNewContext } from 'node:vm'
 import { projectSettings, registerSettings, type SettingsScope } from '../src/harness-settings'
+import { comparisonHistory, reviewKey } from '../src/review-history'
 import { settings, updatePreferences } from '../src/management'
 
 test('desktop and manager share project opt-out without overwriting consent or stale selections', () => {
@@ -38,7 +39,7 @@ test('Harness settings endpoint resolves the session workspace and reports only 
           return () => {}
         } },
       },
-      sessions: { get: (id: string) => id === 'active' ? { header: { cwd } } : undefined },
+      sessions: { get: (id: string) => ['active', 'other'].includes(id) ? { header: { cwd } } : undefined },
       workingDirectory: undefined,
       'connection.authentication': undefined,
       deviceHub: { hasPresence: () => true },
@@ -46,11 +47,15 @@ test('Harness settings endpoint resolves the session workspace and reports only 
     const scope: SettingsScope = {
       get: name => services[name], effect: setup => { setup() }, inject: () => { throw Error('Unexpected injection') },
     }
-    registerSettings(scope, cwd, new Map([['active', { cwd, model: 'fixture', source: 'project', strategy: 'full' }]]))
-    const read = (sessionId: string) => fetchRoute(new Request('http://localhost/api/dsh-breeder-settings', {
+    const history = comparisonHistory()
+    const key = reviewKey('active', cwd)
+    const full = { calls: 3, tokens: 90, ms: 100 }
+    const code = history.add(key, { full, auto: { calls: 1, tokens: 20, ms: 30 }, identical: false })
+    registerSettings(scope, cwd, new Map([['active', { cwd, model: 'fixture', source: 'project', strategy: 'full' }]]), history)
+    const read = (sessionId: string, change: object = {}) => fetchRoute(new Request('http://localhost/api/dsh-breeder-settings', {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ type: 'client-request', method: 'dsh-breeder-settings', rpcId: '1',
-        payload: { action: 'read', sessionId, cwd: 'ignored' } }),
+        payload: { action: 'read', sessionId, cwd: 'ignored', ...change } }),
     }))
     const result = await (await read('active')).json()
     expect(result).toMatchObject({ rpcId: '1', result: { ok: true, value: {
@@ -58,6 +63,19 @@ test('Harness settings endpoint resolves the session workspace and reports only 
     } } })
     expect(JSON.stringify(result)).not.toContain('cwd')
     expect(await (await read('missing')).json()).toMatchObject({ result: { ok: false } })
+    const change = { action: 'rate', key: projectSettings(cwd, cwd, { action: 'read' }).key, code, previous: null, rating: 'auto' }
+    expect(result).toMatchObject({ result: { value: { comparisons: { rows: [
+      { code, fullTokens: 90, autoTokens: 20, rating: null },
+    ] } } } })
+    expect(await (await read('other', change)).json()).toMatchObject({ result: { ok: false } })
+    expect(await (await read('active', { ...change, key: 'wrong' })).json()).toMatchObject({ result: { ok: false } })
+    expect(await (await read('active', change)).json()).toMatchObject({ result: { ok: true, value: {
+      comparisons: { rows: [{ code, rating: 'auto' }] },
+    } } })
+    expect(history.command(key, '--stats')?.text).toContain('조건부 검토 · 사용자 평가 성공률 1/1')
+    history.command(key, '--rate ' + code + ' full')
+    expect(await (await read('active', { ...change, previous: 'auto' })).json()).toMatchObject({ result: { ok: false } })
+    expect(history.snapshot(key).rows[0].rating).toBe('full')
     owner = false
     expect((await read('active')).status).toBe(403)
   } finally { rmSync(cwd, { recursive: true }) }

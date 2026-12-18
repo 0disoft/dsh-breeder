@@ -1,6 +1,7 @@
 import { basename, isAbsolute } from 'node:path'
 import { settings, updatePreferences } from './management'
 import { projectKey } from './project-state'
+import { comparisonHistory, reviewKey } from './review-history'
 import { defaults } from './default-policy'
 
 type Peer = { id: string; principal: { kind: string } }
@@ -42,7 +43,7 @@ export function projectSettings(root: string, cwd: string, payload: Record<strin
   }
 }
 
-export function registerSettings(scope: SettingsScope, root: string, recent: Map<string, PromptStatus>) {
+export function registerSettings(scope: SettingsScope, root: string, recent: Map<string, PromptStatus>, history = comparisonHistory()) {
   function mount(host: SettingsScope, browser: (peer: Peer) => boolean) {
     const connection = host.get('connection')
     const sessions = host.get('sessions')
@@ -65,7 +66,14 @@ export function registerSettings(scope: SettingsScope, root: string, recent: Map
           if (!session) throw Error('Missing session')
           const cwd = host.get('workingDirectory')?.get(session) ?? session.header?.cwd
           if (!cwd) throw Error('Missing project')
-          const value = projectSettings(root, cwd, payload, recent.get(id))
+          const rating = payload.action === 'rate'
+          const project = projectSettings(root, cwd, rating ? { action: 'read' } : payload, recent.get(id))
+          const key = reviewKey(id, cwd)
+          if (rating) {
+            if (payload.key !== project.key) throw Error('Project changed')
+            history.rate(key, payload.code, payload.previous, payload.rating)
+          }
+          const value = { ...project, comparisons: history.snapshot(key) }
           return Response.json({ type: 'server-response', rpcId, result: { ok: true, value } })
         } catch {
           return Response.json({ type: 'server-response', rpcId, result: { ok: false,

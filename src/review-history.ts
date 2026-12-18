@@ -26,6 +26,10 @@ function summarize(rows: Row[]) {
   ].join('\n')
 }
 
+export function reviewKey(id: string, cwd: string) {
+  return JSON.stringify([id, cwd])
+}
+
 export function comparisonHistory() {
   const sessions = new Map<string, Row[]>()
   function add(key: string, pair: Pair) {
@@ -55,5 +59,20 @@ export function comparisonHistory() {
     row.rating = rating
     return { kind: 'success' as const, text: summarize(rows) }
   }
-  return { add, command, clear: () => sessions.clear() }
+  function snapshot(key: string) {
+    const rows = sessions.get(key) ?? []
+    return {
+      summary: summarize(rows),
+      rows: rows.slice().reverse().map(({ code, rating, identical, full, auto }) => ({
+        code, rating: rating ?? null, identical, fullTokens: full.tokens, autoTokens: auto.tokens,
+      })),
+    }
+  }
+  function rate(key: string, code: unknown, previous: unknown, rating: unknown) {
+    const row = sessions.get(key)?.find(item => item.code === code)
+    if (!row || (row.rating ?? null) !== previous || typeof rating !== 'string' ||
+        !['both', 'neither', 'auto', 'full'].includes(rating)) throw Error('Invalid or stale rating')
+    if (command(key, '--rate ' + row.code + ' ' + rating)?.kind !== 'success') throw Error('Invalid rating')
+  }
+  return { add, command, snapshot, rate, clear: () => sessions.clear() }
 }

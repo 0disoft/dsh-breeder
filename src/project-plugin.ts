@@ -1,3 +1,4 @@
+import { comparisonHistory } from './review-history'
 import { registerWorkflow, type Commands } from './workflow-command'
 import { isAbsolute } from 'node:path'
 import { apply as applyTrial, strategies } from './index'
@@ -28,15 +29,16 @@ type Context = {
 
 export function apply(ctx: Context & Parameters<typeof applyTrial>[0], trial?: Parameters<typeof applyTrial>[1]) {
   if (trial?.sessionId) return applyTrial(ctx, trial)
+  const history = comparisonHistory()
   ctx.inject?.(['commands'], scope => {
-    scope.effect(()=>registerWorkflow(scope.commands,()=>ctx.get?.('llm')))
+    scope.effect(()=>registerWorkflow(scope.commands,()=>ctx.get?.('llm'), history))
   })
-  registerProject(ctx, storage(false), defaults)
+  registerProject(ctx, storage(false), defaults, history)
 }
 
-export function registerProject(ctx: Context & Pick<Parameters<typeof applyTrial>[0], 'on'>, root: string, catalog: typeof defaults) {
+export function registerProject(ctx: Context & Pick<Parameters<typeof applyTrial>[0], 'on'>, root: string, catalog: typeof defaults, history = comparisonHistory()) {
   const recent = new Map<string, PromptStatus>()
-  ctx.inject?.(['connection', 'sessions', 'webServer'], scope => registerSettings(scope, root, recent))
+  ctx.inject?.(['connection', 'sessions', 'webServer'], scope => registerSettings(scope, root, recent, history))
   const routes = new Map<string, string>()
   const starts = new Map<string, Parameters<typeof observe>[1]>()
   const queues = new Map<string, (string | undefined)[]>()
