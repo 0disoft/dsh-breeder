@@ -95,3 +95,50 @@ test('packaged client registers Breeder in the native settings slot', () => {
   })
   expect(section).toMatchObject({ name: 'settings.section', id: 'dsh-breeder' })
 })
+
+test('settings and README cover six locales with matching keys and English fallback', () => {
+  const source = readFileSync(join(import.meta.dir, '../client/index.js'), 'utf8')
+  const plugin = runInNewContext(source, { window: { __ModuleLoader__: { load: (entry: unknown) => entry } } })
+  const added: string[] = []
+  let dictionaries: Record<string, Record<string, string>> = {}
+  const locale = {
+    register(name: string, translations: typeof dictionaries) {
+      expect(name).toBe('dsh-breeder')
+      dictionaries = translations
+      return () => {}
+    },
+    getLocale: () => ({ locales: [{ id: 'en' }, { id: 'zh-Hans' }, { id: 'ko' }] }),
+    addLanguage: ({ id }: { id: string }) => added.push(id),
+  }
+  let page!: (props: { ctx: object }) => string
+  plugin.factory(() => ({
+    useSyncExternalStore: () => undefined,
+    createElement: (_tag: string, _props: unknown, text: string) => text,
+  })).apply({
+    locale, effect: (setup: () => void) => setup(),
+    slots: {
+      inject: (_name: string, setup: () => void) => setup(),
+      register: (_slot: object, render: typeof page) => { page = render },
+    },
+  })
+  const render = (lang: string) => page({ ctx: {
+    uiSession: { adapter: { current: {} } },
+    locale: { bind: () => (key: string) => dictionaries[lang]?.[key] ?? key },
+  } })
+  expect(render('unsupported')).toBe(dictionaries.en.open)
+  expect(added.sort()).toEqual(['es', 'fr', 'hi'])
+  expect(dictionaries.zh).toEqual(dictionaries['zh-Hans'])
+  const languages = ['en', 'ko', 'zh-Hans', 'hi', 'es', 'fr']
+  const files = languages.map(lang => lang === 'en' ? 'README.md' : 'README.' + lang + '.md')
+  for (const [index, lang] of languages.entries()) {
+    const dict = dictionaries[lang]
+    expect(render(lang)).toBe(dict.open)
+    expect(Object.keys(dict).sort()).toEqual(Object.keys(dictionaries.en).sort())
+    expect(Object.values(dict).every(text => text.trim())).toBe(true)
+    const readme = readFileSync(join(import.meta.dir, '..', files[index]), 'utf8')
+    for (const file of files) expect(readme).toContain('](' + file + ')')
+    for (const command of ['bun run pack:plugin', '/breeder demo', '/breeder review --compare', '/breeder review --stats']) {
+      expect(readme).toContain(command)
+    }
+  }
+})

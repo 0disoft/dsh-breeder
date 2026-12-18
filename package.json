@@ -36,6 +36,7 @@
   },
   "files": [
     "VERSION",
+    "README*.md",
     "client/index.js",
     "bun.lock",
     "dist/index.js",

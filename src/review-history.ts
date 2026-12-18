@@ -5,20 +5,35 @@ type Pair = { full: Metrics; auto: Metrics; identical: boolean }
 type Rating = 'both' | 'auto' | 'full' | 'neither'
 type Row = Pair & { code: string; rating?: Rating }
 
-function summarize(rows: Row[]) {
+function totals(rows: Row[]) {
+  function side(name: 'full' | 'auto') {
+    const sum = { calls: 0, tokens: 0, ms: 0, wins: 0 }
+    for (const row of rows) {
+      sum.calls += row[name].calls
+      sum.tokens += row[name].tokens
+      sum.ms += row[name].ms
+      if (row.rating === 'both' || row.rating === name) sum.wins++
+    }
+    return sum
+  }
+  return { count: rows.length, rated: rows.filter(row => row.rating).length,
+    identical: rows.filter(row => row.identical).length, full: side('full'), auto: side('auto') }
+}
+
+function summarize(rows: Row[], metrics = totals(rows)) {
   if (!rows.length) return '이 세션의 프로젝트에 완료된 비교가 없어요.'
-  const rated = rows.filter(row => row.rating)
+  const rated = metrics.rated
   function line(side: 'auto' | 'full', label: string) {
-    const wins = rated.filter(row => row.rating === 'both' || row.rating === side).length
-    const quality = rated.length ? wins + '/' + rated.length + ' (' + (100 * wins / rated.length).toFixed(1) + '%)' : '미평가'
-    const mean = (key: keyof Metrics) => (rows.reduce((sum, row) => sum + row[side][key], 0) / rows.length).toFixed(1)
+    const wins = metrics[side].wins
+    const quality = rated ? wins + '/' + rated + ' (' + (100 * wins / rated).toFixed(1) + '%)' : '미평가'
+    const mean = (key: keyof Metrics) => (metrics[side][key] / rows.length).toFixed(1)
     return label + ' · 사용자 평가 성공률 ' + quality + ' · 평균 ' + mean('calls') + '회 · ' + mean('tokens') + ' 토큰 · ' + mean('ms') + ' ms'
   }
-  const total = rows.reduce((sum, row) => sum + row.full.tokens, 0)
-  const saved = total - rows.reduce((sum, row) => sum + row.auto.tokens, 0)
+  const total = metrics.full.tokens
+  const saved = total - metrics.auto.tokens
   const pending = rows.filter(row => !row.rating)
   return [
-    '최근 완료 비교 ' + rows.length + '건 · 평가 ' + rated.length + '건 · 동일 답변 ' + rows.filter(row => row.identical).length + '건',
+    '최근 완료 비교 ' + rows.length + '건 · 평가 ' + rated + '건 · 동일 답변 ' + metrics.identical + '건',
     line('full', '항상 검토'), line('auto', '조건부 검토'),
     '실제 사용 ' + total + ' 토큰 · 조건부 선택 시 절감 ' + saved + ' 토큰' +
       (total ? ' (' + (100 * saved / total).toFixed(1) + '%)' : ''),
@@ -61,8 +76,9 @@ export function comparisonHistory() {
   }
   function snapshot(key: string) {
     const rows = sessions.get(key) ?? []
+    const metrics = totals(rows)
     return {
-      summary: summarize(rows),
+      metrics, summary: summarize(rows, metrics),
       rows: rows.slice().reverse().map(({ code, rating, identical, full, auto }) => ({
         code, rating: rating ?? null, identical, fullTokens: full.tokens, autoTokens: auto.tokens,
       })),
