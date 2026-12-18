@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { runInNewContext } from 'node:vm'
-import { projectSettings, registerSettings, type SettingsScope } from '../src/harness-settings'
+import { projectSettings, registerSettings, type SettingsScope, type SettingsHandler } from '../src/harness-settings'
 import { comparisonHistory, reviewKey } from '../src/review-history'
 import { settings, updatePreferences } from '../src/management'
 
@@ -27,15 +27,13 @@ test('desktop and manager share project opt-out without overwriting consent or s
 test('Harness settings endpoint resolves the session workspace and reports only its prompt', async () => {
   const cwd = mkdtempSync(join(tmpdir(), 'breeder-session-'))
   try {
-    let fetchRoute!: (request: Request) => Promise<Response>
+    let handler!: SettingsHandler
     let owner = true
     const services = {
       connection: {
-        browserPeer: { id: 'browser' },
-        admit: () => ({ peer: { id: 'browser', principal: { kind: owner ? 'owner' : 'guest' } } }),
-        fetch: { register(route: { path: string; fetch(request: Request): Promise<Response> }) {
-          expect(route.path).toBe('/api/dsh-breeder-settings')
-          fetchRoute = route.fetch
+        rpc: { handle(channel: string, callback: SettingsHandler) {
+          expect(channel).toBe('/dsh-breeder')
+          handler = callback
           return () => {}
         } },
       },
@@ -45,39 +43,38 @@ test('Harness settings endpoint resolves the session workspace and reports only 
       deviceHub: { hasPresence: () => true },
     }
     const scope: SettingsScope = {
-      get: name => services[name], effect: setup => { setup() }, inject: () => { throw Error('Unexpected injection') },
+      get: name => services[name], effect: setup => { setup() },
     }
     const history = comparisonHistory()
     const key = reviewKey('active', cwd)
     const full = { calls: 3, tokens: 90, ms: 100 }
     const code = history.add(key, { full, auto: { calls: 1, tokens: 20, ms: 30 }, identical: false })
     registerSettings(scope, cwd, new Map([['active', { cwd, model: 'fixture', source: 'project', strategy: 'full' }]]), history)
-    const read = (sessionId: string, change: object = {}) => fetchRoute(new Request('http://localhost/api/dsh-breeder-settings', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ type: 'client-request', method: 'dsh-breeder-settings', rpcId: '1',
-        payload: { action: 'read', sessionId, cwd: 'ignored', ...change } }),
-    }))
-    const result = await (await read('active')).json()
-    expect(result).toMatchObject({ rpcId: '1', result: { ok: true, value: {
+    const read = async (sessionId: string, change: object = {}) => ({
+      result: await handler('dsh-breeder-settings', { action: 'read', sessionId, cwd: 'ignored', ...change },
+        new AbortController().signal, { id: 'desktop', principal: { kind: owner ? 'owner' : 'guest' } }),
+    })
+    const result = await read('active')
+    expect(result).toMatchObject({ result: { ok: true, value: {
       last: { source: 'project', strategy: 'full', model: 'fixture' },
     } } })
     expect(JSON.stringify(result)).not.toContain('cwd')
-    expect(await (await read('missing')).json()).toMatchObject({ result: { ok: false } })
+    expect(await read('missing')).toMatchObject({ result: { ok: false } })
     const change = { action: 'rate', key: projectSettings(cwd, cwd, { action: 'read' }).key, code, previous: null, rating: 'auto' }
     expect(result).toMatchObject({ result: { value: { comparisons: { rows: [
       { code, fullTokens: 90, autoTokens: 20, rating: null },
     ] } } } })
-    expect(await (await read('other', change)).json()).toMatchObject({ result: { ok: false } })
-    expect(await (await read('active', { ...change, key: 'wrong' })).json()).toMatchObject({ result: { ok: false } })
-    expect(await (await read('active', change)).json()).toMatchObject({ result: { ok: true, value: {
+    expect(await read('other', change)).toMatchObject({ result: { ok: false } })
+    expect(await read('active', { ...change, key: 'wrong' })).toMatchObject({ result: { ok: false } })
+    expect(await read('active', change)).toMatchObject({ result: { ok: true, value: {
       comparisons: { rows: [{ code, rating: 'auto' }] },
     } } })
     expect(history.command(key, '--stats')?.text).toContain('조건부 검토 · 사용자 평가 성공률 1/1')
     history.command(key, '--rate ' + code + ' full')
-    expect(await (await read('active', { ...change, previous: 'auto' })).json()).toMatchObject({ result: { ok: false } })
+    expect(await read('active', { ...change, previous: 'auto' })).toMatchObject({ result: { ok: false } })
     expect(history.snapshot(key).rows[0].rating).toBe('full')
     owner = false
-    expect((await read('active')).status).toBe(403)
+    expect(await read('active')).toMatchObject({ result: { ok: false, error: { code: 'BREEDER_FORBIDDEN' } } })
   } finally { rmSync(cwd, { recursive: true }) }
 })
 

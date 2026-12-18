@@ -372,7 +372,7 @@ window.__ModuleLoader__.load({
         setBusy(true)
         setError('')
         try {
-          const result = await connection.rpc.call('/api', 'dsh-breeder-settings', { sessionId, language: t('language'), ...payload })
+          const result = await connection.rpc.call('/dsh-breeder', 'dsh-breeder-settings', { sessionId, language: t('language'), ...payload })
           if (current !== generation.current) return
           if (!result.ok) throw Error()
           setState(result.value)
@@ -434,7 +434,7 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         const root = host.current.shadowRoot ?? host.current.attachShadow({ mode: 'open' })
         return mountEmbedded(root, language, async data => {
-          const result = await connection.rpc.call('/api', 'dsh-breeder-settings', {
+          const result = await connection.rpc.call('/dsh-breeder', 'dsh-breeder-settings', {
             action: 'manager', sessionId, language, data,
           })
           if (!result.ok) throw Error(translate('관리 화면을 열 수 없습니다. Bun 설치와 프로젝트 세션을 확인하세요.', language))
