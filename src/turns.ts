@@ -1,9 +1,10 @@
 import { modelKey, policyFor } from './library'
+import { defaultFor, defaults } from './default-policy'
 import { assignment } from './live'
 import { randomUUID } from 'node:crypto'
 import { isAbsolute } from 'node:path'
 import { active, deployment, type State, digest, projectKey, readState, workTypes } from './project-state'
-import { enabled, settings, appendOutcome, type Outcome } from './management'
+import { enabled, settings, routingSettings, appendOutcome, type Outcome } from './management'
 import { strategies, type Usage } from './index'
 
 export function classify(text: string) {
@@ -51,7 +52,24 @@ type Event = { type: string; data: {
 type Session = { id: string; header?: { cwd?: string } }
 type Turn = { consentId?: string; row: Outcome; key: string; turn?: number; messages: number }
 
-export type Decision = ReturnType<typeof assignment> | {mode:'policy'; id:string; model:string; strategy:ReturnType<typeof active>}
+export type Decision = ReturnType<typeof assignment> | {mode:'policy' | 'default'; id:string; model:string; strategy:ReturnType<typeof active>}
+
+export function resolveDecision(root: string, state: State, session: string | undefined, model?: string,
+  task?: string, catalog = defaults): Decision {
+  if (!model) return
+  const pref = session !== undefined ? routingSettings(root, state.key) : undefined
+  const live = pref && session !== undefined ? assignment(pref, state, session, model, root) : undefined
+  if (live) return live
+  const policy = policyFor(root, state, model)
+  if (policy) return { mode: 'policy', id: policy.evidence, model, strategy: policy.id }
+  // An explicit rollback to baseline must also survive plugin updates.
+  if (state.revision || state.stack.length || process.env.BREEDER_GOAL || !catalog.length) return
+  const enabled = (pref ?? settings(root, state.key)).defaultsEnabled
+  if (enabled !== undefined && enabled !== true) return
+  const item = defaultFor(model, process.env.BREEDER_TASK_TYPE || task, catalog)
+  if (item) return { mode: 'default', id: item.fingerprint, model, strategy: item.strategy }
+}
+
 export function observeTurns(root: string, routes = new Map<string, string>(), pinned = new Map<string, State>(), applied = new Map<string, Decision>()) {
   const turns = new Map<string, Turn>()
   return (session: Session, event: Event) => {
@@ -121,7 +139,10 @@ export function observeTurns(root: string, routes = new Map<string, string>(), p
           if (!enabled(value) || value.consentId !== entry.consentId) throw Error('Observation disabled')
           if (choice) {
             if (row.model !== choice.model) return
-            if (choice.mode === 'policy') {
+            if (choice.mode === 'default') {
+              row.policy = choice.id
+              row.selectionReason = '내장 기본 지침'
+            } else if (choice.mode === 'policy') {
               const item = policyFor(root,current,choice.model)
               if (!item || item.evidence !== choice.id) return
               row.policy = choice.id

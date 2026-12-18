@@ -343,6 +343,9 @@ async function refresh(settings = false) {
   if (settings) {
     $('mode').querySelector('[value=scheduled]').disabled = !scope.demo
     $('routeSetting').hidden = scope.demo || !!scope.type
+    $('defaultSetting').hidden = scope.demo || !!scope.type
+    $('defaultsEnabled').checked = state.defaultsEnabled
+    $('defaultCount').textContent = state.defaultCount ? '내장 지침 ' + state.defaultCount + '개' : '이번 버전에 포함된 지침 없음'
     $('routing').checked = state.routing
     $('mode').value = state.mode
     $('auto').checked = state.auto
@@ -442,7 +445,7 @@ for (const status of ['success', 'failure', 'partial']) bind(status, async () =>
   toast('기존 기록에 결과를 반영했습니다.')
 })
 bind('save', async () => {
-  await api('settings', { routing: $('routing').checked, auto: $('auto').checked, mode: $('mode').value, retention: Number($('retention').value), hours: Number($('hours').value) })
+  await api('settings', { defaultsEnabled: $('defaultsEnabled').checked, routing: $('routing').checked, auto: $('auto').checked, mode: $('mode').value, retention: Number($('retention').value), hours: Number($('hours').value) })
   await refresh(true)
   toast('설정을 저장했습니다.')
 })

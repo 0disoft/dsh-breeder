@@ -2,10 +2,10 @@ import { registerWorkflow, type Commands } from './workflow-command'
 import { isAbsolute } from 'node:path'
 import { apply as applyTrial, strategies } from './index'
 export { strategies, parentIds } from './index'
-import { modelKey, policyFor } from './library'
-import { assignment } from './live'
-import { settings, routingSettings } from './management'
-import { classify, observeTurns, selection, type Decision } from './turns'
+import { modelKey } from './library'
+import { defaults } from './default-policy'
+import { settings } from './management'
+import { classify, resolveDecision, observeTurns, selection, type Decision } from './turns'
 import { active, storage, projectKey, type State } from './project-state'
 
 export const name = 'dsh-breeder-project'
@@ -29,7 +29,10 @@ export function apply(ctx: Context & Parameters<typeof applyTrial>[0], trial?: P
   ctx.inject?.(['commands'], scope => {
     scope.effect(()=>registerWorkflow(scope.commands,()=>ctx.get?.('llm')))
   })
-  const root = storage(false)
+  registerProject(ctx, storage(false), defaults)
+}
+
+export function registerProject(ctx: Context & Pick<Parameters<typeof applyTrial>[0], 'on'>, root: string, catalog: typeof defaults) {
   const routes = new Map<string, string>()
   const starts = new Map<string, Parameters<typeof observe>[1]>()
   const queues = new Map<string, (string | undefined)[]>()
@@ -80,9 +83,8 @@ export function apply(ctx: Context & Parameters<typeof applyTrial>[0], trial?: P
         const prior = applied.get(session.id)
         if (prior && prior.model !== model) return ''
         if (prior) return strategies[prior.strategy]
-        const live = pinned.has(session.id) ? assignment(routingSettings(root,state.key),state,session.id,model,root) : undefined
-        const policy = live ? undefined : policyFor(root,state,model)
-        const choice: Decision = live ?? (policy && {mode:'policy', id:policy.evidence, model:policy.model, strategy:policy.id})
+        const choice = resolveDecision(root, state, pinned.has(session.id) ? session.id : undefined,
+          model, routes.get(session.id), catalog)
         if (pinned.has(session.id)) applied.set(session.id, choice)
         return strategies[choice?.strategy ?? active(state)]
       } catch {

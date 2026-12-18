@@ -16,7 +16,7 @@ export type Outcome = {
   inputTokens?: number; outputTokens?: number
   hash?: string; durationMs?: number; tokens?: number | null; tools?: number; toolErrors?: number
 }
-export type Preferences = { consentId?: string; comparisons?: Comparison[]; routing?: boolean; scheduledHash?: string; auto?: boolean; mode: Mode; retention: number; outcomes: Outcome[] }
+export type Preferences = { defaultsEnabled?: boolean; consentId?: string; comparisons?: Comparison[]; routing?: boolean; scheduledHash?: string; auto?: boolean; mode: Mode; retention: number; outcomes: Outcome[] }
 
 export function settings(root: string, key: string): Preferences {
   return readPreferences(root,key,false)
