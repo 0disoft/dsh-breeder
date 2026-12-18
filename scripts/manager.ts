@@ -33,7 +33,7 @@ const outcomes = outcomeIndex()
 const index = catalog()
 index.rebuild()
 const secret = randomUUID()
-const files = new Map([['/', 'index.html'], ['/app.js', 'app.js'], ['/workflow.js','workflow.js'], ['/comparison.js','comparison.js'], ['/overview.js','overview.js'], ['/style.css', 'style.css']])
+const files = new Map([['/', 'index.html'], ['/browser.js', 'browser.js'], ['/app.js', 'app.js'], ['/workflow.js','workflow.js'], ['/comparison.js','comparison.js'], ['/overview.js','overview.js'], ['/style.css', 'style.css']])
 import {RaceJob} from './race-job'
 let race:RaceJob|undefined
 let job = { running: false, status: '대기 중', scope: '' }

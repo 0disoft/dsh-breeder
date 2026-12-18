@@ -1,0 +1,6057 @@
+{
+  "공정 관리": [
+    "Workflow management",
+    "流程管理",
+    "प्रक्रिया प्रबंधन",
+    "Gestión de flujos",
+    "Gestion du workflow"
+  ],
+  "관리 화면을 여는 중": [
+    "Opening management screen",
+    "正在打开管理界面",
+    "प्रबंधन स्क्रीन खोली जा रही है",
+    "Abriendo la pantalla de gestión",
+    "Ouverture de l'écran de gestion"
+  ],
+  "관리 화면을 열 수 없습니다. Bun 설치와 프로젝트 세션을 확인하세요.": [
+    "Unable to open management screen. Check the Bun installation and project session.",
+    "无法打开管理界面。请检查 Bun 安装和项目会话。",
+    "प्रबंधन स्क्रीन नहीं खोल सकते। Bun इंस्टॉलेशन और प्रोजेक्ट सत्र जांचें।",
+    "No se puede abrir la pantalla de gestión. Verifique la instalación de Bun y la sesión del proyecto.",
+    "Impossible d'ouvrir l'écran de gestion. Vérifiez l'installation de Bun et la session du projet."
+  ],
+  "설정에서 Breeder 공정 관리를 여세요.": [
+    "Open Breeder workflow management in Settings.",
+    "请在设置中打开 Breeder 流程管理。",
+    "सेटिंग्स में Breeder प्रक्रिया प्रबंधन खोलें।",
+    "Abra la gestión de flujos de Breeder en la configuración.",
+    "Ouvrez la gestion du workflow Breeder dans les paramètres."
+  ],
+  "요청이 준비되었습니다. 설정에서 Breeder 공정 관리를 여세요.": [
+    "Request is ready. Open Breeder workflow management in Settings.",
+    "请求已准备就绪。请在设置中打开 Breeder 流程管理。",
+    "अनुरोध तैयार है। सेटिंग्स में Breeder प्रक्रिया प्रबंधन खोलें।",
+    "Solicitud preparada. Abra la gestión de flujos de Breeder en la configuración.",
+    "La demande est prête. Ouvrez la gestion du workflow Breeder dans les paramètres."
+  ],
+  "실험 실행 실패": [
+    "Experiment run failed",
+    "实验执行失败",
+    "प्रयोग चलाने में विफल",
+    "Error al ejecutar el experimento",
+    "Échec de l'exécution de l'expérience"
+  ],
+  "관리 화면 새로고침": [
+    "Refresh management screen",
+    "刷新管理界面",
+    "प्रबंधन स्क्रीन रीफ्रेश करें",
+    "Actualizar pantalla de gestión",
+    "Actualiser l'écran de gestion"
+  ],
+  "관리 화면에서 확인하세요.": [
+    "Check the management screen.",
+    "请在管理界面中查看。",
+    "प्रबंधन स्क्रीन में जांचें।",
+    "Verifique en la pantalla de gestión.",
+    "Vérifiez dans l'écran de gestion."
+  ],
+  "관리 화면을 닫았습니다.": [
+    "Management screen closed.",
+    "已关闭管理界面。",
+    "प्रबंधन स्क्रीन बंद कर दी गई।",
+    "Se cerró la pantalla de gestión.",
+    "Écran de gestion fermé."
+  ],
+  "언어": [
+    "Language",
+    "语言",
+    "भाषा",
+    "Idioma",
+    "Langue"
+  ],
+  "Breeder · 전략 관리": [
+    "Breeder · Strategy management",
+    "Breeder · 策略管理",
+    "Breeder · रणनीति प्रबंधन",
+    "Breeder · Gestión de estrategias",
+    "Breeder · Gestion stratégique"
+  ],
+  "연결 대기": [
+    "Waiting to connect",
+    "等待连接",
+    "कनेक्शन प्रतीक्षारत",
+    "Esperando conexión",
+    "En attente de connexion"
+  ],
+  "프로젝트 폴더": [
+    "Project folder",
+    "项目文件夹",
+    "प्रोजेक्ट फ़ोल्डर",
+    "Carpeta del proyecto",
+    "Dossier du projet"
+  ],
+  "작업 유형": [
+    "Task type",
+    "任务类型",
+    "कार्य प्रकार",
+    "Tipo de tarea",
+    "Type de tâche"
+  ],
+  "기본": [
+    "Default",
+    "默认",
+    "डिफ़ॉल्ट",
+    "Predeterminado",
+    "Par défaut"
+  ],
+  "버그 수정": [
+    "Bug fix",
+    "缺陷修复",
+    "बग फिक्स",
+    "Corrección de errores",
+    "Correction de bug"
+  ],
+  "기능 추가": [
+    "Feature",
+    "新增功能",
+    "फ़ीचर जोड़ें",
+    "Nueva función",
+    "Ajout de fonctionnalité"
+  ],
+  "리팩터링": [
+    "Refactoring",
+    "重构",
+    "रिफ्रैक्टरिंग",
+    "Refactorización",
+    "Refactoring"
+  ],
+  "문서": [
+    "Documentation",
+    "文档",
+    "दस्तावेज़",
+    "Documentación",
+    "Documentation"
+  ],
+  "실행 환경": [
+    "Execution environment",
+    "运行环境",
+    "निष्पादन वातावरण",
+    "Entorno de ejecución",
+    "Environnement d'exécution"
+  ],
+  "연습 · 오프라인": [
+    "Practice · Offline",
+    "练习 · 离线",
+    "अभ्यास · ऑफ़लाइन",
+    "Práctica · Sin conexión",
+    "Entraînement · Hors ligne"
+  ],
+  "DeepSeek 로그인 계정": [
+    "DeepSeek sign-in account",
+    "DeepSeek 登录账户",
+    "DeepSeek लॉगिन खाता",
+    "Cuenta de inicio de sesión DeepSeek",
+    "Compte DeepSeek connecté"
+  ],
+  "API 키": [
+    "API key",
+    "API 密钥",
+    "API कुंजी",
+    "Clave API",
+    "Clé API"
+  ],
+  "불러오기": [
+    "Load",
+    "加载",
+    "लोड करें",
+    "Cargar",
+    "Charger"
+  ],
+  "개요": [
+    "Overview",
+    "概览",
+    "अवलोकन",
+    "Resumen",
+    "Vue d'ensemble"
+  ],
+  "진화 공정": [
+    "Evolution workflow",
+    "进化流程",
+    "विकास प्रक्रिया",
+    "Flujo de evolución",
+    "Workflow d'évolution"
+  ],
+  "실험": [
+    "Experiments",
+    "实验",
+    "प्रयोग",
+    "Experimentos",
+    "Expériences"
+  ],
+  "전략": [
+    "Strategies",
+    "策略",
+    "रणनीति",
+    "Estrategias",
+    "Stratégies"
+  ],
+  "평가 사례": [
+    "Evaluation cases",
+    "评估案例",
+    "मूल्यांकन उदाहरण",
+    "Casos de evaluación",
+    "Cas d'évaluation"
+  ],
+  "설정": [
+    "Settings",
+    "设置",
+    "सेटिंग्स",
+    "Configuración",
+    "Paramètres"
+  ],
+  "공정 경쟁": [
+    "Workflow competition",
+    "流程竞争",
+    "प्रक्रिया प्रतिस्पर्धा",
+    "Competencia de flujos",
+    "Compétition de workflow"
+  ],
+  "단일 과제 연습": [
+    "Single task practice",
+    "单一任务练习",
+    "एकल कार्य अभ्यास",
+    "Práctica de tarea única",
+    "Entraînement sur tâche unique"
+  ],
+  "평가 방식": [
+    "Evaluation mode",
+    "评估方式",
+    "मूल्यांकन विधि",
+    "Modo de evaluación",
+    "Méthode d'évaluation"
+  ],
+  "기본 경쟁 · 등록한 사용자 과제 우선": [
+    "Default competition · Registered user tasks first",
+    "默认竞争 · 优先已注册的用户任务",
+    "डिफ़ॉल्ट प्रतिस्पर्धा · पंजीकृत उपयोगकर्ता कार्य प्राथमिकता",
+    "Competencia básica · Prioriza tareas de usuario registradas",
+    "Compétition par défaut · tâches utilisateur enregistrées prioritaires"
+  ],
+  "확장 평가 100개 · 배포 제외": [
+    "Extended evaluation 100 · Exclude deployment",
+    "扩展评估 100 个 · 排除部署",
+    "विस्तारित मूल्यांकन 100 · परिनियोजन हटाकर",
+    "Evaluación extendida de 100 · Excluir implementación",
+    "Évaluation étendue 100 · hors déploiement"
+  ],
+  "프로젝트 맞춤 검토": [
+    "Project-specific review",
+    "项目定制审查",
+    "प्रोजेक्ट-विशिष्ट समीक्षा",
+    "Revisión personalizada del proyecto",
+    "Revue personnalisée du projet"
+  ],
+  "Hard v1 · 고난도 공정 평가": [
+    "Hard v1 · High-difficulty workflow evaluation",
+    "Hard v1 · 高难度流程评估",
+    "Hard v1 · उच्च कठिनाई प्रक्रिया मूल्यांकन",
+    "Hard v1 · Evaluación de flujo de alta dificultad",
+    "Hard v1 · évaluation de workflow difficile"
+  ],
+  "Hard v1 · 조건부 검토": [
+    "Hard v1 · Conditional review",
+    "Hard v1 · 条件审查",
+    "Hard v1 · सशर्त समीक्षा",
+    "Hard v1 · Revisión condicional",
+    "Hard v1 · revue conditionnelle"
+  ],
+  "독립 평가": [
+    "Independent evaluation",
+    "独立评估",
+    "स्वतंत्र मूल्यांकन",
+    "Evaluación independiente",
+    "Évaluation indépendante"
+  ],
+  "전체 검토 후 정책별 추정 비교": [
+    "Full review then per-policy estimated comparison",
+    "全量审查后按策略估算对比",
+    "पूर्ण समीक्षा के बाद नीतिगत अनुमानित तुलना",
+    "Revisión completa y comparación estimada por política",
+    "Comparaison estimée par politique après revue complète"
+  ],
+  "품질 공정 실행": [
+    "Run Quality workflow",
+    "执行质量流程",
+    "गुणवत्ता प्रक्रिया चलाएँ",
+    "Ejecutar flujo de calidad",
+    "Exécuter le workflow qualité"
+  ],
+  "가성비 공정 실행": [
+    "Run Cost-effective workflow",
+    "执行性价比流程",
+    "लागत-प्रभावशीलता प्रक्रिया चलाएँ",
+    "Ejecutar flujo de rentabilidad",
+    "Exécuter le workflow rentabilité"
+  ],
+  "균형 공정 실행": [
+    "Run Balanced workflow",
+    "执行均衡流程",
+    "संतुलित प्रक्रिया चलाएँ",
+    "Ejecutar flujo equilibrado",
+    "Exécuter le workflow équilibré"
+  ],
+  "유형별 공정 실행": [
+    "Run workflow by type",
+    "执行按类型流程",
+    "प्रकारवार प्रक्रिया चलाएँ",
+    "Ejecutar flujo por tipo",
+    "Exécuter le workflow par type"
+  ],
+  "공개 검사 전용 공정 실행": [
+    "Run public-check-only workflow",
+    "执行仅公开检验流程",
+    "केवल सार्वजनिक जांच प्रक्रिया चलाएँ",
+    "Ejecutar flujo solo para pruebas públicas",
+    "Exécuter le workflow de validation publique uniquement"
+  ],
+  "과제 모음 JSON (미선택 시 등록 과제)": [
+    "Task set JSON (registered tasks if unselected)",
+    "任务集合 JSON（未选择时使用已注册任务）",
+    "कार्य संग्रह JSON (चयन न होने पर पंजीकृत कार्य)",
+    "JSON de colección de tareas (si no se selecciona, tareas registradas)",
+    "JSON de collection de tâches (tâches enregistrées si non sélectionné)"
+  ],
+  "검토 정책": [
+    "Review policy",
+    "审查策略",
+    "समीक्षा नीति",
+    "Política de revisión",
+    "Politique de revue"
+  ],
+  "품질": [
+    "Quality",
+    "质量",
+    "गुणवत्ता",
+    "Calidad",
+    "Qualité"
+  ],
+  "균형": [
+    "Balanced",
+    "均衡",
+    "संतुलित",
+    "Equilibrado",
+    "Équilibré"
+  ],
+  "가성비": [
+    "Cost-effective",
+    "性价比",
+    "लागत-प्रभावशीलता",
+    "Rentabilidad",
+    "Rentabilité"
+  ],
+  "공개 검사 전용": [
+    "Public-check-only",
+    "仅公开检验",
+    "केवल सार्वजनिक जांच",
+    "Solo pruebas públicas",
+    "Validation publique uniquement"
+  ],
+  "선발 정책": [
+    "Selection policy",
+    "选拔策略",
+    "चयन नीति",
+    "Política de selección",
+    "Politique de sélection"
+  ],
+  "품질 우선": [
+    "Quality first",
+    "质量优先",
+    "गुणवत्ता प्राथमिकता",
+    "Prioridad de calidad",
+    "Priorité qualité"
+  ],
+  "절약": [
+    "Economy",
+    "节省",
+    "बचत",
+    "Ahorro",
+    "Économie"
+  ],
+  "최고 성공률 대비 허용 차이(%p)": [
+    "Allowed gap from best success rate (%p)",
+    "相对最高成功率的允许差异(%p)",
+    "सर्वोच्च सफलता दर से अनुमत अंतर(%p)",
+    "Diferencia permitida respecto a la mejor tasa de éxito (%p)",
+    "Écart autorisé par rapport au meilleur taux de réussite (%p)"
+  ],
+  "최소 성공률(%)": [
+    "Minimum success rate (%)",
+    "最低成功率(%)",
+    "न्यूनतम सफलता दर(%)",
+    "Tasa mínima de éxito (%)",
+    "Taux de réussite minimal (%)"
+  ],
+  "공개 검사 세대 수": [
+    "Public-check generations",
+    "公开检验代数",
+    "सार्वजनिक जांच पीढ़ियों की संख्या",
+    "Número de generaciones de pruebas públicas",
+    "Nombre de générations de validation publique"
+  ],
+  "재개용 응답·소스 로컬 저장": [
+    "Save resume responses and sources locally",
+    "本地保存用于恢复的响应·源码",
+    "पुनःआरंभ हेतु प्रतिक्रिया·स्रोत स्थानीय रूप से सहेजें",
+    "Guardar respuestas y fuentes localmente para reanudar",
+    "Sauvegarde locale des réponses et sources pour reprise"
+  ],
+  "중단된 실험": [
+    "Stopped experiment",
+    "已中止的实验",
+    "रुका हुआ प्रयोग",
+    "Experimento interrumpido",
+    "Expériences interrompues"
+  ],
+  "계정 Flash 모델": [
+    "Account Flash model",
+    "账户 Flash 模型",
+    "खाता Flash मॉडल",
+    "Modelo Flash de cuenta",
+    "Modèle Flash du compte"
+  ],
+  "전체 요청 상한": [
+    "Total request limit",
+    "总请求上限",
+    "कुल अनुरोध सीमा",
+    "Límite total de solicitudes",
+    "Plafond total de requêtes"
+  ],
+  "전체 USD 상한": [
+    "Total USD limit",
+    "总 USD 上限",
+    "कुल USD सीमा",
+    "Límite total en USD",
+    "Plafond total en USD"
+  ],
+  "계정 작업 모델": [
+    "Account task model",
+    "账户任务模型",
+    "खाता कार्य मॉडल",
+    "Modelo de trabajo de cuenta",
+    "Modèle de travail du compte"
+  ],
+  "계정 비교 모델": [
+    "Account comparison model",
+    "账户对比模型",
+    "खाता तुलना मॉडल",
+    "Modelo de comparación de cuenta",
+    "Modèle de comparaison du compte"
+  ],
+  "계정 모델 불러오기": [
+    "Load account models",
+    "加载账户模型",
+    "खाता मॉडल लोड करें",
+    "Cargar modelos de cuenta",
+    "Charger les modèles du compte"
+  ],
+  "작업 모델": [
+    "Task model",
+    "任务模型",
+    "कार्य मॉडल",
+    "Modelo de trabajo",
+    "Modèle de travail"
+  ],
+  "공급자": [
+    "Provider",
+    "供应商",
+    "प्रदाता",
+    "Proveedor",
+    "Fournisseur"
+  ],
+  "모델 ID": [
+    "Model ID",
+    "模型 ID",
+    "मॉडल ID",
+    "ID de modelo",
+    "ID du modèle"
+  ],
+  "입력 USD/100만": [
+    "Input USD/1M",
+    "输入 USD/百万",
+    "इनपुट USD/1M",
+    "Entrada USD/1 millón",
+    "Entrée USD/1M"
+  ],
+  "출력 USD/100만": [
+    "Output USD/1M",
+    "输出 USD/百万",
+    "आउटपुट USD/1M",
+    "Salida USD/1 millón",
+    "Sortie USD/1M"
+  ],
+  "비교 모델": [
+    "Comparison model",
+    "对比模型",
+    "तुलना मॉडल",
+    "Modelo de comparación",
+    "Modèle de comparaison"
+  ],
+  "동시 실험군": [
+    "Concurrent experiment groups",
+    "并发实验组",
+    "समवर्ती प्रयोग समूह",
+    "Grupos de experimentos simultáneos",
+    "Groupes d'expériences simultanées"
+  ],
+  "검토 모델": [
+    "Review model",
+    "审查模型",
+    "समीक्षा मॉडल",
+    "Modelo de revisión",
+    "Modèle de revue"
+  ],
+  "제안 모델": [
+    "Proposal model",
+    "提议模型",
+    "प्रस्ताव मॉडल",
+    "Modelo de propuesta",
+    "Modèle de proposition"
+  ],
+  "규칙만": [
+    "Rules only",
+    "仅规则",
+    "केवल नियम",
+    "Solo reglas",
+    "Règles uniquement"
+  ],
+  "Docker 이미지": [
+    "Docker image",
+    "Docker 镜像",
+    "Docker इमेज",
+    "Imagen Docker",
+    "Image Docker"
+  ],
+  "탐색에서 동일한 첫 풀이 공유": [
+    "Share the same first solution in exploration",
+    "探索中共享相同首个方案",
+    "खोज में समान पहला समाधान साझा करें",
+    "Compartir la primera solución idéntica en la exploración",
+    "Partager la même première solution dans l'exploration"
+  ],
+  "재개용 응답 파일 로컬 저장": [
+    "Save resume response file locally",
+    "本地保存续跑响应文件",
+    "पुनःआरंभ हेतु प्रतिक्रिया फ़ाइल स्थानीय रूप से सहेजें",
+    "Guardar localmente el archivo de respuesta para reanudar",
+    "Enregistrer localement le fichier de réponse pour reprise"
+  ],
+  "대조군 3개 추가": [
+    "Add 3 control groups",
+    "添加 3 个对照组",
+    "3 नियंत्रण समूह जोड़ें",
+    "Añadir 3 casos de control",
+    "Ajouter 3 témoins"
+  ],
+  "과제별 호출 상한": [
+    "Per-task call limit",
+    "每任务调用上限",
+    "कार्य-वार कॉल सीमा",
+    "Límite de llamadas por tarea",
+    "Plafond d'appels par tâche"
+  ],
+  "토큰 상한": [
+    "Token limit",
+    "令牌上限",
+    "टोकन सीमा",
+    "Límite de tokens",
+    "Plafond de tokens"
+  ],
+  "USD 상한": [
+    "USD limit",
+    "USD 上限",
+    "USD सीमा",
+    "Límite en USD",
+    "Plafond USD"
+  ],
+  "시간 상한(ms)": [
+    "Time limit (ms)",
+    "时间上限(ms)",
+    "समय सीमा(ms)",
+    "Límite de tiempo (ms)",
+    "Plafond de temps (ms)"
+  ],
+  "재개": [
+    "Resume",
+    "续跑",
+    "पुनःआरंभ",
+    "Reanudar",
+    "Reprendre"
+  ],
+  "후보 수": [
+    "Number of candidates",
+    "候选数",
+    "उम्मीदवारों की संख्या",
+    "Número de candidatos",
+    "Nombre de candidats"
+  ],
+  "역할별 최대 요청": [
+    "Max requests per role",
+    "每角色最大请求数",
+    "भूमिका-वार अधिकतम अनुरोध",
+    "Máximo de solicitudes por rol",
+    "Requêtes max par rôle"
+  ],
+  "역할별 USD 상한": [
+    "USD limit per role",
+    "每角色 USD 上限",
+    "भूमिका-वार USD सीमा",
+    "Límite en USD por rol",
+    "Plafond USD par rôle"
+  ],
+  "검증된 공정 찾기": [
+    "Find validated workflow",
+    "查找已验证流程",
+    "सत्यापित वर्कफ़्लो खोजें",
+    "Buscar flujo verificado",
+    "Trouver un workflow validé"
+  ],
+  "초기 공정 프로젝트 키": [
+    "Initial workflow project key",
+    "初始流程项目键",
+    "प्रारंभिक वर्कफ़्लो प्रोजेक्ट कुंजी",
+    "Clave del proyecto de flujo inicial",
+    "Clé du projet de workflow initial"
+  ],
+  "초기 공정 실험 ID": [
+    "Initial workflow experiment ID",
+    "初始流程实验 ID",
+    "प्रारंभिक वर्कफ़्लो प्रयोग ID",
+    "ID de experimento de flujo inicial",
+    "ID d'expérience du workflow initial"
+  ],
+  "배포 기준": [
+    "Deployment criteria",
+    "部署标准",
+    "परिनियोजन मानदंड",
+    "Criterio de despliegue",
+    "Critère de déploiement"
+  ],
+  "품질 개선": [
+    "Quality improvement",
+    "质量提升",
+    "गुणवत्ता सुधार",
+    "Mejora de calidad",
+    "Amélioration de la qualité"
+  ],
+  "토큰 15% 이상 절감": [
+    "Save at least 15% tokens",
+    "令牌节省 15% 以上",
+    "टोकन में 15%+ बचत",
+    "Ahorro de tokens de al menos 15%",
+    "Réduction des tokens d'au moins 15 %"
+  ],
+  "허용 하락(%p)": [
+    "Allowed drop (%p)",
+    "允许下降(%p)",
+    "अनुमत गिरावट(%p)",
+    "Disminución permitida (%p)",
+    "Baisse tolérée (%p)"
+  ],
+  "필수 독립 과제 ID": [
+    "Required independent task IDs",
+    "必需独立任务 ID",
+    "आवश्यक स्वतंत्र कार्य ID",
+    "IDs de tareas independientes obligatorias",
+    "IDs de tâches indépendantes requises"
+  ],
+  "미사용 독립 과제만": [
+    "Only unused independent tasks",
+    "仅未使用的独立任务",
+    "केवल अप्रयुक्त स्वतंत्र कार्य",
+    "Solo tareas independientes no usadas",
+    "Tâches indépendantes non utilisées uniquement"
+  ],
+  "실패 시뮬레이션": [
+    "Failure simulation",
+    "失败模拟",
+    "विफलता अनुकरण",
+    "Simulación de fallo",
+    "Simulation d'échec"
+  ],
+  "공정 경쟁 시작": [
+    "Start workflow competition",
+    "开始流程竞争",
+    "वर्कफ़्लो प्रतिस्पर्धा प्रारंभ",
+    "Iniciar competencia de flujos",
+    "Démarrer la compétition de workflows"
+  ],
+  "현재 과제 후 중지": [
+    "Stop after current task",
+    "当前任务后停止",
+    "वर्तमान कार्य के बाद रोकें",
+    "Detener tras la tarea actual",
+    "Arrêter après la tâche actuelle"
+  ],
+  "실험 결과": [
+    "Experiment results",
+    "实验结果",
+    "प्रयोग परिणाम",
+    "Resultados del experimento",
+    "Résultats de l'expérience"
+  ],
+  "v3 전환 검토": [
+    "Review v3 switch",
+    "v3 切换审查",
+    "v3 स्विचिंग समीक्षा",
+    "Revisión de migración a v3",
+    "Examiner le passage en v3"
+  ],
+  "새로고침": [
+    "Refresh",
+    "刷新",
+    "रिफ़्रेश",
+    "Actualizar",
+    "Actualiser"
+  ],
+  "결과 보기": [
+    "View results",
+    "查看结果",
+    "परिणाम देखें",
+    "Ver resultados",
+    "Voir les résultats"
+  ],
+  "검토 정책 재평가": [
+    "Re-evaluate review policy",
+    "重新评估审查策略",
+    "समीक्षा नीति पुनर्मूल्यांकन",
+    "Reevaluar la política de revisión",
+    "Réévaluer la politique de revue"
+  ],
+  "기록 저장": [
+    "Save records",
+    "保存记录",
+    "रिकॉर्ड सहेजें",
+    "Guardar registro",
+    "Enregistrer l'historique"
+  ],
+  "비교 기준": [
+    "Comparison baseline",
+    "比较基准",
+    "तुलना आधार",
+    "Base de comparación",
+    "Référence de comparaison"
+  ],
+  "기록 비교": [
+    "Compare records",
+    "记录比较",
+    "रिकॉर्ड तुलना",
+    "Comparación de registros",
+    "Comparer l'historique"
+  ],
+  "지표": [
+    "Metric",
+    "指标",
+    "मीट्रिक",
+    "Métrica",
+    "Métrique"
+  ],
+  "기준": [
+    "Baseline",
+    "基准",
+    "आधार",
+    "Base",
+    "Référence"
+  ],
+  "선택한 기록": [
+    "Selected record",
+    "所选记录",
+    "चयनित रिकॉर्ड",
+    "Registro seleccionado",
+    "Historique sélectionné"
+  ],
+  "변화": [
+    "Change",
+    "变化",
+    "बदलाव",
+    "Cambio",
+    "Variation"
+  ],
+  "실험군": [
+    "Experiment group",
+    "实验组",
+    "प्रयोग समूह",
+    "Grupo experimental",
+    "Groupe expérimental"
+  ],
+  "모델": [
+    "Model",
+    "模型",
+    "मॉडल",
+    "Modelo",
+    "Modèle"
+  ],
+  "성공률": [
+    "Success rate",
+    "成功率",
+    "सफलता दर",
+    "Tasa de éxito",
+    "Taux de réussite"
+  ],
+  "성공당 USD": [
+    "USD per success",
+    "每次成功 USD",
+    "सफलता पर USD",
+    "USD por éxito",
+    "USD par réussite"
+  ],
+  "회귀율": [
+    "Regression rate",
+    "回归率",
+    "प्रतिगमन दर",
+    "Tasa de regresión",
+    "Taux de régression"
+  ],
+  "성공당 토큰": [
+    "Tokens per success",
+    "每次成功令牌",
+    "सफलता पर टोकन",
+    "Tokens por éxito",
+    "Tokens par réussite"
+  ],
+  "기본 대비 차이 · 95% 구간": [
+    "Difference vs baseline · 95% interval",
+    "相对基准差异 · 95% 区间",
+    "डिफ़ॉल्ट से अंतर · 95% अंतराल",
+    "Diferencia frente a la base · intervalo 95%",
+    "Écart vs base · intervalle 95 %"
+  ],
+  "공정 적용": [
+    "Apply workflow",
+    "应用流程",
+    "वर्कफ़्लो लागू करें",
+    "Aplicación del flujo",
+    "Appliquer le workflow"
+  ],
+  "재검증 후보로 선택": [
+    "Select as revalidation candidate",
+    "选为待复验候选",
+    "पुनःसत्यापन उम्मीदवार के रूप में चुनें",
+    "Seleccionar como candidato para reverificar",
+    "Sélectionner comme candidat à revalider"
+  ],
+  "새 독립 과제 JSON (holdout 8~256개)": [
+    "New independent task JSON (holdout 8–256)",
+    "新独立任务 JSON (holdout 8~256个)",
+    "नए स्वतंत्र कार्य JSON (holdout 8~256)",
+    "JSON de nuevas tareas independientes (holdout 8~256)",
+    "JSON de nouvelles tâches indépendantes (holdout 8~256)"
+  ],
+  "선택한 프로젝트 정책 재검증": [
+    "Revalidate selected project policy",
+    "重新验证所选项目策略",
+    "चयनित प्रोजेक्ट नीति पुनःसत्यापन",
+    "Reverificar la política del proyecto seleccionado",
+    "Revalider la politique du projet sélectionné"
+  ],
+  "선택한 공정 적용 검토": [
+    "Review applying selected workflow",
+    "审查所选流程应用",
+    "चयनित वर्कफ़्लो लागू करने की समीक्षा",
+    "Revisar la aplicación del flujo seleccionado",
+    "Examiner l'application du workflow sélectionné"
+  ],
+  "공정 적용 중지": [
+    "Stop applying workflow",
+    "停止流程应用",
+    "वर्कफ़्लो लागू करना रोकें",
+    "Detener la aplicación del flujo",
+    "Arrêter l'application du workflow"
+  ],
+  "요청에서 작업 유형을 판별해 배포 공정 선택": [
+    "Determine task type from request and select deployment workflow",
+    "从请求中判别任务类型并选择部署流程",
+    "अनुरोध से कार्य प्रकार पहचानकर परिनियोजित वर्कफ़्लो चुनें",
+    "Detectar el tipo de trabajo en la solicitud y elegir el flujo de despliegue",
+    "Détecter le type de tâche dans la requête et sélectionner le workflow déployé"
+  ],
+  "처리 방식": [
+    "Handling mode",
+    "处理方式",
+    "प्रोसेसिंग विधि",
+    "Modo de procesamiento",
+    "Mode de traitement"
+  ],
+  "배포 비율에 따라 실행": [
+    "Run according to deployment ratio",
+    "按部署比例执行",
+    "परिनियोजन अनुपात के अनुसार निष्पादित करें",
+    "Ejecutar según la proporción de despliegue",
+    "Exécuter selon le taux de déploiement"
+  ],
+  "기존·선발 공정 비교": [
+    "Compare existing and selected workflows",
+    "比较现有与入选流程",
+    "मौजूदा·चयनित वर्कफ़्लो की तुलना",
+    "Comparar flujo existente y flujo seleccionado",
+    "Comparer workflows existant et sélectionné"
+  ],
+  "현재 파일 로컬 검증": [
+    "Validate current file locally",
+    "当前文件本地验证",
+    "वर्तमान फ़ाइल का स्थानीय सत्यापन",
+    "Validación local de archivos actuales",
+    "Valider localement le fichier actuel"
+  ],
+  "세션 작업 지시": [
+    "Session task instructions",
+    "会话任务指令",
+    "सत्र कार्य निर्देश",
+    "Instrucciones de trabajo de la sesión",
+    "Instruction de travail de session"
+  ],
+  "과제 JSON (4·5) 또는 공정 검증 파일": [
+    "Task JSON (4/5) or workflow validation file",
+    "任务 JSON (4·5) 或流程验证文件",
+    "कार्य JSON (4·5) या वर्कफ़्लो सत्यापन फ़ाइल",
+    "JSON de tarea (4·5) o archivo de validación de flujo",
+    "JSON de tâche (4·5) ou fichier de validation de workflow"
+  ],
+  "파일명": [
+    "Filename",
+    "文件名",
+    "फ़ाइल नाम",
+    "Nombre de archivo",
+    "Nom du fichier"
+  ],
+  "현재 내용": [
+    "Current content",
+    "当前内容",
+    "वर्तमान सामग्री",
+    "Contenido actual",
+    "Contenu actuel"
+  ],
+  "공개 예시 [입력, 기대값]": [
+    "Public examples [input, expected]",
+    "公开示例 [输入, 期望值]",
+    "सार्वजनिक उदाहरण [इनपुट, अपेक्षित मान]",
+    "Ejemplos públicos [entrada, valor esperado]",
+    "Exemples publics [entrée, valeur attendue]"
+  ],
+  "추가 공개 검사 (선택)": [
+    "Additional public checks (optional)",
+    "附加公开检查 (可选)",
+    "अतिरिक्त सार्वजनिक जाँच (वैकल्पिक)",
+    "Pruebas públicas adicionales (opcional)",
+    "Contrôles publics supplémentaires (optionnel)"
+  ],
+  "비공개 검사 목록": [
+    "Private check list",
+    "非公开检查列表",
+    "निजी जाँच सूची",
+    "Lista de pruebas privadas",
+    "Liste des contrôles privés"
+  ],
+  "과제 실행 검토": [
+    "Review task execution",
+    "任务执行审查",
+    "कार्य निष्पादन समीक्षा",
+    "Revisión de ejecución de tareas",
+    "Examiner l'exécution de la tâche"
+  ],
+  "실패 과제를 탐색 사례로 등록": [
+    "Register failed tasks as exploration cases",
+    "将失败任务登记为探索案例",
+    "विफल कार्य को खोज केस के रूप में पंजीकृत करें",
+    "Registrar tareas fallidas como casos de exploración",
+    "Enregistrer la tâche échouée comme cas d'exploration"
+  ],
+  "외부 평가": [
+    "External evaluation",
+    "外部评估",
+    "बाहरी मूल्यांकन",
+    "Evaluación externa",
+    "Évaluation externe"
+  ],
+  "외부 점수 확인": [
+    "Check external score",
+    "查看外部评分",
+    "बाहरी स्कोर जाँचें",
+    "Ver puntuación externa",
+    "Vérifier le score externe"
+  ],
+  "Docker 이미지와 파일 JSON": [
+    "Docker image and file JSON",
+    "Docker 镜像和文件 JSON",
+    "Docker इमेज और फ़ाइल JSON",
+    "Imagen Docker y archivo JSON",
+    "Image Docker et fichier JSON"
+  ],
+  "격리 실행": [
+    "Isolated execution",
+    "隔离执行",
+    "अलग-थलग निष्पादन",
+    "Ejecución aislada",
+    "Exécution isolée"
+  ],
+  "현재 전략": [
+    "Current strategy",
+    "当前策略",
+    "वर्तमान रणनीति",
+    "Estrategia actual",
+    "Stratégie actuelle"
+  ],
+  "전략 비교": [
+    "Compare strategies",
+    "策略比较",
+    "रणनीति तुलना",
+    "Comparación de estrategias",
+    "Comparer les stratégies"
+  ],
+  "실험 구성": [
+    "Experiment configuration",
+    "实验配置",
+    "प्रयोग संरचना",
+    "Configuración del experimento",
+    "Configuration de l'expérience"
+  ],
+  "모델별 성과": [
+    "Performance by model",
+    "各模型表现",
+    "मॉडल-वार प्रदर्शन",
+    "Rendimiento por modelo",
+    "Performance par modèle"
+  ],
+  "성공 추가": [
+    "Add success",
+    "添加成功",
+    "सफलता जोड़ें",
+    "Añadir éxito",
+    "Ajouter une réussite"
+  ],
+  "실패 추가": [
+    "Add failure",
+    "添加失败",
+    "विफलता जोड़ें",
+    "Añadir fallo",
+    "Ajouter un échec"
+  ],
+  "이전 전략 복구 검토": [
+    "Review restoring previous strategy",
+    "审查恢复上一策略",
+    "पिछली रणनीति पुनर्स्थापित करने की समीक्षा",
+    "Revisar restauración de la estrategia anterior",
+    "Examiner la restauration de la stratégie précédente"
+  ],
+  "미확인 기록": [
+    "Unverified record",
+    "未确认记录",
+    "अपुष्ट रिकॉर्ड",
+    "Registro no confirmado",
+    "Historique non vérifié"
+  ],
+  "성공": [
+    "Success",
+    "成功",
+    "सफल",
+    "Éxito",
+    "Succès"
+  ],
+  "실패": [
+    "Failure",
+    "失败",
+    "विफल",
+    "Fallo",
+    "Échec"
+  ],
+  "부분 완료": [
+    "Partially completed",
+    "部分完成",
+    "आंशिक पूर्ण",
+    "Completado parcial",
+    "Partiel"
+  ],
+  "평가 세트": [
+    "Evaluation Set",
+    "评估集",
+    "मूल्यांकन सेट",
+    "Conjunto de evaluación",
+    "Jeu d'évaluation"
+  ],
+  "기본 · 10문제": [
+    "Basic · 10 problems",
+    "基础 · 10题",
+    "डिफ़ॉल्ट · 10 समस्याएँ",
+    "Básico · 10 problemas",
+    "Base · 10 problèmes"
+  ],
+  "표준 · 30문제": [
+    "Standard · 30 problems",
+    "标准 · 30题",
+    "मानक · 30 समस्याएँ",
+    "Estándar · 30 problemas",
+    "Standard · 30 problèmes"
+  ],
+  "수식 수정 · 10문제": [
+    "Formula correction · 10 problems",
+    "公式修改 · 10题",
+    "सूत्र सुधार · 10 समस्याएँ",
+    "Corrección de fórmulas · 10 problemas",
+    "Correction de formule · 10 problèmes"
+  ],
+  "최적화 목표": [
+    "Optimization Goal",
+    "优化目标",
+    "अनुकूलन लक्ष्य",
+    "Objetivo de optimización",
+    "Objectif d'optimisation"
+  ],
+  "정확도 우선": [
+    "Accuracy first",
+    "精度优先",
+    "सटीकता प्राथमिकता",
+    "Prioridad a la precisión",
+    "Précision prioritaire"
+  ],
+  "토큰 절감": [
+    "Token savings",
+    "节省 Token",
+    "टोकन बचत",
+    "Ahorro de tokens",
+    "Réduction de tokens"
+  ],
+  "속도 우선": [
+    "Speed first",
+    "速度优先",
+    "गति प्राथमिकता",
+    "Prioridad a la velocidad",
+    "Vitesse prioritaire"
+  ],
+  "안정성 우선": [
+    "Stability first",
+    "稳定性优先",
+    "स्थिरता प्राथमिकता",
+    "Prioridad a la estabilidad",
+    "Stabilité prioritaire"
+  ],
+  "비용 우선": [
+    "Cost first",
+    "成本优先",
+    "लागत प्राथमिकता",
+    "Prioridad al coste",
+    "Coût prioritaire"
+  ],
+  "조건부 규칙 생성": [
+    "Conditional rule generation",
+    "条件规则生成",
+    "सशर्त नियम निर्माण",
+    "Generación de reglas condicionales",
+    "Génération de règles conditionnelles"
+  ],
+  "사용 안 함": [
+    "Disabled",
+    "不使用",
+    "उपयोग न करें",
+    "Desactivado",
+    "Désactivé"
+  ],
+  "허용된 규칙 조합": [
+    "Allowed rule combinations",
+    "允许的规则组合",
+    "अनुमत नियम संयोजन",
+    "Combinaciones de reglas permitidas",
+    "Combinaisons de règles autorisées"
+  ],
+  "다목적 탐색": [
+    "Multi-objective search",
+    "多目标探索",
+    "बहुउद्देशीय अन्वेषण",
+    "Exploración multipropósito",
+    "Exploration multi-objectifs"
+  ],
+  "중간 검증 · 행동별 제거 실험": [
+    "Intermediate validation · per-action removal experiment",
+    "中间验证 · 按行为消融实验",
+    "मध्यवर्ती सत्यापन · प्रति-क्रिया हटाने का प्रयोग",
+    "Validación intermedia · experimento de eliminación por acción",
+    "Vérification intermédiaire · essais d'élimination par action"
+  ],
+  "탐색 방식": [
+    "Search method",
+    "探索方式",
+    "अन्वेषण विधि",
+    "Método de exploración",
+    "Méthode d'exploration"
+  ],
+  "복합 전략 · 회귀 시 조기 중단": [
+    "Combined strategy · early stop on regression",
+    "复合策略 · 回归时提前停止",
+    "संयुक्त रणनीति · प्रतिगमन पर शीघ्र रोक",
+    "Estrategia compuesta · parada anticipada en caso de regresión",
+    "Stratégie composite · arrêt anticipé en cas de régression"
+  ],
+  "동시 실행": [
+    "Concurrent execution",
+    "并发执行",
+    "समवर्ती निष्पादन",
+    "Ejecución simultánea",
+    "Exécution simultanée"
+  ],
+  "검증 반복": [
+    "Validation iterations",
+    "验证迭代",
+    "सत्यापन पुनरावृत्ति",
+    "Repeticiones de validación",
+    "Répétitions de vérification"
+  ],
+  "모델·예산 설정": [
+    "Model and budget settings",
+    "模型·预算设置",
+    "मॉडल·बजट सेटिंग",
+    "Configuración de modelo y presupuesto",
+    "Paramètres modèle et budget"
+  ],
+  "새 실험": [
+    "New experiment",
+    "新实验",
+    "नया प्रयोग",
+    "Nuevo experimento",
+    "Nouvelle expérience"
+  ],
+  "독립 검증 비교": [
+    "Independent validation comparison",
+    "独立验证对比",
+    "स्वतंत्र सत्यापन तुलना",
+    "Comparación de validación independiente",
+    "Comparaison de vérifications indépendantes"
+  ],
+  "기준 실험": [
+    "Baseline experiment",
+    "基准实验",
+    "आधार प्रयोग",
+    "Experimento de referencia",
+    "Expérience de référence"
+  ],
+  "이전": [
+    "Previous",
+    "上一步",
+    "पिछला",
+    "Anterior",
+    "Précédent"
+  ],
+  "다음": [
+    "Next",
+    "下一步",
+    "अगला",
+    "Siguiente",
+    "Suivant"
+  ],
+  "실험 패키지 저장": [
+    "Save experiment package",
+    "保存实验包",
+    "प्रयोग पैकेज सहेजें",
+    "Guardar paquete de experimento",
+    "Enregistrer le paquet d'expérience"
+  ],
+  "비교 실험": [
+    "Comparative experiment",
+    "对比实验",
+    "तुलनात्मक प्रयोग",
+    "Experimento comparativo",
+    "Expérience comparative"
+  ],
+  "외부 패키지 · 참고 전용": [
+    "External package · reference only",
+    "外部包 · 仅作参考",
+    "बाह्य पैकेज · केवल संदर्भ",
+    "Paquete externo · solo referencia",
+    "Paquet externe · référence seule"
+  ],
+  "비교 해제": [
+    "Clear comparison",
+    "取消对比",
+    "तुलना हटाएँ",
+    "Quitar comparación",
+    "Annuler la comparaison"
+  ],
+  "통과": [
+    "Passed",
+    "通过",
+    "उत्तीर्ण",
+    "Aprobado",
+    "Réussi"
+  ],
+  "P95 시간": [
+    "P95 time",
+    "P95 时间",
+    "P95 समय",
+    "Tiempo P95",
+    "Temps P95"
+  ],
+  "이전 전략 복구": [
+    "Restore previous strategy",
+    "恢复上一策略",
+    "पिछली रणनीति पुनर्स्थापित करें",
+    "Restaurar estrategia anterior",
+    "Restaurer la stratégie précédente"
+  ],
+  "추천 전략": [
+    "Recommended strategy",
+    "推荐策略",
+    "अनुशंसित रणनीति",
+    "Estrategia recomendada",
+    "Stratégie recommandée"
+  ],
+  "승인 및 적용": [
+    "Approve and apply",
+    "批准并应用",
+    "स्वीकृति और लागू करें",
+    "Aprobar y aplicar",
+    "Approuver et appliquer"
+  ],
+  "기준 실험 보고서": [
+    "Baseline experiment report",
+    "基准实验报告",
+    "आधार प्रयोग रिपोर्ट",
+    "Informe del experimento de referencia",
+    "Rapport d'expérience de référence"
+  ],
+  "실사용 전략 비교": [
+    "Production strategy comparison",
+    "实际使用策略对比",
+    "वास्तविक उपयोग रणनीति तुलना",
+    "Comparación de estrategias en uso real",
+    "Comparaison des stratégies réelles"
+  ],
+  "비교할 전략": [
+    "Strategies to compare",
+    "待对比策略",
+    "तुलना करने योग्य रणनीति",
+    "Estrategias a comparar",
+    "Stratégies à comparer"
+  ],
+  "후보 전략 비율": [
+    "Candidate strategy ratio",
+    "候选策略比例",
+    "उम्मीदवार रणनीति अनुपात",
+    "Proporción de estrategias candidatas",
+    "Ratio de stratégies candidates"
+  ],
+  "비교 시작": [
+    "Start comparison",
+    "开始对比",
+    "तुलना प्रारंभ करें",
+    "Iniciar comparación",
+    "Démarrer la comparaison"
+  ],
+  "이 모델에 후보 전략 사용": [
+    "Use candidate strategy for this model",
+    "对此模型使用候选策略",
+    "इस मॉडल पर उम्मीदवार रणनीति उपयोग करें",
+    "Usar estrategias candidatas en este modelo",
+    "Utiliser les stratégies candidates pour ce modèle"
+  ],
+  "중단하고 기본값 복귀": [
+    "Stop and revert to default",
+    "停止并恢复默认值",
+    "रोकें और डिफ़ॉल्ट पर लौटें",
+    "Detener y volver a valores predeterminados",
+    "Interrompre et revenir aux valeurs par défaut"
+  ],
+  "승인 전략": [
+    "Approved strategy",
+    "已批准策略",
+    "स्वीकृत रणनीति",
+    "Estrategia aprobada",
+    "Stratégies approuvées"
+  ],
+  "전략 · 모델 · 목표": [
+    "Strategy · Model · Goal",
+    "策略 · 模型 · 目标",
+    "रणनीति · मॉडल · लक्ष्य",
+    "Estrategia · modelo · objetivo",
+    "Stratégie · modèle · objectif"
+  ],
+  "모델 정책 지정": [
+    "Assign model policy",
+    "指定模型策略",
+    "मॉडल नीति निर्दिष्ट करें",
+    "Asignar política de modelo",
+    "Spécifier la politique du modèle"
+  ],
+  "정책 해제": [
+    "Clear policy",
+    "解除策略",
+    "नीति हटाएँ",
+    "Quitar política",
+    "Supprimer la politique"
+  ],
+  "승인 철회": [
+    "Revoke approval",
+    "撤销批准",
+    "स्वीकृति वापस लें",
+    "Revocar aprobación",
+    "Retirer l'approbation"
+  ],
+  "현재 적용 경로": [
+    "Currently applied path",
+    "当前应用路径",
+    "वर्तमान लागू पथ",
+    "Ruta aplicada actualmente",
+    "Chemin d'application actuel"
+  ],
+  "프로젝트 검증 사례": [
+    "Project verification cases",
+    "项目验证用例",
+    "प्रोजेक्ट सत्यापन मामले",
+    "Casos de validación del proyecto",
+    "Cas de vérification du projet"
+  ],
+  "JSON 배열": [
+    "JSON array",
+    "JSON 数组",
+    "JSON सरणी",
+    "Matriz JSON",
+    "Tableau JSON"
+  ],
+  "가져오기": [
+    "Import",
+    "导入",
+    "आयात",
+    "Importar",
+    "Importer"
+  ],
+  "내보내기": [
+    "Export",
+    "导出",
+    "निर्यात",
+    "Exportar",
+    "Exporter"
+  ],
+  "예시: [{\"task\":\"pages\",\"input\":37,\"expected\":4}]": [
+    "Example: [{\"task\":\"pages\",\"input\":37,\"expected\":4}]",
+    "示例: [{\"task\":\"pages\",\"input\":37,\"expected\":4}]",
+    "उदाहरण: [{\"task\":\"pages\",\"input\":37,\"expected\":4}]",
+    "Ejemplo: [{\"task\":\"pages\",\"input\":37,\"expected\":4}]",
+    "Exemple : [{\"task\":\"pages\",\"input\":37,\"expected\":4}]"
+  ],
+  "실사용 실패 재현": [
+    "Reproduce production failure",
+    "复现实用失败",
+    "वास्तविक उपयोग विफलता पुनरुत्पादन",
+    "Reproducción de fallos en uso real",
+    "Reproduction d'échec réel"
+  ],
+  "확인한 실패 기록": [
+    "Confirmed failure records",
+    "已确认的失败记录",
+    "पुष्ट विफलता रिकॉर्ड",
+    "Registros de fallos confirmados",
+    "Échecs confirmés enregistrés"
+  ],
+  "요구사항": [
+    "Requirements",
+    "需求",
+    "आवश्यकताएँ",
+    "Requisito",
+    "Exigences"
+  ],
+  "실패 코드": [
+    "Failing code",
+    "失败代码",
+    "विफलता कोड",
+    "Código de fallo",
+    "Code d'échec"
+  ],
+  "수정 코드": [
+    "Fixed code",
+    "修复代码",
+    "सुधार कोड",
+    "Código de corrección",
+    "Code corrigé"
+  ],
+  "재현 입력 (JSON)": [
+    "Reproduction input (JSON)",
+    "复现输入 (JSON)",
+    "पुनरुत्पादन इनपुट (JSON)",
+    "Entrada de reproducción (JSON)",
+    "Entrée de reproduction (JSON)"
+  ],
+  "기대값 (JSON)": [
+    "Expected value (JSON)",
+    "期望值 (JSON)",
+    "अपेक्षित मान (JSON)",
+    "Valor esperado (JSON)",
+    "Valeur attendue (JSON)"
+  ],
+  "추가 검사 (JSON)": [
+    "Additional checks (JSON)",
+    "附加检查 (JSON)",
+    "अतिरिक्त जाँच (JSON)",
+    "Verificaciones adicionales (JSON)",
+    "Contrôles supplémentaires (JSON)"
+  ],
+  "로컬 재현 후 등록 검토": [
+    "Review registration after local reproduction",
+    "本地复现后审核注册",
+    "स्थानीय पुनरुत्पादन के बाद पंजीकरण की समीक्षा",
+    "Revisar el registro tras la reproducción local",
+    "Reproduire localement puis vérifier l'enregistrement"
+  ],
+  "실패에서 검증 사례 만들기": [
+    "Create verification case from failure",
+    "从失败创建验证用例",
+    "विफलता से सत्यापन मामला बनाएँ",
+    "Crear caso de validación a partir de un fallo",
+    "Créer un cas de vérification à partir d'un échec"
+  ],
+  "확인한 실패": [
+    "Confirmed failure",
+    "已确认的失败",
+    "पुष्ट विफलता",
+    "Fallo confirmado",
+    "Échecs confirmés"
+  ],
+  "검증 과제": [
+    "Verification task",
+    "验证任务",
+    "सत्यापन कार्य",
+    "Tarea de validación",
+    "Tâche de vérification"
+  ],
+  "DeepSeek 모델 ID": [
+    "DeepSeek model ID",
+    "DeepSeek 模型 ID",
+    "DeepSeek मॉडल ID",
+    "ID del modelo DeepSeek",
+    "ID du modèle DeepSeek"
+  ],
+  "AI에 보낼 예외 상황 (선택)": [
+    "Exception context for AI (optional)",
+    "发送给 AI 的异常情况（可选）",
+    "AI को भेजी जाने वाली अपवाद स्थिति (वैकल्पिक)",
+    "Situación excepcional para enviar a la IA (opcional)",
+    "Situation exceptionnelle à envoyer à l'IA (facultatif)"
+  ],
+  "유료 초안 요청 검토": [
+    "Review paid draft request",
+    "审核付费草稿请求",
+    "सशुल्क ड्राफ्ट अनुरोध की समीक्षा",
+    "Revisar solicitud de borrador de pago",
+    "Vérifier la demande de brouillon payant"
+  ],
+  "입력 (JSON)": [
+    "Input (JSON)",
+    "输入 (JSON)",
+    "इनपुट (JSON)",
+    "Entrada (JSON)",
+    "Entrée (JSON)"
+  ],
+  "사례 검토 후 등록": [
+    "Register after case review",
+    "审核用例后注册",
+    "मामले की समीक्षा के बाद पंजीकरण",
+    "Revisar caso y registrar",
+    "Vérifier le cas puis enregistrer"
+  ],
+  "모델과 예산": [
+    "Model and budget",
+    "模型与预算",
+    "मॉडल और बजट",
+    "Modelo y presupuesto",
+    "Modèle et budget"
+  ],
+  "전략 제안 모델": [
+    "Strategy proposal model",
+    "策略建议模型",
+    "रणनीति प्रस्ताव मॉडल",
+    "Modelo de propuesta de estrategia",
+    "Modèle de proposition de stratégie"
+  ],
+  "평가 모델": [
+    "Evaluation model",
+    "评估模型",
+    "मूल्यांकन मॉडल",
+    "Modelo de evaluación",
+    "Modèle d'évaluation"
+  ],
+  "비용 상한(USD)": [
+    "Cost cap (USD)",
+    "费用上限(USD)",
+    "लागत सीमा (USD)",
+    "Límite de costo (USD)",
+    "Plafond de coût (USD)"
+  ],
+  "제안 입력 USD/100만 토큰": [
+    "Proposal input USD/1M tokens",
+    "建议输入 USD/百万 token",
+    "प्रस्ताव इनपुट USD/10 लाख टोकन",
+    "Entrada de propuesta USD/1M tokens",
+    "Proposition entrée USD/1M tokens"
+  ],
+  "제안 출력 USD/100만 토큰": [
+    "Proposal output USD/1M tokens",
+    "建议输出 USD/百万 token",
+    "प्रस्ताव आउटपुट USD/10 लाख टोकन",
+    "Salida de propuesta USD/1M tokens",
+    "Proposition sortie USD/1M tokens"
+  ],
+  "평가 입력 USD/100만 토큰": [
+    "Evaluation input USD/1M tokens",
+    "评估输入 USD/百万 token",
+    "मूल्यांकन इनपुट USD/10 लाख टोकन",
+    "Entrada de evaluación USD/1M tokens",
+    "Évaluation entrée USD/1M tokens"
+  ],
+  "평가 출력 USD/100만 토큰": [
+    "Evaluation output USD/1M tokens",
+    "评估输出 USD/百万 token",
+    "मूल्यांकन आउटपुट USD/10 लाख टोकन",
+    "Salida de evaluación USD/1M tokens",
+    "Évaluation sortie USD/1M tokens"
+  ],
+  "하네스 입력 USD/100만 토큰": [
+    "Harness input USD/1M tokens",
+    "Harness 输入 USD/百万 token",
+    "हार्नेस इनपुट USD/10 लाख टोकन",
+    "Entrada de arnés USD/1M tokens",
+    "Harness entrée USD/1M tokens"
+  ],
+  "하네스 출력 USD/100만 토큰": [
+    "Harness output USD/1M tokens",
+    "Harness 输出 USD/百万 token",
+    "हार्नेस आउटपुट USD/10 लाख टोकन",
+    "Salida de arnés USD/1M tokens",
+    "Harness sortie USD/1M tokens"
+  ],
+  "기본 입력 USD/100만 토큰": [
+    "Default input USD/1M tokens",
+    "默认输入 USD/百万 token",
+    "डिफ़ॉल्ट इनपुट USD/10 लाख टोकन",
+    "Entrada predeterminada USD/1M tokens",
+    "Défaut entrée USD/1M tokens"
+  ],
+  "기본 출력 USD/100만 토큰": [
+    "Default output USD/1M tokens",
+    "默认输出 USD/百万 token",
+    "डिफ़ॉल्ट आउटपुट USD/10 लाख टोकन",
+    "Salida predeterminada USD/1M tokens",
+    "Défaut sortie USD/1M tokens"
+  ],
+  "실험 구성으로 돌아가기": [
+    "Back to experiment configuration",
+    "返回实验配置",
+    "प्रयोग कॉन्फ़िगरेशन पर वापस जाएँ",
+    "Volver a configuración del experimento",
+    "Retour à la configuration de l'expérience"
+  ],
+  "실험 자동화": [
+    "Experiment automation",
+    "实验自动化",
+    "प्रयोग स्वचालन",
+    "Automatización de experimentos",
+    "Automatisation des expériences"
+  ],
+  "모드": [
+    "Mode",
+    "模式",
+    "मोड",
+    "Modo",
+    "Mode"
+  ],
+  "수동": [
+    "Manual",
+    "手动",
+    "मैनुअल",
+    "Manual",
+    "Manuel"
+  ],
+  "관찰": [
+    "Observe",
+    "观察",
+    "अवलोकन",
+    "Observar",
+    "Observation"
+  ],
+  "개선 제안": [
+    "Improvement proposals",
+    "改进建议",
+    "सुधार सुझाव",
+    "Proponer mejora",
+    "Propositions d'amélioration"
+  ],
+  "예약 · 오프라인": [
+    "Scheduled · offline",
+    "预约 · 离线",
+    "अनुसूचित · ऑफ़लाइन",
+    "Programado · sin conexión",
+    "Planifié · Hors ligne"
+  ],
+  "실행 간격": [
+    "Run interval",
+    "执行间隔",
+    "निष्पादन अंतराल",
+    "Intervalo de ejecución",
+    "Intervalle d'exécution"
+  ],
+  "성과 정리 기준(일)": [
+    "Performance rollup period (days)",
+    "成效整理基准(天)",
+    "प्रदर्शन संग्रह अवधि (दिन)",
+    "Criterio de consolidación de resultados (días)",
+    "Critère de consolidation des performances (jours)"
+  ],
+  "저장": [
+    "Save",
+    "保存",
+    "सहेजें",
+    "Guardar",
+    "Enregistrer"
+  ],
+  "호환되는 내장 기본 지침 자동 적용": [
+    "Auto-apply compatible built-in default instructions",
+    "自动应用兼容的内置默认指令",
+    "संगत अंतर्निहित डिफ़ॉल्ट निर्देश स्वतः लागू करें",
+    "Aplicar automáticamente instrucciones predeterminadas integradas compatibles",
+    "Application automatique des instructions de base intégrées compatibles"
+  ],
+  "요청 유형에 따라 승인된 전략 자동 선택": [
+    "Auto-select approved strategy by request type",
+    "根据请求类型自动选择已批准的策略",
+    "अनुरोध प्रकार के अनुसार स्वीकृत रणनीति स्वतः चुनें",
+    "Seleccionar automáticamente estrategia aprobada según tipo de solicitud",
+    "Sélection automatique d'une stratégie approuvée selon le type de demande"
+  ],
+  "한국어·영어 요청을 로컬에서 분류합니다. 판단이 모호하면 기본 전략을 유지합니다.": [
+    "Classifies Korean/English requests locally. Keeps the default strategy when uncertain.",
+    "在本地分类韩语·英语请求。判断不明确时保留默认策略。",
+    "कोरियाई/अंग्रेज़ी अनुरोध स्थानीय रूप से वर्गीकृत करता है। निर्णय अस्पष्ट होने पर डिफ़ॉल्ट रणनीति बनाए रखता है।",
+    "Clasifica localmente solicitudes en coreano e inglés. Si la decisión es ambigua, mantiene la estrategia predeterminada.",
+    "Classification locale des demandes en coréen et en anglais. En cas d'ambiguïté, la stratégie par défaut est conservée."
+  ],
+  "실제 작업 통계 자동 기록에 동의합니다.": [
+    "Agree to auto-log actual task statistics.",
+    "同意自动记录实际工作统计数据。",
+    "वास्तविक कार्य आँकड़ों की स्वचालित रिकॉर्डिंग की सहमति।",
+    "Acepto el registro automático de estadísticas reales de trabajo.",
+    "J'accepte l'enregistrement automatique des statistiques réelles des tâches."
+  ],
+  "공급자·모델·전략, 작업 유형·선택 근거, 시작 시각, 소요 시간, 토큰, 도구 결과 횟수와 종료 사유만 이 PC에 저장합니다.": [
+    "Only provider·model·strategy, task type·selection basis, start time, duration, tokens, tool result count, and end reason are stored on this PC.",
+    "仅在此 PC 保存供应商·模型·策略、任务类型·选择依据、开始时间、耗时、token、工具结果次数与结束原因。",
+    "केवल इस PC पर प्रदाता, मॉडल, रणनीति, कार्य प्रकार, चयन कारण, आरंभ समय, अवधि, टोकन, उपकरण परिणाम गिनती और समाप्ति कारण सहेजता है।",
+    "Solo se guardan en este PC: proveedor, modelo y estrategia; tipo de tarea y motivo de selección; hora de inicio, duración, tokens, número de resultados de herramientas y motivo de finalización.",
+    "Seuls le fournisseur, le modèle, la stratégie, le type de tâche et la justification du choix, l'heure de début, la durée, les tokens, le nombre de résultats d'outils et le motif de fin sont stockés sur ce PC."
+  ],
+  "프로젝트 데이터": [
+    "Project data",
+    "项目数据",
+    "प्रोजेक्ट डेटा",
+    "Datos del proyecto",
+    "Données du projet"
+  ],
+  "전략·성과 내보내기": [
+    "Export strategies and performance",
+    "导出策略·成效",
+    "रणनीति/प्रदर्शन निर्यात",
+    "Exportar estrategias y resultados",
+    "Exporter stratégies et performances"
+  ],
+  "보존 기간 지난 성과 삭제": [
+    "Delete performance past retention period",
+    "删除超过保留期的成效",
+    "अवधि समाप्त प्रदर्शन हटाएँ",
+    "Eliminar resultados con plazo de retención vencido",
+    "Supprimer les performances expirées"
+  ],
+  "성과 전체 삭제": [
+    "Delete all performance data",
+    "删除全部成效",
+    "सभी प्रदर्शन हटाएँ",
+    "Eliminar todos los resultados",
+    "Supprimer toutes les performances"
+  ],
+  "프로젝트 절대 경로": [
+    "Project absolute path",
+    "项目绝对路径",
+    "प्रोजेक्ट का निरपेक्ष पथ",
+    "Ruta absoluta del proyecto",
+    "Chemin absolu du projet"
+  ],
+  "이름@sha256:…": [
+    "name@sha256:…",
+    "名称@sha256:…",
+    "नाम@sha256:…",
+    "nombre@sha256:…",
+    "nom@sha256:…"
+  ],
+  "검증된 공정": [
+    "Verified workflow",
+    "已验证流程",
+    "सत्यापित वर्कफ़्लो",
+    "Flujo de trabajo validado",
+    "Workflow vérifié"
+  ],
+  "공정 실험 기록": [
+    "Workflow experiment records",
+    "流程实验记录",
+    "वर्कफ़्लो प्रयोग रिकॉर्ड",
+    "Registro de experimentos de flujo de trabajo",
+    "Historique des expériences de workflow"
+  ],
+  "과제 지시문 변경 (선택)": [
+    "Task instruction change (optional)",
+    "任务指令变更 (可选)",
+    "कार्य निर्देश परिवर्तन (वैकल्पिक)",
+    "Cambio de instrucciones de tarea (opcional)",
+    "Modification des consignes de tâche (facultatif)"
+  ],
+  "작업에 사용한 모델": [
+    "Model used for task",
+    "任务所用模型",
+    "कार्य में उपयोग किया गया मॉडल",
+    "Modelo usado en la tarea",
+    "Modèle utilisé pour la tâche"
+  ],
+  "실패 유형": [
+    "Failure type",
+    "失败类型",
+    "विफलता प्रकार",
+    "Tipo de fallo",
+    "Type d'échec"
+  ],
+  "예: 음수도 양수로 변환": [
+    "e.g., convert negatives to positives",
+    "例：负数也转换为正数",
+    "उदा.: ऋणात्मक को धनात्मक में बदलें",
+    "Ej.: convertir negativos a positivos",
+    "Ex. : convertir aussi les nombres négatifs en positifs"
+  ],
+  "민감한 정보 제외": [
+    "Exclude sensitive information",
+    "排除敏感信息",
+    "संवेदनशील जानकारी हटाएँ",
+    "Excluir información sensible",
+    "Exclure les informations sensibles"
+  ],
+  "기본: 작업 모델": [
+    "Default: task model",
+    "默认：任务模型",
+    "डिफ़ॉल्ट: कार्य मॉडल",
+    "Predeterminado: modelo de tarea",
+    "Défaut : modèle de tâche"
+  ],
+  "기본: 사용 안 함": [
+    "Default: disabled",
+    "默认：不使用",
+    "डिफ़ॉल्ट: अक्षम",
+    "Predeterminado: desactivado",
+    "Défaut : désactivé"
+  ],
+  "변경 범위": [
+    "Change scope",
+    "变更范围",
+    "परिवर्तन दायरा",
+    "Alcance del cambio",
+    "Portée de modification"
+  ],
+  "회귀": [
+    "Regression",
+    "回归",
+    "रिग्रेशन",
+    "Regresión",
+    "Régression"
+  ],
+  "입력 검증": [
+    "Input validation",
+    "输入验证",
+    "इनपुट सत्यापन",
+    "Validación de entrada",
+    "Validation des entrées"
+  ],
+  "호환성": [
+    "Compatibility",
+    "兼容性",
+    "संगतता",
+    "Compatibilidad",
+    "Compatibilité"
+  ],
+  "연결이 만료됐습니다. 관리 화면을 다시 실행하세요.": [
+    "Connection expired. Restart the admin screen.",
+    "连接已过期。请重新运行管理界面。",
+    "कनेक्शन समाप्त हो गया है। प्रबंधन स्क्रीन फिर से चलाएँ।",
+    "La conexión expiró. Vuelva a ejecutar la pantalla de administración.",
+    "La connexion a expiré. Relancez l'écran d'administration."
+  ],
+  "· 통과": [
+    "· Passed",
+    "· 通过",
+    "· उत्तीर्ण",
+    "· aprobado",
+    "· Réussite"
+  ],
+  "기록 없음": [
+    "No records",
+    "无记录",
+    "कोई रिकॉर्ड नहीं",
+    "Sin registros",
+    "Aucun enregistrement"
+  ],
+  "빈 문자열 여부": [
+    "Is empty string",
+    "是否为空字符串",
+    "रिक्त स्ट्रिंग जाँच",
+    "¿Cadena vacía?",
+    "Chaîne vide ou non"
+  ],
+  "앞뒤 공백 제거": [
+    "Trim leading/trailing whitespace",
+    "去除首尾空白",
+    "आरंभ/अंत रिक्त स्थान हटाना",
+    "Eliminar espacios al inicio y al final",
+    "Supprimer les espaces en début et fin"
+  ],
+  "JSON value 추출": [
+    "Extract JSON value",
+    "提取 JSON value",
+    "JSON value निष्कर्षण",
+    "Extraer valor JSON",
+    "Extraction de valeur JSON"
+  ],
+  "12개 단위 페이지 수": [
+    "Page count per 12 units",
+    "每页 12 个单位",
+    "12 इकाई पृष्ठ संख्या",
+    "Páginas en unidades de 12",
+    "Nombre de pages par unité de 12"
+  ],
+  "음수 수량 거부": [
+    "Reject negative quantities",
+    "拒绝负数数量",
+    "ऋणात्मक मात्रा अस्वीकार",
+    "Rechazar cantidades negativas",
+    "Rejeter les quantités négatives"
+  ],
+  "10% 할인 · 목표와 허용 오차": [
+    "10% discount · target and tolerance",
+    "10% 折扣 · 目标与容差",
+    "10% छूट · लक्ष्य और सहनशीलता",
+    "10 % de descuento · objetivo y tolerancia",
+    "Remise de 10 % · cible et tolérance"
+  ],
+  "기존 ID 표기 유지": [
+    "Keep existing ID format",
+    "保留现有 ID 表示法",
+    "मौजूदा ID संकेतन बनाए रखें",
+    "Mantener notación de ID existente",
+    "Conserver la notation des ID existants"
+  ],
+  "사용법에 포함할 문구": [
+    "Phrase to include in usage",
+    "用法中包含的短语",
+    "उपयोग निर्देश में शामिल करने का वाक्यांश",
+    "Texto a incluir en el uso",
+    "Phrases à inclure dans la documentation d'utilisation"
+  ],
+  "사용법에서 제외할 문구": [
+    "Phrase to exclude from usage",
+    "用法中排除的短语",
+    "उपयोग निर्देश से बाहर करने का वाक्यांश",
+    "Texto a excluir del uso",
+    "Phrases à exclure de la documentation d'utilisation"
+  ],
+  "프로필 필수 필드": [
+    "Profile required fields",
+    "配置文件必填字段",
+    "प्रोफ़ाइल अनिवार्य फ़ील्ड",
+    "Campos obligatorios del perfil",
+    "Champs obligatoires du profil"
+  ],
+  "설정값 범위": [
+    "Setting value range",
+    "设置值范围",
+    "सेटिंग मान सीमा",
+    "Rango de valores de configuración",
+    "Plage des valeurs de configuration"
+  ],
+  "페이지 수 · 도구 호출 상한": [
+    "Page count · tool call limit",
+    "页数 · 工具调用上限",
+    "पृष्ठ संख्या · उपकरण कॉल सीमा",
+    "Número de páginas · límite de llamadas a herramientas",
+    "Nombre de pages · limite d'appels d'outils"
+  ],
+  "포장 단위 수정 · 쓰기 허용 파일": [
+    "Edit pack units · files allowed for writing",
+    "修改包装单位 · 允许写入的文件",
+    "पैकेजिंग इकाई संपादन · लेखन-अनुमेय फ़ाइलें",
+    "Corregir unidad de empaque · archivos con permiso de escritura",
+    "Modification de l'unité d'emballage · fichiers autorisés en écriture"
+  ],
+  "요구사항 누락": [
+    "Missing requirement",
+    "缺少需求",
+    "आवश्यकता अनुपस्थित",
+    "Requisito faltante",
+    "Exigence manquante"
+  ],
+  "기존 동작 변경": [
+    "Changed existing behavior",
+    "现有行为变更",
+    "मौजूदा व्यवहार परिवर्तन",
+    "Cambio de comportamiento existente",
+    "Modification du comportement existant"
+  ],
+  "예외 처리 누락": [
+    "Missing exception handling",
+    "缺少异常处理",
+    "अपवाद प्रबंधन अनुपस्थित",
+    "Manejo de excepciones faltante",
+    "Gestion des exceptions manquante"
+  ],
+  "출력 형식 오류": [
+    "Output format error",
+    "输出格式错误",
+    "आउटपुट प्रारूप त्रुटि",
+    "Error de formato de salida",
+    "Erreur de format de sortie"
+  ],
+  "도구 반복": [
+    "Repeated tool calls",
+    "工具重复调用",
+    "उपकरण दोहराव",
+    "Repetición de herramientas",
+    "Répétition d'outils"
+  ],
+  "DeepSeek API에 다음 내용을 전송할까요? 유료 1회, 응답 최대 256토큰입니다.": [
+    "Send the following to the DeepSeek API? One paid call, up to 256 tokens response.",
+    "要向 DeepSeek API 发送以下内容吗？付费 1 次，响应最多 256 token。",
+    "क्या DeepSeek API पर निम्न सामग्री भेजें? एक सशुल्क कॉल, अधिकतम 256 टोकन प्रतिक्रिया।",
+    "¿Enviar lo siguiente a la API de DeepSeek? 1 llamada paga, máximo 256 tokens de respuesta.",
+    "Envoyer le contenu suivant à l'API DeepSeek ? 1 appel payant, réponse de 256 tokens maximum."
+  ],
+  "등록 전 AI가 제안한 입력과 기대값을 확인하세요.": [
+    "Review AI-proposed inputs and expected values before registering.",
+    "请在注册前确认 AI 建议的输入与期望值。",
+    "पंजीकरण से पहले AI द्वारा सुझाए गए इनपुट और अपेक्षित मान जाँचें।",
+    "Antes de registrar, revise la entrada y el valor esperado propuestos por la IA.",
+    "Avant l'enregistrement, vérifiez l'entrée et la valeur attendue proposées par l'IA."
+  ],
+  "이미 등록한 실패 기록이에요.": [
+    "This failure record is already registered.",
+    "这是已注册的失败记录。",
+    "यह विफलता रिकॉर्ड पहले ही पंजीकृत है।",
+    "Ya es un registro de fallo registrado.",
+    "Ce dossier d'échec est déjà enregistré."
+  ],
+  "실패 결과": [
+    "Failure result",
+    "失败结果",
+    "विफलता परिणाम",
+    "Resultado del fallo",
+    "Résultat d'échec"
+  ],
+  "· 수정본 검사 통과. 이 내용을 프로젝트 검증 과제로 저장할까요?": [
+    "· Revised version passed checks. Save this as a project verification task?",
+    "· 修改版检查通过。要将此内容保存为项目验证任务吗？",
+    "· संशोधित संस्करण जाँच में उत्तीर्ण। इस सामग्री को प्रोजेक्ट सत्यापन कार्य के रूप में सहेजें?",
+    "· La versión corregida pasó la inspección. ¿Guardar esto como tarea de validación del proyecto?",
+    "· Vérification de la version corrigée réussie. Enregistrer ce contenu comme tâche de validation du projet ?"
+  ],
+  "재현 과제를 등록했어요.": [
+    "Registered reproduction task.",
+    "已注册复现任务。",
+    "पुनरुत्पादन कार्य पंजीकृत किया गया।",
+    "Se registró la tarea de reproducción.",
+    "Tâche de reproduction enregistrée."
+  ],
+  "이미 등록한 사례입니다.": [
+    "This case is already registered.",
+    "这是已注册的案例。",
+    "यह मामला पहले ही पंजीकृत है।",
+    "Ya es un caso registrado.",
+    "Ce cas est déjà enregistré."
+  ],
+  "다음 실험의 독립 검증에 사용할까요? 데스크톱 하네스가 필요합니다.": [
+    "Use for independent verification of the next experiment? Requires desktop harness.",
+    "要用于下次实验的独立验证吗？需要桌面 Harness。",
+    "अगले प्रयोग के स्वतंत्र सत्यापन में उपयोग करें? डेस्कटॉप हार्नेस आवश्यक है।",
+    "¿Usarlo para validación independiente del siguiente experimento? Se requiere el arnés de escritorio.",
+    "Utiliser pour la validation indépendante de la prochaine expérience ? Le harness de bureau est requis."
+  ],
+  "검증 사례를 등록했습니다.": [
+    "Registered verification case.",
+    "已注册验证案例。",
+    "सत्यापन मामला पंजीकृत किया गया।",
+    "Se registró el caso de validación.",
+    "Cas de validation enregistré."
+  ],
+  "승인 철회됨": [
+    "Approval revoked",
+    "已撤销批准",
+    "स्वीकृति वापस ली गई",
+    "Aprobación retirada",
+    "Approbation retirée"
+  ],
+  "재검증 필요": [
+    "Re-verification required",
+    "需要重新验证",
+    "पुनः सत्यापन आवश्यक",
+    "Se requiere volver a validar",
+    "Revalidation requise"
+  ],
+  "정책 지정됨": [
+    "Policy designated",
+    "已指定策略",
+    "नीति निर्धारित",
+    "Política designada",
+    "Politique définie"
+  ],
+  "승인됨": [
+    "Approved",
+    "已批准",
+    "स्वीकृत",
+    "Aprobado",
+    "Approuvé"
+  ],
+  "검증:": [
+    "Verification:",
+    "验证：",
+    "सत्यापन:",
+    "Verificación:",
+    "Vérification :"
+  ],
+  "시각 미기록": [
+    "Timestamp not recorded",
+    "时间未记录",
+    "समय अभिलेखित नहीं",
+    "Hora no registrada",
+    "Heure non enregistrée"
+  ],
+  "· 과제 버전": [
+    "· Task version",
+    "· 任务版本",
+    "· कार्य संस्करण",
+    "· versión de tarea",
+    "· Version de tâche"
+  ],
+  "근거:": [
+    "Evidence:",
+    "依据：",
+    "आधार:",
+    "Base:",
+    "Preuve :"
+  ],
+  "이 범위에서 새로 승인한 전략이 없습니다.": [
+    "No newly approved strategy in this scope.",
+    "此范围内没有新批准的策略。",
+    "इस दायरे में कोई नई स्वीकृत रणनीति नहीं है।",
+    "No hay estrategias aprobadas recientemente en este alcance.",
+    "Aucune nouvelle stratégie approuvée dans cette portée."
+  ],
+  "이 승인을 철회하고 복구 목록에서도 제외할까요?": [
+    "Withdraw this approval and also remove it from the recovery list?",
+    "要撤销此批准并从恢复列表中移除吗？",
+    "क्या इस स्वीकृति को वापस लेना और रिकवरी सूची से भी हटाना है?",
+    "¿Revocar esta aprobación y excluirla también de la lista de recuperación?",
+    "Révoquer cette approbation et l'exclure aussi de la liste de restauration ?"
+  ],
+  "이 모델과 목표에 전략을 지정할까요?": [
+    "Designate a strategy for this model and goal?",
+    "要为该模型和目标指定策略吗？",
+    "क्या इस मॉडल और लक्ष्य के लिए रणनीति निर्धारित करनी है?",
+    "¿Designar una estrategia para este modelo y objetivo?",
+    "Définir une stratégie pour ce modèle et cet objectif ?"
+  ],
+  "선택 정책을 해제할까요?": [
+    "Clear the selected policy?",
+    "要取消选择的策略吗？",
+    "क्या चयनित नीति हटानी है?",
+    "¿Desactivar la política seleccionada?",
+    "Annuler la politique sélectionnée ?"
+  ],
+  "진행 중인 실사용 비교는 종료됩니다.": [
+    "The ongoing real-world comparison will end.",
+    "进行中的实际使用比较将结束。",
+    "चल रही वास्तविक-उपयोग तुलना समाप्त हो जाएगी।",
+    "La comparación activa de uso real finalizará.",
+    "La comparaison en cours en usage réel sera arrêtée."
+  ],
+  "승인 전략 설정을 반영했습니다.": [
+    "Approved strategy settings applied.",
+    "已应用批准策略设置。",
+    "स्वीकृत रणनीति सेटिंग लागू की गई।",
+    "Se aplicó la configuración de estrategia aprobada.",
+    "Paramètres de stratégie approuvée appliqués."
+  ],
+  "실제 세션의 약": [
+    "Approx.",
+    "实际会话约",
+    "वास्तविक सत्रों का लगभग",
+    "Aprox. de sesión real",
+    "Environ"
+  ],
+  "%에": [
+    "%",
+    "%时",
+    "% में",
+    "% usar",
+    "% de"
+  ],
+  "전략을 사용할까요?": [
+    "Use strategy for actual sessions?",
+    "要使用策略吗？",
+    "रणनीति का उपयोग करें?",
+    "¿la estrategia?",
+    "utiliser la stratégie ?"
+  ],
+  "전략을 이 모델에 사용할까요?": [
+    "Use strategy for this model?",
+    "要对该模型使用策略吗？",
+    "क्या इस मॉडल में रणनीति का उपयोग करना है?",
+    "¿Usar la estrategia en este modelo?",
+    "Utiliser la stratégie pour ce modèle ?"
+  ],
+  "중단하고 기본 전략으로 돌아갈까요?": [
+    "Stop and return to the default strategy?",
+    "要停止并返回默认策略吗？",
+    "क्या रोककर डिफ़ॉल्ट रणनीति पर लौटना है?",
+    "¿Detener y volver a la estrategia básica?",
+    "Arrêter et revenir à la stratégie par défaut ?"
+  ],
+  "전략 선택 설정을 반영했습니다.": [
+    "Strategy selection settings applied.",
+    "已应用策略选择设置。",
+    "रणनीति चयन सेटिंग लागू की गई।",
+    "Se aplicó la configuración de selección de estrategia.",
+    "Paramètres de sélection de stratégie appliqués."
+  ],
+  "미확정": [
+    "Unconfirmed",
+    "未确定",
+    "अनिश्चित",
+    "No confirmado",
+    "Non confirmé"
+  ],
+  "완료 실험": [
+    "Completed experiments",
+    "已完成实验",
+    "पूर्ण प्रयोग",
+    "Experimento completado",
+    "Expériences terminées"
+  ],
+  "건 · 누적 추정 비용": [
+    "runs · Cumulative estimated cost",
+    "项 · 累计估算成本",
+    "मामले · संचयी अनुमानित लागत",
+    "casos · costo estimado acumulado",
+    "cas · coût estimé cumulé"
+  ],
+  "작업당 평균 절감": [
+    "Average savings per task",
+    "每任务平均节省",
+    "प्रति कार्य औसत बचत",
+    "Ahorro promedio por tarea",
+    "Économie moyenne par tâche"
+  ],
+  "토큰 /": [
+    "tokens /",
+    "令牌 /",
+    "टोकन /",
+    "tokens /",
+    "jetons /"
+  ],
+  "초": [
+    "sec",
+    "秒",
+    "सेकंड",
+    "segundos",
+    "s"
+  ],
+  "입력 단가 기준 참고값 $": [
+    "Reference value at input unit price $",
+    "按输入单价参考值 $",
+    "इनपुट दर आधार संदर्भ मान $",
+    "Valor de referencia según tarifa de entrada $",
+    "Valeur de référence au tarif d'entrée $"
+  ],
+  "예상 손익분기": [
+    "Estimated breakeven",
+    "预计盈亏平衡",
+    "अनुमानित ब्रेक-ईवन",
+    "Punto de equilibrio previsto",
+    "Seuil de rentabilité estimé"
+  ],
+  "건": [
+    "runs",
+    "项",
+    "मामले",
+    "casos",
+    "cas"
+  ],
+  "비용 비교는 실험 탭에서 기본 단가를 입력하세요.": [
+    "For cost comparison, enter the base unit price in the Experiments tab.",
+    "请在实验标签页输入成本比较的基准单价。",
+    "लागत तुलना के लिए प्रयोग टैब में डिफ़ॉल्ट दर दर्ज करें।",
+    "Introduce la tarifa básica en la pestaña de experimentos para comparar costos.",
+    "Pour la comparaison des coûts, saisissez le tarif de base dans l'onglet Expériences."
+  ],
+  "비교에는 이전·현재 각각 사용량이 기록된 완료 작업 5건이 필요합니다.": [
+    "Comparison requires 5 completed tasks with recorded usage for both previous and current.",
+    "比较需要前后各有用量记录的已完成任务 5 项。",
+    "तुलना के लिए पहले और वर्तमान, दोनों में उपयोग दर्ज वाले 5 पूर्ण कार्य आवश्यक हैं।",
+    "La comparación requiere 5 tareas completadas con uso registrado en anterior y actual.",
+    "La comparaison nécessite 5 tâches terminées avec des données d'utilisation enregistrées avant et après."
+  ],
+  "최근 선택": [
+    "Recent selection",
+    "最近选择",
+    "हालिया चयन",
+    "Selección reciente",
+    "Sélection récente"
+  ],
+  "세션 · 성공": [
+    "Sessions · Success",
+    "会话 · 成功",
+    "सत्र · सफल",
+    "sesiones · éxito",
+    "sessions · réussites"
+  ],
+  "· 미확인": [
+    "· Unconfirmed",
+    "· 未确认",
+    "· असत्यापित",
+    "· sin confirmar",
+    "· non vérifié"
+  ],
+  "· 취소": [
+    "· Canceled",
+    "· 取消",
+    "· रद्द",
+    "· cancelado",
+    "· annulé"
+  ],
+  "· 부분 완료": [
+    "· Partially completed",
+    "· 部分完成",
+    "· आंशिक पूर्ण",
+    "· parcialmente completado",
+    "· partiellement terminé"
+  ],
+  "토큰": [
+    "tokens",
+    "令牌",
+    "टोकन",
+    "tokens",
+    "jetons"
+  ],
+  "도구 오류": [
+    "Tool errors",
+    "工具错误",
+    "टूल त्रुटि",
+    "Error de herramienta",
+    "Erreur d'outil"
+  ],
+  "미완료": [
+    "Incomplete",
+    "未完成",
+    "अपूर्ण",
+    "Incompleto",
+    "Inachevé"
+  ],
+  "비교 당시:": [
+    "At comparison:",
+    "比较当时：",
+    "तुलना के समय:",
+    "En la comparación:",
+    "Lors de la comparaison :"
+  ],
+  "/ 적용 후 최근": [
+    "/ Recent after applying",
+    "/ 应用后最近",
+    "/ लागू होने के बाद हालिया",
+    "/ reciente tras aplicar",
+    "/ récent après application"
+  ],
+  "턴:": [
+    "turns:",
+    "轮次：",
+    "टर्न:",
+    "turnos:",
+    "tours :"
+  ],
+  "— 재검증하거나 기본값 복귀를 검토하세요.": [
+    "— Re-verify or consider reverting to default.",
+    "— 请重新验证或考虑恢复默认值。",
+    "— पुनः सत्यापन या डिफ़ॉल्ट पर लौटने की समीक्षा करें।",
+    "— Revisa una nueva verificación o volver al valor predeterminado.",
+    "— revérifiez ou envisagez un retour aux valeurs par défaut."
+  ],
+  "전략과 비교할 후보를 선택하세요.": [
+    "Select a candidate to compare with the strategy.",
+    "请选择要与策略比较的候选。",
+    "तुलना के लिए रणनीति और उम्मीदवार चुनें।",
+    "Selecciona candidatos para comparar con la estrategia.",
+    "Sélectionnez une stratégie et un candidat à comparer."
+  ],
+  "자동 관찰 동의와 서로 다른 승인 전략 두 개가 필요합니다.": [
+    "Requires auto-observation consent and two different approved strategies.",
+    "需要同意自动观察并有两个不同的已批准策略。",
+    "स्वचालित अवलोकन की सहमति और दो भिन्न स्वीकृत रणनीतियाँ आवश्यक हैं।",
+    "Se requiere consentimiento de observación automática y dos estrategias aprobadas distintas.",
+    "Le consentement à l'observation automatique et deux stratégies approuvées distinctes sont requis."
+  ],
+  "이전 버전 비교는 적용되지 않습니다.": [
+    "Previous-version comparison does not apply.",
+    "不适用于旧版本比较。",
+    "पिछले संस्करण की तुलना लागू नहीं है।",
+    "La comparación con versiones anteriores no se aplica.",
+    "La comparaison de versions précédentes ne s'applique pas."
+  ],
+  "중단 후 다시 시작하세요.": [
+    "Stop and restart.",
+    "请停止后重新开始。",
+    "रोककर फिर से शुरू करें।",
+    "Detén y vuelve a iniciar.",
+    "Arrêtez puis redémarrez."
+  ],
+  "새 비교를 시작하세요.": [
+    "Start a new comparison.",
+    "请开始新的比较。",
+    "नई तुलना शुरू करें।",
+    "Inicia una nueva comparación.",
+    "Démarrez une nouvelle comparaison."
+  ],
+  "중단됨 ·": [
+    "Stopped ·",
+    "已停止 ·",
+    "रोका गया ·",
+    "Detenido ·",
+    "Arrêté ·"
+  ],
+  "후보 전략 사용 중": [
+    "Candidate strategy in use",
+    "正在使用候选策略",
+    "उम्मीदवार रणनीति उपयोग में",
+    "Usando estrategia candidata",
+    "Stratégie candidate en cours d'utilisation"
+  ],
+  "근거 부족 · 기본 전략 사용 중": [
+    "Insufficient evidence · Default strategy in use",
+    "证据不足 · 正在使用默认策略",
+    "आधार अपर्याप्त · डिफ़ॉल्ट रणनीति उपयोग में",
+    "Evidencia insuficiente · usando estrategia básica",
+    "Preuves insuffisantes · stratégie par défaut en cours d'utilisation"
+  ],
+  "비교 중 · 후보": [
+    "Comparing · Candidate",
+    "比较中 · 候选",
+    "तुलना में · उम्मीदवार",
+    "En comparación · candidata",
+    "Comparaison en cours · candidat"
+  ],
+  "표본 수집 중": [
+    "Collecting samples",
+    "正在收集样本",
+    "नमूना संग्रह जारी",
+    "Recopilando muestras",
+    "Collecte d'échantillons"
+  ],
+  "확인 부족 또는 취소 편차로 판단 보류": [
+    "Decision deferred due to insufficient confirmation or cancellation variance",
+    "确认不足或取消偏差，暂缓判断",
+    "पुष्टि अपर्याप्त या रद्दीकरण विचलन से निर्णय स्थगित",
+    "Decisión en espera por falta de confirmación o desviación por cancelación",
+    "Décision suspendue faute de confirmation ou en raison d'écarts d'annulation"
+  ],
+  "전환 기준 충족": [
+    "Switch criteria met",
+    "满足切换标准",
+    "स्विच मानदंड पूरा",
+    "Criterio de cambio cumplido",
+    "Seuil de bascule atteint"
+  ],
+  "우위 불확실 또는 전환 기준 미달": [
+    "Advantage unclear or switch criteria not met",
+    "优势不确定或未达切换标准",
+    "श्रेष्ठता अनिश्चित या स्विच मानदंड अपूर्ण",
+    "Ventaja incierta o criterio de cambio no cumplido",
+    "Supériorité incertaine ou seuil de bascule non atteint"
+  ],
+  "후보 − 현재 성공률 차이의 95% 신뢰구간:": [
+    "95% confidence interval for candidate − current success rate difference:",
+    "候选 − 当前成功率差的 95% 置信区间：",
+    "उम्मीदवार − वर्तमान सफलता दर अंतर का 95% विश्वास अंतराल:",
+    "Intervalo de confianza del 95% para la diferencia de tasa de éxito candidata − actual:",
+    "Intervalle de confiance à 95 % de la différence de taux de réussite candidat − actuel :"
+  ],
+  "실패 유형 선택": [
+    "Select failure type",
+    "选择失败类型",
+    "विफलता प्रकार चुनें",
+    "Seleccionar tipo de fallo",
+    "Sélectionner un type d'échec"
+  ],
+  "미분류": [
+    "Unclassified",
+    "未分类",
+    "अवर्गीकृत",
+    "Sin clasificar",
+    "Non classé"
+  ],
+  "현재": [
+    "Current",
+    "当前",
+    "वर्तमान",
+    "Actual",
+    "Actuel"
+  ],
+  "· 자동 기록": [
+    "· Auto-recorded",
+    "· 自动记录",
+    "· स्वचालित अभिलेख",
+    "· registro automático",
+    "· enregistré automatiquement"
+  ],
+  "건 · 미확인": [
+    "runs · Unconfirmed",
+    "项 · 未确认",
+    "मामले · असत्यापित",
+    "casos · sin confirmar",
+    "cas · non vérifié"
+  ],
+  "/ 중앙값:": [
+    "/ median:",
+    "/ 中位数：",
+    "/ माध्यिका:",
+    "/ mediana:",
+    "/ médiane :"
+  ],
+  "토큰 ·": [
+    "tokens ·",
+    "令牌 ·",
+    "टोकन ·",
+    "tokens ·",
+    "jetons ·"
+  ],
+  "초 · 도구 결과": [
+    "sec · Tool results",
+    "秒 · 工具结果",
+    "सेकंड · टूल परिणाम",
+    "segundos · resultado de herramienta",
+    "s · résultat d'outil"
+  ],
+  "회": [
+    "times",
+    "次",
+    "बार",
+    "veces",
+    "fois"
+  ],
+  "/ 실행 오류": [
+    "/ Execution errors",
+    "/ 执行错误",
+    "/ निष्पादन त्रुटि",
+    "/ error de ejecución",
+    "/ erreur d'exécution"
+  ],
+  "· 토큰 한도": [
+    "· Token limit",
+    "· 令牌上限",
+    "· टोकन सीमा",
+    "· límite de tokens",
+    "· limite de jetons"
+  ],
+  "· 도구 오류": [
+    "· Tool error",
+    "· 工具错误",
+    "· टूल त्रुटि",
+    "· error de herramienta",
+    "· erreur d'outil"
+  ],
+  "· 이전": [
+    "· Previous",
+    "· 之前",
+    "· पिछला",
+    "· anterior",
+    "· précédent"
+  ],
+  "설정에서 관찰 또는 개선 제안 모드를 선택하세요.": [
+    "Select observation or improvement suggestion mode in Settings.",
+    "请在设置中选择观察或改进建议模式。",
+    "सेटिंग में अवलोकन या सुधार सुझाव मोड चुनें।",
+    "Selecciona el modo de observación o propuesta de mejora en la configuración.",
+    "Sélectionnez le mode observation ou suggestion d'amélioration dans les paramètres."
+  ],
+  "성공률이 10%p 이상 하락했습니다.": [
+    "Success rate dropped by 10%p or more.",
+    "成功率下降了 10%p 以上。",
+    "सफलता दर 10%p या अधिक गिरी है।",
+    "La tasa de éxito cayó 10%p o más.",
+    "Le taux de réussite a baissé de 10 %p ou plus."
+  ],
+  "토큰 중앙값이 30% 이상 증가했습니다.": [
+    "Median tokens increased by 30% or more.",
+    "令牌中位数增加了 30% 以上。",
+    "टोकन माध्यिका 30% या अधिक बढ़ी है।",
+    "La mediana de tokens aumentó 30% o más.",
+    "La médiane de jetons a augmenté de 30 % ou plus."
+  ],
+  "전략 복구를 검토하세요.": [
+    "Consider strategy recovery.",
+    "请考虑恢复策略。",
+    "रणनीति रिकवरी की समीक्षा करें।",
+    "Revisa la recuperación de la estrategia.",
+    "Envisagez une restauration de stratégie."
+  ],
+  "새 실험을 권장합니다.": [
+    "A new experiment is recommended.",
+    "建议进行新实验。",
+    "नया प्रयोग अनुशंसित है।",
+    "Se recomienda un nuevo experimento.",
+    "Nouvelle expérience recommandée."
+  ],
+  "재실험 제안:": [
+    "Re-experiment suggestion:",
+    "建议重新实验：",
+    "पुनः-प्रयोग सुझाव:",
+    "Propuesta de repetición:",
+    "Suggestion de nouvelle expérience :"
+  ],
+  "실험 탭에서 작업 모델을 입력하세요.": [
+    "Enter the task model in the Experiments tab.",
+    "请在实验标签页输入任务模型。",
+    "प्रयोग टैब में कार्य मॉडल दर्ज करें।",
+    "Introduce el modelo de tarea en la pestaña de experimentos.",
+    "Saisissez le modèle de tâche dans l'onglet Expériences."
+  ],
+  "DeepSeek 계정 · 진화 공정에서 벤치마크 실행": [
+    "DeepSeek account · Run benchmarks in evolution workflow",
+    "DeepSeek 账号 · 在进化工作流中运行基准测试",
+    "DeepSeek खाता · विकास वर्कफ़्लो में बेंचमार्क चलाएँ",
+    "Cuenta DeepSeek · ejecutar benchmark en flujo de evolución",
+    "Compte DeepSeek · benchmark dans le workflow d’évolution"
+  ],
+  "오프라인 연습": [
+    "Offline practice",
+    "离线练习",
+    "ऑफ़लाइन अभ्यास",
+    "Práctica sin conexión",
+    "Entraînement hors ligne"
+  ],
+  "설정에서 작업 모델을 입력하세요.": [
+    "Enter a working model in settings.",
+    "请在设置中输入工作模型。",
+    "सेटिंग्स में कार्य मॉडल दर्ज करें।",
+    "Introduce el modelo de trabajo en la configuración.",
+    "Saisissez le modèle de travail dans les paramètres."
+  ],
+  "예상 비용 상한 $": [
+    "Estimated cost cap $",
+    "预计成本上限 $",
+    "अनुमानित लागत सीमा $",
+    "Límite de costo estimado $",
+    "Plafond de coût estimé $"
+  ],
+  "비용 미확정": [
+    "Cost unconfirmed",
+    "成本未确定",
+    "लागत अनिश्चित",
+    "Costo no determinado",
+    "Coût incertain"
+  ],
+  "최대": [
+    "Max",
+    "最大",
+    "अधिकतम",
+    "Máximo",
+    "Maximum"
+  ],
+  "회 ·": [
+    "times ·",
+    "次 ·",
+    "बार ·",
+    "veces ·",
+    "fois ·"
+  ],
+  "유료 호출 없음": [
+    "No paid calls",
+    "无付费调用",
+    "कोई सशुल्क कॉल नहीं",
+    "Sin llamadas de pago",
+    "Aucun appel payant"
+  ],
+  "/ 현재 계획:": [
+    "/ Current plan:",
+    "/ 当前计划：",
+    "/ वर्तमान योजना:",
+    "/ plan actual:",
+    "/ Plan actuel :"
+  ],
+  "등록한 사례 없음": [
+    "No registered cases",
+    "未注册案例",
+    "कोई पंजीकृत केस नहीं",
+    "No hay casos registrados",
+    "Aucun cas enregistré"
+  ],
+  "등록하면 최종 후보를 가상 파일에서 추가 검증합니다.": [
+    "Once registered, final candidates are additionally verified in virtual files.",
+    "注册后将在虚拟文件中进一步验证最终候选。",
+    "पंजीकरण करने पर अंतिम उम्मीदवार की वर्चुअल फ़ाइल में अतिरिक्त जाँच होगी।",
+    "Al registrarlos, se validarán más los candidatos finales en archivos virtuales.",
+    "Une fois enregistré, les candidats finaux seront vérifiés dans des fichiers virtuels."
+  ],
+  "데스크톱 하네스 미감지 · 일반 실험만 가능합니다.": [
+    "Desktop harness not detected · general experiments only.",
+    "未检测到桌面 Harness · 仅可进行普通实验。",
+    "डेस्कटॉप हार्नेस नहीं मिला · केवल सामान्य प्रयोग संभव।",
+    "Harness de escritorio no detectado · solo experimentos generales.",
+    "Harnais de bureau non détecté · expériences standard uniquement."
+  ],
+  "복구 필요": [
+    "Recovery required",
+    "需要恢复",
+    "रिकवरी आवश्यक",
+    "Recuperación necesaria",
+    "Récupération requise"
+  ],
+  "· 변경": [
+    "· Changes",
+    "· 变更",
+    "· परिवर्तन",
+    "· cambios",
+    "· changer"
+  ],
+  "내장 지침": [
+    "Built-in instructions",
+    "内置指南",
+    "अंतर्निहित निर्देश",
+    "Instrucciones integradas",
+    "Instructions intégrées"
+  ],
+  "개": [
+    "items",
+    "个",
+    "पीस",
+    "unidades",
+    "élément(s)"
+  ],
+  "이번 버전에 포함된 지침 없음": [
+    "No instructions included in this version",
+    "此版本未包含指南",
+    "इस संस्करण में कोई निर्देश शामिल नहीं",
+    "No hay instrucciones incluidas en esta versión",
+    "Aucune instruction dans cette version"
+  ],
+  "관리 서버 실행 중": [
+    "Management server running",
+    "管理服务器运行中",
+    "प्रबंधन सर्वर चल रहा है",
+    "Servidor de administración en ejecución",
+    "Serveur de gestion en cours"
+  ],
+  "시간마다 기본 실험 · 실행 중이면 건너뜀": [
+    "Default experiments every hour · skipped if running",
+    "每小时默认实验 · 运行中则跳过",
+    "हर घंटे डिफ़ॉल्ट प्रयोग · चल रहा हो तो छोड़ दें",
+    "experimento básico cada hora · se omite si ya está en ejecución",
+    "Expérience par défaut toutes les heures · ignorée si déjà en cours"
+  ],
+  "예약 중단됨 · 다시 저장하면 시작합니다.": [
+    "Schedule paused · saving again will start it.",
+    "定时已停止 · 重新保存即可开始。",
+    "शेड्यूल रुका हुआ · फिर से सहेजने पर शुरू होगा।",
+    "Programación detenida · se iniciará al guardar de nuevo.",
+    "Planification arrêtée · enregistrez à nouveau pour la démarrer."
+  ],
+  "실험 기록 선택": [
+    "Select experiment record",
+    "选择实验记录",
+    "प्रयोग रिकॉर्ड चुनें",
+    "Seleccionar registro de experimento",
+    "Sélectionner un historique d’expérience"
+  ],
+  "공정 경쟁 열기": [
+    "Open workflow competition",
+    "打开工作流竞争",
+    "वर्कफ़्लो प्रतिस्पर्धा खोलें",
+    "Abrir competencia de flujo",
+    "Ouvrir la compétition de workflow"
+  ],
+  "계정 · 하네스에서 /breeder 필요": [
+    "Account · requires /breeder in harness",
+    "账号 · 需在 Harness 中使用 /breeder",
+    "खाता · हार्नेस में /breeder आवश्यक",
+    "Cuenta · se requiere /breeder en el harness",
+    "Compte · /breeder requis dans le harnais"
+  ],
+  "작업 모델을 입력하세요.": [
+    "Enter a working model.",
+    "请输入工作模型。",
+    "कार्य मॉडल दर्ज करें।",
+    "Introduce el modelo de trabajo.",
+    "Saisissez le modèle de travail."
+  ],
+  "가상 프로젝트의 지시문, 예시, 파일과 테스트 출력을 작업 모델에 전송할까요? 민감한 정보가 없는지 확인하세요.": [
+    "Send virtual project instructions, examples, files, and test output to the working model? Ensure no sensitive information is included.",
+    "是否将虚拟项目的指令、示例、文件和测试输出发送给工作模型？请确认不含敏感信息。",
+    "वर्चुअल प्रोजेक्ट के निर्देश, उदाहरण, फ़ाइलें और परीक्षण आउटपुट कार्य मॉडल को भेजें? संवेदनशील जानकारी न हो, यह जाँचें।",
+    "¿Enviar al modelo de trabajo las instrucciones, ejemplos, archivos y salidas de prueba del proyecto virtual? Comprueba que no haya información sensible.",
+    "Envoyer les instructions, exemples, fichiers et sorties de test du projet virtuel au modèle de travail ? Vérifiez l’absence d’informations sensibles."
+  ],
+  "하네스 검증:": [
+    "Harness verification:",
+    "Harness 验证：",
+    "हार्नेस सत्यापन:",
+    "Validación del harness:",
+    "Vérification du harnais :"
+  ],
+  "금액 상한 없음": [
+    "No amount cap",
+    "无金额上限",
+    "कोई राशि सीमा नहीं",
+    "Sin límite de importe",
+    "Aucun plafond de montant"
+  ],
+  "유료 API를 최대": [
+    "Call paid API up to",
+    "最多调用付费 API",
+    "सशुल्क API अधिकतम",
+    "¿Llamar a la API de pago como máximo",
+    "Appeler l’API payante au maximum"
+  ],
+  "회 호출할까요?": [
+    "times?",
+    "次吗？",
+    "बार कॉल करें?",
+    "veces?",
+    "fois ?"
+  ],
+  "전략을 적용할까요?": [
+    "Apply strategy?",
+    "应用策略吗？",
+    "रणनीति लागू करें?",
+    "¿Aplicar la estrategia?",
+    "Appliquer la stratégie ?"
+  ],
+  "전략을 적용했습니다.": [
+    "Applied strategy.",
+    "已应用策略。",
+    "रणनीति लागू कर दी गई।",
+    "Estrategia aplicada.",
+    "Stratégie appliquée."
+  ],
+  "전략으로 복구할까요?": [
+    "Recover with strategy?",
+    "用策略恢复吗？",
+    "रणनीति से रिकवरी करें?",
+    "¿Recuperar con la estrategia?",
+    "Récupérer avec la stratégie ?"
+  ],
+  "전략을 복구했습니다.": [
+    "Recovered strategy.",
+    "已用策略恢复。",
+    "रणनीति से रिकवरी हो गई।",
+    "Estrategia recuperada.",
+    "Stratégie restaurée."
+  ],
+  "기존 기록에 결과를 반영했습니다.": [
+    "Reflected results in existing record.",
+    "已将结果写入现有记录。",
+    "मौजूदा रिकॉर्ड में परिणाम दर्ज किया गया।",
+    "Resultados reflejados en el registro existente.",
+    "Résultats reflétés dans l’historique existant."
+  ],
+  "설정을 저장했습니다.": [
+    "Saved settings.",
+    "已保存设置。",
+    "सेटिंग्स सहेजी गईं।",
+    "Configuración guardada.",
+    "Paramètres enregistrés."
+  ],
+  "작업 결과를 기록했습니다.": [
+    "Recorded work result.",
+    "已记录工作结果。",
+    "कार्य परिणाम दर्ज किया गया।",
+    "Resultado de trabajo registrado.",
+    "Résultat de travail enregistré."
+  ],
+  "모든": [
+    "All",
+    "所有",
+    "सभी",
+    "Todos",
+    "Tous"
+  ],
+  "일이 지난": [
+    "days old",
+    "天前的",
+    "दिन पुराने",
+    "días transcurridos",
+    "jours écoulés"
+  ],
+  "성과 기록을 삭제할까요? 복구할 수 없습니다.": [
+    "Delete performance records? This cannot be undone.",
+    "是否删除绩效记录？无法恢复。",
+    "प्रदर्शन रिकॉर्ड हटाएँ? इसे वापस नहीं लाया जा सकता।",
+    "¿Eliminar registros de rendimiento? No se puede deshacer.",
+    "Supprimer les historiques de performance ? Action irréversible."
+  ],
+  "성과 기록을 정리했습니다.": [
+    "Cleaned up performance records.",
+    "已清理绩效记录。",
+    "प्रदर्शन रिकॉर्ड साफ़ किए गए।",
+    "Registros de rendimiento depurados.",
+    "Historiques de performance nettoyés."
+  ],
+  "128KB 이하의 JSON 파일을 선택하세요.": [
+    "Select a JSON file of 128KB or less.",
+    "请选择 128KB 以下的 JSON 文件。",
+    "128KB या कम की JSON फ़ाइल चुनें।",
+    "Selecciona un archivo JSON de 128KB o menos.",
+    "Choisissez un fichier JSON de 128 KB maximum."
+  ],
+  "건을 추가할까요? 파일 내 탐색용": [
+    "Add items? File navigation",
+    "添加 条吗？文件内浏览用",
+    "केस जोड़ें? फ़ाइल में खोज हेतु",
+    "¿Añadir casos? Navegación dentro del archivo",
+    "Ajouter des cas ? Exploration dans le fichier"
+  ],
+  "건은 전략 제안에 실패 통계를 사용합니다.": [
+    "items use failure statistics for strategy proposals.",
+    "条使用失败统计进行策略建议。",
+    "केस रणनीति प्रस्ताव के लिए विफलता आँकड़े उपयोग करते हैं।",
+    "casos usan estadísticas de fallo para propuestas de estrategia.",
+    "cas utilisez les statistiques d’échec pour la proposition de stratégie."
+  ],
+  "프로젝트 사례를 저장했습니다.": [
+    "Saved project case.",
+    "已保存项目案例。",
+    "प्रोजेक्ट केस सहेजा गया।",
+    "Casos del proyecto guardados.",
+    "Cas de projet enregistré."
+  ],
+  "서버 연결 끊김": [
+    "Server connection lost",
+    "服务器连接中断",
+    "सर्वर कनेक्शन टूट गया",
+    "Conexión al servidor perdida",
+    "Connexion serveur interrompue"
+  ],
+  "유효한 Breeder 비교 패키지를 선택하세요.": [
+    "Select a valid Breeder comparison package.",
+    "请选择有效的 Breeder 对比包。",
+    "मान्य Breeder तुलना पैकेज चुनें।",
+    "Selecciona un paquete de comparación Breeder válido.",
+    "Choisissez un package de comparaison Breeder valide."
+  ],
+  "개별 결과와 요약이 일치하지 않습니다.": [
+    "Individual results and summary do not match.",
+    "单项结果与汇总不一致。",
+    "व्यक्तिगत परिणाम और सारांश मेल नहीं खाते।",
+    "Los resultados individuales y el resumen no coinciden.",
+    "Les résultats individuels ne correspondent pas au résumé."
+  ],
+  "검증 조건 일치 · 비교 실험은 참고용입니다.": [
+    "Verification conditions match · comparison experiments are for reference only.",
+    "验证条件一致 · 对比实验仅供参考。",
+    "सत्यापन शर्तें मेल खाती हैं · तुलनात्मक प्रयोग केवल संदर्भ हैं।",
+    "Condiciones de validación coinciden · la comparación es solo informativa.",
+    "Conditions de vérification identiques · les expériences comparatives servent de référence."
+  ],
+  "검증 조건이 다르거나 이전 형식입니다. 성능 차이를 버전 변경의 효과로 볼 수 없습니다.": [
+    "Verification conditions differ or format is older. Performance differences cannot be attributed to version changes.",
+    "验证条件不同或为旧格式。性能差异不能视为版本变更的效果。",
+    "सत्यापन शर्तें भिन्न हैं या पुराना प्रारूप है। प्रदर्शन अंतर को संस्करण परिवर्तन का प्रभाव नहीं माना जा सकता।",
+    "Las condiciones de validación difieren o el formato es antiguo. La diferencia de rendimiento no puede atribuirse al cambio de versión.",
+    "Conditions de vérification différentes ou format ancien. Les écarts de performance ne peuvent pas être attribués au changement de version."
+  ],
+  "비교": [
+    "Compare",
+    "对比",
+    "तुलना",
+    "Comparación",
+    "Comparaison"
+  ],
+  "2MB 이하의 비교 패키지를 선택하세요.": [
+    "Select a comparison package of 2MB or less.",
+    "请选择 2MB 以下的对比包。",
+    "2MB या कम का तुलना पैकेज चुनें।",
+    "Selecciona un paquete de comparación de 2MB o menos.",
+    "Choisissez un package de comparaison de 2 MB maximum."
+  ],
+  "외부 파일 ·": [
+    "External file ·",
+    "外部文件 ·",
+    "बाहरी फ़ाइल ·",
+    "Archivo externo ·",
+    "Fichier externe ·"
+  ],
+  "다른 기록 선택": [
+    "Select another record",
+    "选择其他记录",
+    "दूसरा रिकॉर्ड चुनें",
+    "Seleccionar otro registro",
+    "Choisir un autre historique"
+  ],
+  "이전 대비": [
+    "Compared to previous",
+    "相比之前",
+    "पिछले की तुलना में",
+    "Frente al anterior",
+    "Par rapport au précédent"
+  ],
+  "비교할 확인 기록 부족": [
+    "Insufficient confirmation records to compare",
+    "可对比的确认记录不足",
+    "तुलना हेतु सत्यापन रिकॉर्ड अपर्याप्त",
+    "Faltan registros de verificación para comparar",
+    "Historique de vérification insuffisant pour comparer"
+  ],
+  "실험 진행 중": [
+    "Experiment in progress",
+    "实验进行中",
+    "प्रयोग चल रहा है",
+    "Experimento en curso",
+    "Expérience en cours"
+  ],
+  "전략 탭에서 복구하세요.": [
+    "Recover in the Strategy tab.",
+    "请在策略标签中恢复。",
+    "रणनीति टैब में रिकवरी करें।",
+    "Recupera en la pestaña de estrategia.",
+    "Récupérez dans l’onglet Stratégie."
+  ],
+  "미확인 결과": [
+    "Unconfirmed results",
+    "未确认结果",
+    "अप्रमाणित परिणाम",
+    "Resultado sin confirmar",
+    "Résultats non vérifiés"
+  ],
+  "건을 확인하세요.": [
+    "Check items.",
+    "请确认 条。",
+    "केस की जाँच करें।",
+    "Revisa los casos.",
+    "cas à vérifier."
+  ],
+  "재실험 제안을 검토하세요.": [
+    "Review re-experiment proposals.",
+    "请审阅重新实验建议。",
+    "पुनः प्रयोग प्रस्ताव की समीक्षा करें।",
+    "Revisa la propuesta de repetición del experimento.",
+    "Examinez les propositions de nouvelle expérience."
+  ],
+  "전략 탭에서 검증 결과를 확인하세요.": [
+    "Check verification results in the Strategy tab.",
+    "请在策略标签中查看验证结果。",
+    "रणनीति टैब में सत्यापन परिणाम देखें।",
+    "Consulta los resultados de validación en la pestaña de estrategia.",
+    "Consultez les résultats de vérification dans l’onglet Stratégie."
+  ],
+  "실험을 시작하세요.": [
+    "Start an experiment.",
+    "请开始实验。",
+    "प्रयोग शुरू करें।",
+    "Inicia el experimento.",
+    "Démarrez une expérience."
+  ],
+  "기존 지침": [
+    "Existing instructions",
+    "现有指南",
+    "मौजूदा निर्देश",
+    "Instrucciones existentes",
+    "Instructions existantes"
+  ],
+  "선발 지침": [
+    "Selection instructions",
+    "选拔指南",
+    "चयन निर्देश",
+    "Instrucciones de selección",
+    "Instructions de sélection"
+  ],
+  "공정만": [
+    "Workflow only",
+    "仅工作流",
+    "केवल वर्कफ़्लो",
+    "Solo flujo",
+    "Workflow uniquement"
+  ],
+  "전체 조합": [
+    "All combinations",
+    "全部组合",
+    "सभी संयोजन",
+    "Combinación completa",
+    "Toutes les combinaisons"
+  ],
+  "비교 기본": [
+    "Comparison default",
+    "对比默认",
+    "तुलना डिफ़ॉल्ट",
+    "Comparación básica",
+    "Base de comparaison"
+  ],
+  "비교 전체": [
+    "Comparison all",
+    "对比全部",
+    "तुलना सभी",
+    "Comparación completa",
+    "Comparaison complète"
+  ],
+  "반복 샘플": [
+    "Repeat samples",
+    "重复样本",
+    "दोहराव नमूने",
+    "Muestras repetidas",
+    "Échantillons répétés"
+  ],
+  "무작위 후보": [
+    "Random candidates",
+    "随机候选",
+    "यादृच्छिक उम्मीदवार",
+    "Candidato aleatorio",
+    "Candidats aléatoires"
+  ],
+  "단일 검토": [
+    "Single review",
+    "单次审阅",
+    "एकल समीक्षा",
+    "Revisión única",
+    "Examen unique"
+  ],
+  "계정 모델 확인 중": [
+    "Checking account models",
+    "正在检查账号模型",
+    "खाता मॉडल की जाँच हो रही है",
+    "Comprobando modelos de la cuenta",
+    "Vérification des modèles du compte"
+  ],
+  "사용 가능한 모델이 없어요. 하네스 로그인 상태를 확인하세요.": [
+    "No models available. Check harness login status.",
+    "没有可用模型。请检查 Harness 登录状态。",
+    "कोई उपलब्ध मॉडल नहीं। हार्नेस लॉगिन स्थिति जाँचें।",
+    "No hay modelos disponibles. Comprueba el estado de inicio de sesión del harness.",
+    "Aucun modèle disponible. Vérifiez la connexion au harnais."
+  ],
+  "DeepSeek 계정 연결 · 모델": [
+    "Connect DeepSeek account · Models",
+    "连接 DeepSeek 账号 · 模型",
+    "DeepSeek खाता कनेक्ट · मॉडल",
+    "Cuenta DeepSeek conectada · modelos",
+    "Connexion au compte DeepSeek · modèles"
+  ],
+  "중지 요청됨": [
+    "Stop requested",
+    "已请求停止",
+    "रोकने का अनुरोध किया गया",
+    "Detención solicitada",
+    "Arrêt demandé"
+  ],
+  "중간 검증 실패": [
+    "Intermediate validation failed",
+    "中间验证失败",
+    "मध्यवर्ती सत्यापन विफल",
+    "Fallo de validación intermedia",
+    "Échec de validation intermédiaire"
+  ],
+  "경쟁 완료": [
+    "Competition complete",
+    "竞争完成",
+    "प्रतिस्पर्धा पूर्ण",
+    "Competencia completada",
+    "Compétition terminée"
+  ],
+  "유형별": [
+    "By type",
+    "按类型",
+    "प्रकार के अनुसार",
+    "Por tipo",
+    "Par type"
+  ],
+  "계정 Flash": [
+    "Account Flash",
+    "账户 Flash",
+    "खाता Flash",
+    "Cuenta Flash",
+    "Compte Flash"
+  ],
+  "deepseek-flash · 100만 토큰당 입력 $0.30, 출력 $1.20": [
+    "deepseek-flash · $0.30 input, $1.20 output per 1M tokens",
+    "deepseek-flash · 每百万 token 输入 $0.30，输出 $1.20",
+    "deepseek-flash · प्रति 100万 टोकन इनपुट $0.30, आउटपुट $1.20",
+    "deepseek-flash · entrada $0.30, salida $1.20 por millón de tokens",
+    "deepseek-flash · 1 M de tokens : entrée $0.30, sortie $1.20"
+  ],
+  "· 탐색, 중간 검증, 독립 평가 과제 필수": [
+    "· Exploration, intermediate validation, and independent evaluation tasks required",
+    "· 探索、中间验证、独立评估任务必需",
+    "· खोज, मध्यवर्ती सत्यापन, स्वतंत्र मूल्यांकन कार्य अनिवार्य",
+    "· Exploración, validación intermedia y evaluación independiente obligatorias",
+    "· Exploration, validation intermédiaire et évaluation indépendante obligatoires"
+  ],
+  "· 후보 16개, 30과제 × 5개 공정 × 2회": [
+    "· 16 candidates, 30 tasks × 5 workflows × 2 runs",
+    "· 候选 16 个，30 任务 × 5 个流程 × 2 次",
+    "· 16 उम्मीदवार, 30 कार्य × 5 वर्कफ़्लो × 2 बार",
+    "· 16 candidatos, 30 tareas × 5 flujos × 2 veces",
+    "· 16 candidats, 30 tâches × 5 flux × 2 fois"
+  ],
+  "· 조건 51개 · 최대": [
+    "· 51 conditions · max",
+    "· 条件 51 个 · 最大",
+    "· 51 शर्तें · अधिकतम",
+    "· 51 condiciones · máximo",
+    "· 51 conditions · max"
+  ],
+  "세대 탐색 최대": [
+    "Generation exploration max",
+    "代际探索最大",
+    "पीढ़ी खोज अधिकतम",
+    "Generaciones de exploración máximo",
+    "Exploration générationnelle max"
+  ],
+  "건 · 중간 검증 8건 · 검사 생성": [
+    "· intermediate validation: 8 · test generation",
+    "条 · 中间验证 8 条 · 检查生成",
+    "मामले · मध्यवर्ती सत्यापन 8 मामले · जाँच निर्माण",
+    "registros · 8 validaciones intermedias · generación de pruebas",
+    "cas · 8 validations intermédiaires · génération de tests"
+  ],
+  "회 · 독립 30과제 × 4회 ·": [
+    "runs · independent: 30 tasks × 4 runs ·",
+    "次 · 独立 30 任务 × 4 次 ·",
+    "बार · स्वतंत्र 30 कार्य × 4 बार ·",
+    "veces · 30 tareas independientes × 4 veces ·",
+    "fois · 30 tâches indépendantes × 4 ·"
+  ],
+  "선택 정책 실행": [
+    "Selection policy execution",
+    "执行选择策略",
+    "चयन नीति निष्पादन",
+    "Ejecutar política de selección",
+    "Exécution de la politique de sélection"
+  ],
+  "첫 풀이 공유": [
+    "Share first attempt",
+    "共享首次解答",
+    "पहला समाधान साझा",
+    "Compartir primera solución",
+    "Partage de la première solution"
+  ],
+  "· 배포 제외": [
+    "· excluded from deployment",
+    "· 不部署",
+    "· डिप्लॉयमेंट से बाहर",
+    "· Excluir de despliegue",
+    "· Exclu du déploiement"
+  ],
+  "계정 모드로 전환하세요.": [
+    "Switch to account mode.",
+    "请切换到账户模式。",
+    "खाता मोड पर स्विच करें।",
+    "Cambie al modo de cuenta.",
+    "Passez en mode compte."
+  ],
+  "API 키 모드로 전환하세요.": [
+    "Switch to API key mode.",
+    "请切换到 API 密钥模式。",
+    "API कुंजी मोड पर स्विच करें।",
+    "Cambie al modo de clave API.",
+    "Passez en mode clé API."
+  ],
+  "저장된 계정 모델을 사용할 수 없어요.": [
+    "Saved account model is unavailable.",
+    "无法使用已保存的账户模型。",
+    "सहेजा गया खाता मॉडल उपलब्ध नहीं है।",
+    "No se puede usar el modelo de cuenta guardado.",
+    "Impossible d'utiliser le modèle de compte enregistré."
+  ],
+  "완료": [
+    "Complete",
+    "完成",
+    "पूर्ण",
+    "Completado",
+    "Terminé"
+  ],
+  "건 · 남은 요청": [
+    "· remaining requests",
+    "条 · 剩余请求",
+    "मामले · शेष अनुरोध",
+    "registros · solicitudes restantes",
+    "cas · requêtes restantes"
+  ],
+  "· 잔여 USD": [
+    "· remaining USD",
+    "· 剩余 USD",
+    "· शेष USD",
+    "· USD restante",
+    "· USD restants"
+  ],
+  "이미 등록된 사례입니다.": [
+    "This case is already registered.",
+    "该案例已注册。",
+    "यह पहले से पंजीकृत मामला है।",
+    "Ya es un caso registrado.",
+    "Ce cas est déjà enregistré."
+  ],
+  "파일과 정답을 로컬 탐색 사례에 저장할까요? 향후 실험에 사용됩니다.": [
+    "Save the file and answer to local exploration cases? They will be used in future experiments.",
+    "要将文件和答案保存到本地探索案例吗？将用于后续实验。",
+    "फ़ाइल और उत्तर को स्थानीय खोज मामले में सहेजें? भविष्य के प्रयोगों में उपयोग होगा।",
+    "¿Guardar el archivo y la respuesta en casos locales de exploración? Se usarán en experimentos futuros.",
+    "Enregistrer le fichier et la réponse dans les cas d'exploration locaux ? Utilisés pour les expériences futures."
+  ],
+  "탐색 사례를 저장했어요. 배포 전 다시 검증하세요.": [
+    "Exploration case saved. Re-validate before deployment.",
+    "已保存探索案例。请在部署前重新验证。",
+    "खोज मामला सहेजा गया। डिप्लॉयमेंट से पहले पुनः सत्यापित करें।",
+    "Casos de exploración guardados. Vuelva a validar antes del despliegue.",
+    "Cas d'exploration enregistré. Revalidez avant déploiement."
+  ],
+  "공정 선택": [
+    "Workflow selection",
+    "流程选择",
+    "वर्कफ़्लो चयन",
+    "Selección de flujo",
+    "Sélection du flux"
+  ],
+  "검증된 기록 없음": [
+    "No validated records",
+    "无已验证记录",
+    "सत्यापित रिकॉर्ड नहीं",
+    "Sin registros validados",
+    "Aucun enregistrement validé"
+  ],
+  "· 하네스": [
+    "· harness",
+    "· 测试框架",
+    "· हार्नेस",
+    "· Arnés",
+    "· Harnais"
+  ],
+  "감지": [
+    "Detected",
+    "已检测",
+    "पहचाना गया",
+    "Detección",
+    "Détecté"
+  ],
+  "미감지": [
+    "Not detected",
+    "未检测",
+    "नहीं पहचाना गया",
+    "Sin detección",
+    "Non détecté"
+  ],
+  "· 프로젝트 키": [
+    "· project key",
+    "· 项目密钥",
+    "· प्रोजेक्ट कुंजी",
+    "· Clave del proyecto",
+    "· Clé de projet"
+  ],
+  "중간 탈락 ·": [
+    "Intermediate elimination ·",
+    "中间淘汰 ·",
+    "मध्यवर्ती बाहर ·",
+    "Eliminación intermedia ·",
+    "Éliminé en intermédiaire ·"
+  ],
+  "정책 재검증 ·": [
+    "Policy re-validation ·",
+    "策略重新验证 ·",
+    "नीति पुनः सत्यापन ·",
+    "Revalidación de política ·",
+    "Revalidation de la politique ·"
+  ],
+  "진단 ·": [
+    "Diagnostics ·",
+    "诊断 ·",
+    "निदान ·",
+    "Diagnóstico ·",
+    "Diagnostic ·"
+  ],
+  "저장된 기록 없음": [
+    "No saved records",
+    "无已保存记录",
+    "सहेजा गया रिकॉर्ड नहीं",
+    "Sin registros guardados",
+    "Aucun enregistrement"
+  ],
+  "% 적용": [
+    "% applied",
+    "% 应用",
+    "% लागू",
+    "% aplicado",
+    "% appliqué"
+  ],
+  "적용 중인 공정 없음": [
+    "No workflow currently applied",
+    "未应用流程",
+    "कोई सक्रिय वर्कफ़्लो नहीं",
+    "Sin flujo activo",
+    "Aucun flux appliqué"
+  ],
+  "· 재평가 권장 ·": [
+    "· re-evaluation recommended ·",
+    "· 建议重新评估 ·",
+    "· पुनर्मूल्यांकन अनुशंसित ·",
+    "· Reevaluación recomendada ·",
+    "· Réévaluation recommandée ·"
+  ],
+  "· 재검증 필요 ·": [
+    "· re-validation required ·",
+    "· 需要重新验证 ·",
+    "· पुनः सत्यापन आवश्यक ·",
+    "· Revalidación necesaria ·",
+    "· Revalidation requise ·"
+  ],
+  "첫 후보 대비 퇴행 · 선발 후보": [
+    "Regression vs. first candidate · selected candidate",
+    "相对首个候选退步 · 入选候选",
+    "पहले उम्मीदवार की तुलना में गिरावट · चयनित उम्मीदवार",
+    "Regresión frente al primer candidato · candidato seleccionado",
+    "Régression vs premier candidat · candidat sélectionné"
+  ],
+  "· 경쟁력 유지 후보": [
+    "· candidate maintaining competitiveness",
+    "· 保持竞争力候选",
+    "· प्रतिस्पर्धात्मकता बनाए रखने वाला उम्मीदवार",
+    "· Candidato competitivo",
+    "· Candidat compétitif maintenu"
+  ],
+  "후보": [
+    "candidate",
+    "候选",
+    "उम्मीदवार",
+    "candidatos",
+    "candidat"
+  ],
+  "의": [
+    "of",
+    "的",
+    "का",
+    "de",
+    "de"
+  ],
+  "번 경로": [
+    "th path",
+    "号路径",
+    "मार्ग",
+    "ruta n.º",
+    "chemin"
+  ],
+  "· 퇴행": [
+    "· regression",
+    "· 退步",
+    "· गिरावट",
+    "· Regresión",
+    "· régression"
+  ],
+  "(중간 집계)": [
+    "(intermediate total)",
+    "（中间汇总）",
+    "(मध्यवर्ती गणना)",
+    "(recuento intermedio)",
+    "(total intermédiaire)"
+  ],
+  "· 교배": [
+    "· crossbreeding",
+    "· 杂交",
+    "· क्रॉसओवर",
+    "· Cruce",
+    "· croisement"
+  ],
+  "균형 · 최고 성공률 대비": [
+    "Balanced · within",
+    "均衡 · 相对最高成功率",
+    "संतुलित · सर्वोच्च सफलता दर की तुलना में",
+    "Equilibrado · respecto al mejor índice de éxito",
+    "Équilibré · vs meilleur taux de réussite"
+  ],
+  "%p 이내": [
+    "%p of best success rate",
+    "%p 以内",
+    "%p के भीतर",
+    "%p en margen",
+    "%p d'écart max"
+  ],
+  "절약 · 최소 성공률": [
+    "Savings · minimum success rate",
+    "节省 · 最低成功率",
+    "बचत · न्यूनतम सफलता दर",
+    "Ahorro · índice de éxito mínimo",
+    "Économe · taux de réussite min"
+  ],
+  "전체 공유": [
+    "Share all",
+    "全部共享",
+    "पूर्ण साझा",
+    "Compartir todo",
+    "Partage global"
+  ],
+  "개 역할 합계": [
+    "total across roles",
+    "个角色合计",
+    "भूमिकाओं का कुल",
+    "total por rol",
+    "Total par rôle"
+  ],
+  "· 요청": [
+    "· requests",
+    "· 请求",
+    "· अनुरोध",
+    "· Solicitudes",
+    "· requêtes"
+  ],
+  "· 추정 비용": [
+    "· estimated cost",
+    "· 预估费用",
+    "· अनुमानित लागत",
+    "· Coste estimado",
+    "· coût estimé"
+  ],
+  "· 최대": [
+    "· max",
+    "· 最大",
+    "· अधिकतम",
+    "· Máximo",
+    "· max"
+  ],
+  "DeepSeek 계정 사용량 차감 가능 · API 키 전환 없음": [
+    "DeepSeek account usage deductible · no API key switch",
+    "可扣除 DeepSeek 账户用量 · 无需切换 API 密钥",
+    "DeepSeek खाता उपयोग में कटौती संभव · API कुंजी स्विच नहीं",
+    "Se puede descontar del uso de cuenta DeepSeek · sin cambio a clave API",
+    "Déduction de l'usage du compte DeepSeek possible · sans changement de clé API"
+  ],
+  "추정 상한": [
+    "Estimated upper bound",
+    "预估上限",
+    "अनुमानित सीमा",
+    "Límite estimado",
+    "Plafond estimé"
+  ],
+  "예상 요청": [
+    "Expected requests",
+    "预计请求",
+    "अपेक्षित अनुरोध",
+    "Solicitudes previstas",
+    "Requêtes prévues"
+  ],
+  "· 수정 횟수에 따라 중단될 수 있어요.": [
+    "· may stop depending on number of edits.",
+    "· 可能根据修改次数中止。",
+    "· संशोधनों की संख्या के अनुसार रुक सकता है।",
+    "· Puede interrumpirse según el número de correcciones.",
+    "· peut s'arrêter selon le nombre de révisions."
+  ],
+  "재개 전 누적": [
+    "Cumulative before resume",
+    "恢复前累计",
+    "पुनः आरंभ से पहले संचित",
+    "Acumulado antes de reanudar",
+    "Cumul avant reprise"
+  ],
+  "탐색": [
+    "Exploration",
+    "探索",
+    "खोज",
+    "Exploración",
+    "Exploration"
+  ],
+  "중간 검증": [
+    "Intermediate validation",
+    "中间验证",
+    "मध्यवर्ती सत्यापन",
+    "Validación intermedia",
+    "Validation intermédiaire"
+  ],
+  "통과 · 성공당": [
+    "passed · per success",
+    "通过 · 每次成功",
+    "उत्तीर्ण · प्रति सफलता",
+    "Aprobado · por éxito",
+    "Réussi · par succès"
+  ],
+  "· 성공당 $": [
+    "· $ per success",
+    "· 每次成功 $",
+    "· प्रति सफलता $",
+    "· $ por éxito",
+    "· $ par succès"
+  ],
+  "재검증 통과 · 적용 승인 필요": [
+    "Re-validation passed · application approval required",
+    "重新验证通过 · 需批准应用",
+    "पुनः सत्यापन उत्तीर्ण · लागू करने की स्वीकृति आवश्यक",
+    "Revalidación aprobada · aprobación de aplicación necesaria",
+    "Revalidation réussie · approbation d'application requise"
+  ],
+  "재검증 미통과": [
+    "Re-validation failed",
+    "重新验证未通过",
+    "पुनः सत्यापन विफल",
+    "Revalidación no aprobada",
+    "Revalidation échouée"
+  ],
+  "기존 공정": [
+    "Existing workflow",
+    "现有流程",
+    "मौजूदा वर्कफ़्लो",
+    "Flujo existente",
+    "Flux existant"
+  ],
+  "프로젝트 정책": [
+    "Project policy",
+    "项目策略",
+    "प्रोजेक्ट नीति",
+    "Política del proyecto",
+    "Politique du projet"
+  ],
+  "개선": [
+    "improvement",
+    "改进",
+    "सुधार",
+    "Mejora",
+    "Amélioration"
+  ],
+  "건 · 퇴행": [
+    "· regressions",
+    "条 · 退步",
+    "मामले · गिरावट",
+    "registros · regresión",
+    "cas · régression"
+  ],
+  "건 · 통과 조건은 개선 5건 이상, 퇴행 0건": [
+    "· pass condition: 5+ improvements, 0 regressions",
+    "条 · 通过条件为改进 5 条以上、退步 0 条",
+    "मामले · उत्तीर्ण शर्त: सुधार 5+ मामले, गिरावट 0 मामले",
+    "registros · condición de aprobación: 5 o más mejoras, 0 regresiones",
+    "cas · condition de réussite : au moins 5 améliorations, 0 régression"
+  ],
+  "원본": [
+    "original",
+    "原始",
+    "मूल",
+    "Original",
+    "Original"
+  ],
+  "오프라인 · 현재 파일 검증": [
+    "Offline · current file validation",
+    "离线 · 当前文件验证",
+    "ऑफ़लाइन · वर्तमान फ़ाइल सत्यापन",
+    "Sin conexión · validación actual del archivo",
+    "Hors ligne · validation du fichier actuel"
+  ],
+  "· 비활성 패키지 · 배포 제외": [
+    "· inactive package · excluded from deployment",
+    "· 已禁用包 · 不部署",
+    "· निष्क्रिय पैकेज · डिप्लॉयमेंट से बाहर",
+    "· Paquete desactivado · excluir de despliegue",
+    "· paquet inactif · exclu du déploiement"
+  ],
+  "건 · 중간 검증": [
+    "· intermediate validation",
+    "条 · 中间验证",
+    "मामले · मध्यवर्ती सत्यापन",
+    "registros · validación intermedia",
+    "cas · validation intermédiaire"
+  ],
+  "건 · 초안 통과": [
+    "· drafts passed",
+    "条 · 草稿通过",
+    "मामले · ड्राफ्ट उत्तीर्ण",
+    "registros · borrador aprobado",
+    "cas · brouillon réussi"
+  ],
+  "건 · 최종 통과": [
+    "· final passed",
+    "条 · 最终通过",
+    "मामले · अंतिम उत्तीर्ण",
+    "registros · aprobación final",
+    "cas · réussite finale"
+  ],
+  "건 · 검토": [
+    "items · review",
+    "条 · 审查",
+    "मामले · समीक्षा",
+    "casos · revisión",
+    "cas · revue"
+  ],
+  "정책": [
+    "Policy",
+    "策略",
+    "नीति",
+    "política",
+    "politique"
+  ],
+  "패키지": [
+    "Package",
+    "包",
+    "पैकेज",
+    "paquete",
+    "paquet"
+  ],
+  "통과 · 독립 평가 미실행 · 배포 제외": [
+    "Pass · independent evaluation not run · excluded from deployment",
+    "通过 · 未执行独立评估 · 不发布",
+    "उत्तीर्ण · स्वतंत्र मूल्यांकन नहीं चला · परिनियोजन से बाहर",
+    "aprobado · evaluación independiente no ejecutada · excluido del despliegue",
+    "réussi · évaluation indépendante non exécutée · exclu du déploiement"
+  ],
+  "탈락 원인": [
+    "Elimination reason",
+    "淘汰原因",
+    "असफलता का कारण",
+    "motivo de descarte",
+    "cause d'échec"
+  ],
+  "오프라인 연습 · 실제 성능 제외": [
+    "Offline practice · actual performance excluded",
+    "离线练习 · 不计真实性能",
+    "ऑफ़लाइन अभ्यास · वास्तविक प्रदर्शन शामिल नहीं",
+    "práctica offline · rendimiento real excluido",
+    "entraînement hors ligne · performances réelles exclues"
+  ],
+  "· 진단 전용 · 배포 제외": [
+    "· diagnostics only · excluded from deployment",
+    "· 仅诊断 · 不发布",
+    "· केवल निदान · परिनियोजन से बाहर",
+    "· solo diagnóstico · excluido del despliegue",
+    "· diagnostic uniquement · exclu du déploiement"
+  ],
+  "총": [
+    "total",
+    "共",
+    "कुल",
+    "total",
+    "total"
+  ],
+  "· 추정 $": [
+    "· estimated $",
+    "· 估算 $",
+    "· अनुमानित $",
+    "· estimado $",
+    "· estimé $"
+  ],
+  "· 평균": [
+    "· average",
+    "· 平均",
+    "· औसत",
+    "· promedio",
+    "· moyenne"
+  ],
+  "· 검토": [
+    "· review",
+    "· 审查",
+    "· समीक्षा",
+    "· revisión",
+    "· revue"
+  ],
+  "평가 조건 지문": [
+    "evaluation condition fingerprint",
+    "评估条件指纹",
+    "मूल्यांकन शर्तों का फ़िंगरप्रिंट",
+    "huella de condiciones de evaluación",
+    "empreinte des conditions d'évaluation"
+  ],
+  "이전 기록 · 평가 조건 지문 없음": [
+    "previous record · no evaluation condition fingerprint",
+    "历史记录 · 无评估条件指纹",
+    "पिछला रिकॉर्ड · मूल्यांकन शर्तों का फ़िंगरप्रिंट नहीं",
+    "registro anterior · sin huella de condiciones de evaluación",
+    "enregistrement précédent · aucune empreinte des conditions d'évaluation"
+  ],
+  "세대 · 탐색": [
+    "generation · search",
+    "代 · 探索",
+    "पीढ़ी · खोज",
+    "generación · exploración",
+    "génération · exploration"
+  ],
+  "· 재개 완료": [
+    "· resume complete",
+    "· 已完成恢复",
+    "· पुनःप्रारंभ पूर्ण",
+    "· reanudación completada",
+    "· reprise terminée"
+  ],
+  "2세대 연속 탐지 개선 정체 ·": [
+    "detection improvement stalled for 2 consecutive generations ·",
+    "连续2代检测改善停滞 ·",
+    "लगातार 2 पीढ़ियों में सुधार स्थिर ·",
+    "mejora de detección estancada durante 2 generaciones consecutivas ·",
+    "amélioration de la détection stagnante sur 2 générations consécutives ·"
+  ],
+  "세대 생략": [
+    "generation skipped",
+    "跳过代",
+    "पीढ़ी छोड़ी",
+    "generación omitida",
+    "générations omises"
+  ],
+  "회 절약 예상": [
+    "runs estimated saved",
+    "次预计节省",
+    "बार बचत अनुमानित",
+    "se prevé ahorro de ejecuciones",
+    "économies estimées par passage"
+  ],
+  "· 약": [
+    "· about",
+    "· 约",
+    "· लगभग",
+    "· aprox.",
+    "· env."
+  ],
+  "추가 탐지": [
+    "additional detection",
+    "新增检测",
+    "अतिरिक्त पहचान",
+    "detección adicional",
+    "détections supplémentaires"
+  ],
+  "탐색 유지": [
+    "search maintained",
+    "保持探索",
+    "खोज जारी",
+    "mantener exploración",
+    "maintien de l'exploration"
+  ],
+  "중복": [
+    "duplicate",
+    "重复",
+    "डुप्लिकेट",
+    "duplicado",
+    "doublons"
+  ],
+  "상한": [
+    "limit",
+    "上限",
+    "सीमा",
+    "límite superior",
+    "plafond"
+  ],
+  "오탐": [
+    "false positive",
+    "误报",
+    "गलत सकारात्मक",
+    "falso positivo",
+    "faux positifs"
+  ],
+  "세대 · 선발 / 최근 6개 · 탐지": [
+    "generation · selection / last 6 · detection",
+    "代 · 选拔 / 最近6个 · 检测",
+    "पीढ़ी · चयन / हाल के 6 · पहचान",
+    "generación · selección / últimos 6 · detección",
+    "génération · sélection / 6 derniers · détection"
+  ],
+  "· 오탐": [
+    "· false positive",
+    "· 误报",
+    "· गलत सकारात्मक",
+    "· falso positivo",
+    "· faux positifs"
+  ],
+  "유지": [
+    "maintained",
+    "保持",
+    "बनाए रखा",
+    "mantener",
+    "conservé"
+  ],
+  "제외": [
+    "excluded",
+    "排除",
+    "बाहर",
+    "excluir",
+    "exclu"
+  ],
+  "· 검사": [
+    "· checks",
+    "· 检查",
+    "· जाँच",
+    "· pruebas",
+    "· vérifications"
+  ],
+  "· 탐지": [
+    "· detection",
+    "· 检测",
+    "· पहचान",
+    "· detección",
+    "· détectés"
+  ],
+  "· 고유": [
+    "· unique",
+    "· 唯一",
+    "· अद्वितीय",
+    "· únicos",
+    "· uniques"
+  ],
+  "· 복구 동반": [
+    "· recovery included",
+    "· 伴随恢复",
+    "· रिकवरी सहित",
+    "· con recuperación",
+    "· avec récupération"
+  ],
+  "공개 검사 실패만": [
+    "public check failure only",
+    "仅公开检查失败",
+    "केवल सार्वजनिक जाँच विफल",
+    "solo fallos en pruebas públicas",
+    "échecs des vérifications publiques uniquement"
+  ],
+  "확장 공개 검사 실패 또는": [
+    "extended public check failure or",
+    "扩展公开检查失败或",
+    "विस्तारित सार्वजनिक जाँच विफल या",
+    "fallos en pruebas públicas extendidas o",
+    "échecs des vérifications publiques étendues ou"
+  ],
+  "기본 검사 실패 또는 출력": [
+    "basic check failure or output",
+    "基础检查失败或输出",
+    "आधारित जाँच विफल या आउटपुट",
+    "fallos en pruebas básicas o salida",
+    "échecs des vérifications de base ou de sortie"
+  ],
+  "토큰 이상 또는 분기": [
+    "token anomaly or branch",
+    "令牌异常或分支",
+    "टोकन असामान्य या शाखा",
+    "tokens anómalos o ramas",
+    "anomalie de jetons ou bifurcation"
+  ],
+  "개 이상": [
+    "or more",
+    "个以上",
+    "से अधिक",
+    "o más",
+    "ou plus"
+  ],
+  "공정 실행 ·": [
+    "workflow runs ·",
+    "流程执行 ·",
+    "प्रक्रिया निष्पादन ·",
+    "ejecuciones del flujo ·",
+    "exécution du processus ·"
+  ],
+  "검토 생략": [
+    "review skipped",
+    "跳过审查",
+    "समीक्षा छोड़ी",
+    "revisión omitida",
+    "revue omise"
+  ],
+  "회 · 추가 수정": [
+    "runs · additional fixes",
+    "次 · 额外修正",
+    "बार · अतिरिक्त संशोधन",
+    "veces · corrección adicional",
+    "passages · corrections supplémentaires"
+  ],
+  "토큰 · 모델 호출": [
+    "tokens · model calls",
+    "令牌 · 模型调用",
+    "टोकन · मॉडल कॉल",
+    "tokens · llamadas al modelo",
+    "jetons · appels de modèle"
+  ],
+  "품질 기준 ·": [
+    "quality criterion ·",
+    "质量标准 ·",
+    "गुणवत्ता मानदंड ·",
+    "criterio de calidad ·",
+    "critère de qualité ·"
+  ],
+  "· 같은 첫 풀이를 공유한 비교": [
+    "· comparison sharing the same first solution",
+    "· 共享同一首次解答的比较",
+    "· समान पहला हल साझा करने वाली तुलना",
+    "· comparación que comparte la misma primera solución",
+    "· comparaison partageant la même première solution"
+  ],
+  "건 · 생성 검사 실패": [
+    "items · generation check failure",
+    "条 · 生成检查失败",
+    "मामले · जनरेटेड जाँच विफल",
+    "casos · fallos en pruebas de generación",
+    "cas · échec des vérifications générées"
+  ],
+  "건 ·": [
+    "items ·",
+    "条 ·",
+    "मामले ·",
+    "casos ·",
+    "cas ·"
+  ],
+  "첫 풀이": [
+    "first solution",
+    "首次解答",
+    "पहला हल",
+    "primera solución",
+    "première solution"
+  ],
+  "상시 검토": [
+    "always review",
+    "常规审查",
+    "नियमित समीक्षा",
+    "revisión permanente",
+    "revue systématique"
+  ],
+  "조건부 검토": [
+    "conditional review",
+    "条件审查",
+    "सशर्त समीक्षा",
+    "revisión condicional",
+    "revue conditionnelle"
+  ],
+  "탐색 공동 1위": [
+    "search tied for 1st",
+    "探索并列第一",
+    "खोज संयुक्त प्रथम",
+    "empate en el primer puesto de exploración",
+    "ex aequo 1er en exploration"
+  ],
+  "개 · 중간 검증으로 동점 비교": [
+    "items · tie comparison via intermediate verification",
+    "个 · 通过中间验证进行同分比较",
+    "· मध्यवर्ती सत्यापन से टाई तुलना",
+    "casos · desempate por validación intermedia",
+    "cas · comparaison à égalité par vérification intermédiaire"
+  ],
+  "가성비 기준 ·": [
+    "cost-effectiveness criterion ·",
+    "性价比标准 ·",
+    "लागत-लाभ मानदंड ·",
+    "criterio de rentabilidad ·",
+    "critère rapport qualité-prix ·"
+  ],
+  "가성비 공정": [
+    "cost-effectiveness workflow",
+    "性价比流程",
+    "लागत-लाभ प्रक्रिया",
+    "flujo de rentabilidad",
+    "processus rapport qualité-prix"
+  ],
+  "계산 불가": [
+    "not computable",
+    "无法计算",
+    "गणना असंभव",
+    "no calculable",
+    "non calculable"
+  ],
+  "성공당 사용량 · 품질": [
+    "usage per success · quality",
+    "每次成功用量 · 质量",
+    "प्रति सफलता उपयोग · गुणवत्ता",
+    "uso por éxito · calidad",
+    "usage par succès · qualité"
+  ],
+  "· 가성비": [
+    "· cost-effectiveness",
+    "· 性价比",
+    "· लागत-लाभ",
+    "· rentabilidad",
+    "· rapport qualité-prix"
+  ],
+  "균형 기준 · 최고 대비": [
+    "balance criterion · within",
+    "平衡标准 · 相对最佳",
+    "संतुलन मानदंड · शीर्ष की तुलना में",
+    "criterio equilibrado · frente al máximo",
+    "critère équilibre · par rapport au meilleur"
+  ],
+  "%p 이내 ·": [
+    "%p of best ·",
+    "%p 以内 ·",
+    "%p के भीतर ·",
+    "dentro de %p ·",
+    "à moins de %p ·"
+  ],
+  "균형 공정": [
+    "balance workflow",
+    "平衡流程",
+    "संतुलन प्रक्रिया",
+    "flujo equilibrado",
+    "processus équilibre"
+  ],
+  "유형별 공정": [
+    "per-type workflow",
+    "按类型流程",
+    "प्रकारवार प्रक्रिया",
+    "flujo por tipo",
+    "processus par type"
+  ],
+  "수열": [
+    "number sequences",
+    "数列",
+    "अनुक्रम",
+    "secuencias",
+    "suites numériques"
+  ],
+  "문자열": [
+    "strings",
+    "字符串",
+    "स्ट्रिंग",
+    "cadenas",
+    "chaînes de caractères"
+  ],
+  "그래프": [
+    "graphs",
+    "图",
+    "ग्राफ़",
+    "grafos",
+    "graphes"
+  ],
+  "이벤트 처리": [
+    "event handling",
+    "事件处理",
+    "इवेंट प्रोसेसिंग",
+    "procesamiento de eventos",
+    "traitement d'événements"
+  ],
+  "기존 25개 중 최선": [
+    "best among existing 25",
+    "现有25个中的最佳",
+    "मौजूदा 25 में सर्वश्रेष्ठ",
+    "el mejor de los 25 existentes",
+    "meilleur parmi les 25 existants"
+  ],
+  "기존 조건 대비 통과 변화": [
+    "pass change vs existing conditions",
+    "相对现有条件的通过变化",
+    "मौजूदा शर्तों की तुलना में उत्तीर्णता परिवर्तन",
+    "cambio en aprobaciones respecto a condiciones existentes",
+    "évolution de la réussite par rapport aux conditions existantes"
+  ],
+  "건 · 토큰 변화": [
+    "items · token change",
+    "条 · 令牌变化",
+    "मामले · टोकन परिवर्तन",
+    "casos · cambio de tokens",
+    "cas · évolution des jetons"
+  ],
+  "상시 검토 단계 · 부분 응답": [
+    "always-review stage · partial response",
+    "常规审查阶段 · 部分响应",
+    "नियमित समीक्षा चरण · आंशिक प्रतिक्रिया",
+    "fase de revisión permanente · respuesta parcial",
+    "étape de revue systématique · réponse partielle"
+  ],
+  "회 · 변경 없음": [
+    "runs · no change",
+    "次 · 无变更",
+    "बार · कोई बदलाव नहीं",
+    "veces · sin cambios",
+    "passages · aucun changement"
+  ],
+  "회 · 회귀 복원": [
+    "runs · regression restored",
+    "次 · 回归恢复",
+    "बार · रिग्रेशन रिकवरी",
+    "veces · restauración de regresión",
+    "passages · régression restaurée"
+  ],
+  "회 · 잘못된 수정 거부": [
+    "runs · invalid fix rejected",
+    "次 · 拒绝错误修正",
+    "बार · गलत संशोधन अस्वीकृत",
+    "veces · corrección errónea rechazada",
+    "passages · correction erronée rejetée"
+  ],
+  "실행 검사 기반 검토": [
+    "review based on execution checks",
+    "基于执行检查的审查",
+    "निष्पादन जाँच आधारित समीक्षा",
+    "revisión basada en pruebas de ejecución",
+    "revue basée sur les vérifications d'exécution"
+  ],
+  "기존": [
+    "existing",
+    "现有",
+    "मौजूदा",
+    "existente",
+    "existant"
+  ],
+  "선발 조건": [
+    "selection condition",
+    "选拔条件",
+    "चयन शर्तें",
+    "condiciones de selección",
+    "condition de sélection"
+  ],
+  "실행 검사": [
+    "execution check",
+    "执行检查",
+    "निष्पादन जाँच",
+    "pruebas de ejecución",
+    "vérification d'exécution"
+  ],
+  "· 첫 풀이 오류 탐지": [
+    "· first solution error detection",
+    "· 首次解答错误检测",
+    "· पहले हल की त्रुटि पहचान",
+    "· detección de errores en la primera solución",
+    "· détection d'erreur dans la première solution"
+  ],
+  "건 · 누락": [
+    "cases · missing",
+    "件 · 遗漏",
+    "मामले · लापता",
+    "registros · omitidos",
+    "cas · manquant"
+  ],
+  "건 · 정답 검토": [
+    "cases · answer review",
+    "件 · 正确答案审核",
+    "मामले · सही उत्तर समीक्षा",
+    "registros · revisión de respuestas correctas",
+    "cas · réponses examinées"
+  ],
+  "건 · 복구": [
+    "cases · recovery",
+    "件 · 恢复",
+    "मामले · पुनर्प्राप्ति",
+    "registros · recuperados",
+    "cas · restauré"
+  ],
+  "건 · 훼손": [
+    "cases · corruption",
+    "件 · 损坏",
+    "मामले · क्षति",
+    "registros · dañados",
+    "cas · endommagé"
+  ],
+  "생성 검사": [
+    "generation check",
+    "生成检查",
+    "जनरेशन जाँच",
+    "Validación de generación",
+    "Vérification de génération"
+  ],
+  "공개 예시": [
+    "public example",
+    "公开示例",
+    "सार्वजनिक उदाहरण",
+    "Ejemplo público",
+    "Exemples publics"
+  ],
+  "null 보존": [
+    "null preservation",
+    "保留 null",
+    "null संरक्षण",
+    "Preservar null",
+    "Préservation de null"
+  ],
+  "보조 함수": [
+    "helper function",
+    "辅助函数",
+    "सहायक फ़ंक्शन",
+    "Funciones auxiliares",
+    "Fonction auxiliaire"
+  ],
+  "파일 누락·미변경": [
+    "file missing/unchanged",
+    "文件遗漏或未修改",
+    "फ़ाइल लापता·अपरिवर्तित",
+    "Archivos omitidos/sin cambios",
+    "Fichier manquant ou inchangé"
+  ],
+  "예외": [
+    "exception",
+    "异常",
+    "अपवाद",
+    "Excepción",
+    "Exceptions"
+  ],
+  "실행 불가": [
+    "not runnable",
+    "无法执行",
+    "निष्पादन असंभव",
+    "No ejecutable",
+    "Non exécutable"
+  ],
+  "반환 형식": [
+    "return format",
+    "返回格式",
+    "रिटर्न प्रारूप",
+    "Formato de retorno",
+    "Format de retour"
+  ],
+  "경계값": [
+    "boundary values",
+    "边界值",
+    "सीमा मान",
+    "Valores límite",
+    "Valeurs limites"
+  ],
+  "검토 사유별 건수 (중복 가능)": [
+    "counts by review reason (possible duplicates)",
+    "按审核原因计数（可重复）",
+    "समीक्षा कारण के अनुसार मामले (ओवरलैप संभव)",
+    "Conteo por motivo de revisión (puede haber duplicados)",
+    "Cas par motif de revue (doublons possibles)"
+  ],
+  "없음": [
+    "none",
+    "无",
+    "कोई नहीं",
+    "Ninguno",
+    "Aucun"
+  ],
+  "선발 공정": [
+    "selection workflow",
+    "选拔流程",
+    "चयन प्रक्रिया",
+    "Flujo de selección",
+    "Workflow de sélection"
+  ],
+  "강화 지침": [
+    "reinforced instruction",
+    "强化指南",
+    "सुदृढ़ीकरण निर्देश",
+    "Directriz reforzada",
+    "Consignes renforcées"
+  ],
+  "추가 지침 없음": [
+    "no additional instruction",
+    "无附加指南",
+    "कोई अतिरिक्त निर्देश नहीं",
+    "Sin directrices adicionales",
+    "Aucune consigne supplémentaire"
+  ],
+  "선발 공정과 동일": [
+    "same as selection workflow",
+    "与选拔流程相同",
+    "चयन प्रक्रिया के समान",
+    "Igual que el flujo de selección",
+    "Identique au workflow de sélection"
+  ],
+  "v3 · 후보": [
+    "v3 · candidate",
+    "v3 · 候选",
+    "v3 · उम्मीदवार",
+    "v3 · candidato",
+    "v3 · candidat"
+  ],
+  "· 기준": [
+    "· baseline",
+    "· 基准",
+    "· मानदंड",
+    "· criterio",
+    "· critère"
+  ],
+  "과제 ×": [
+    "tasks ×",
+    "任务 ×",
+    "कार्य ×",
+    "Tarea ×",
+    "Tâche ×"
+  ],
+  "오프라인 · 실제 성능 측정 제외": [
+    "offline · excluding actual performance measurement",
+    "离线 · 不包括实际性能测量",
+    "ऑफ़लाइन · वास्तविक प्रदर्शन मापन को छोड़कर",
+    "Sin conexión · rendimiento real excluido",
+    "Hors ligne · mesure de performance réelle exclue"
+  ],
+  "DeepSeek 계정": [
+    "DeepSeek account",
+    "DeepSeek 账户",
+    "DeepSeek खाता",
+    "Cuenta de DeepSeek",
+    "Compte DeepSeek"
+  ],
+  "· 격차 해소율": [
+    "· gap closure rate",
+    "· 差距消除率",
+    "· अंतर कमी दर",
+    "· tasa de cierre de brecha",
+    "· taux de réduction de l’écart"
+  ],
+  "토큰 절감형 ·": [
+    "token-saving type ·",
+    "节省 token 型 ·",
+    "टोकन-बचत प्रकार ·",
+    "Ahorro de tokens ·",
+    "Économe en tokens ·"
+  ],
+  "배포 검토 가능": [
+    "deployment review possible",
+    "可部署审核",
+    "परिनियोजन समीक्षा संभव",
+    "Listo para revisión de despliegue",
+    "Déploiement possible après revue"
+  ],
+  "판정 보류": [
+    "verdict pending",
+    "判定暂缓",
+    "निर्णय स्थगित",
+    "Veredicto en espera",
+    "Décision suspendue"
+  ],
+  "· 독립 과제": [
+    "· independent tasks",
+    "· 独立任务",
+    "· स्वतंत्र कार्य",
+    "· tarea independiente",
+    "· tâches indépendantes"
+  ],
+  "대비 성공률 차이": [
+    "success rate difference vs.",
+    "成功率差异对比",
+    "की तुलना में सफलता दर का अंतर",
+    "Diferencia de tasa de éxito frente a",
+    "Différence de taux de réussite"
+  ],
+  "%p · 95% 동시 하한": [
+    "%p · 95% simultaneous lower bound",
+    "%p · 95% 同时下限",
+    "%p · 95% संयुक्त निम्न सीमा",
+    "%p · límite inferior simultáneo del 95%",
+    "%p · limite inférieure simultanée à 95 %"
+  ],
+  "%p · 토큰 절감": [
+    "%p · token savings",
+    "%p · token 节省",
+    "%p · टोकन बचत",
+    "%p · ahorro de tokens",
+    "%p · économie de tokens"
+  ],
+  "측정 불가": [
+    "unmeasurable",
+    "无法测量",
+    "मापन असंभव",
+    "No medible",
+    "Non mesurable"
+  ],
+  "독립 실행 비교": [
+    "independent-run comparison",
+    "独立运行对比",
+    "स्वतंत्र निष्पादन तुलना",
+    "Comparación de ejecuciones independientes",
+    "Comparaison en exécution indépendante"
+  ],
+  "누적 사용량": [
+    "cumulative usage",
+    "累计使用量",
+    "संचित उपयोग",
+    "Uso acumulado",
+    "Usage cumulé"
+  ],
+  "· 탐색 공유": [
+    "· search shared",
+    "· 共享探索",
+    "· अन्वेषण साझा",
+    "· compartición de exploración",
+    "· exploration partagée"
+  ],
+  "회 · 독립 실행 추정": [
+    "runs · estimated from independent runs",
+    "次 · 独立运行估算",
+    "बार · स्वतंत्र निष्पादन अनुमान",
+    "veces · estimación de ejecuciones independientes",
+    "fois · estimation en exécutions indépendantes"
+  ],
+  "건 성공 ·": [
+    "cases succeeded ·",
+    "件成功 ·",
+    "मामले सफल ·",
+    "registros exitosos ·",
+    "cas réussis ·"
+  ],
+  "조기 종료": [
+    "early stopped",
+    "提前结束",
+    "समयपूर्व समाप्ति",
+    "Terminación anticipada",
+    "Arrêt anticipé"
+  ],
+  "단계": [
+    "stage",
+    "步骤",
+    "चरण",
+    "Etapa",
+    "Étape"
+  ],
+  "이전 과제 성공률": [
+    "previous task success rate",
+    "之前任务成功率",
+    "पिछले कार्य सफलता दर",
+    "Tasa de éxito de tareas anteriores",
+    "Taux de réussite sur la tâche précédente"
+  ],
+  "% · 새 과제": [
+    "% · new tasks",
+    "% · 新任务",
+    "% · नया कार्य",
+    "% · tareas nuevas",
+    "% · nouvelle tâche"
+  ],
+  "% · 모델 변경": [
+    "% · model change",
+    "% · 更换模型",
+    "% · मॉडल परिवर्तन",
+    "% · cambio de modelo",
+    "% · changement de modèle"
+  ],
+  "있음": [
+    "present",
+    "有",
+    "उपलब्ध",
+    "Sí",
+    "Présent"
+  ],
+  "· 상한 초과": [
+    "· upper limit exceeded",
+    "· 超过上限",
+    "· ऊपरी सीमा पार",
+    "· supera el límite",
+    "· plafond dépassé"
+  ],
+  "회 · 기본 A 대비 동등성": [
+    "runs · equivalence vs. baseline A",
+    "次 · 与默认 A 的等效性",
+    "बार · डिफ़ॉल्ट A की तुलना में समानता",
+    "veces · equivalencia frente al A predeterminado",
+    "fois · équivalence par rapport au A par défaut"
+  ],
+  "확인": [
+    "confirmed",
+    "已确认",
+    "पुष्टि",
+    "Confirmado",
+    "Vérifié"
+  ],
+  "미확인": [
+    "unconfirmed",
+    "未确认",
+    "अपुष्ट",
+    "No confirmado",
+    "Non vérifié"
+  ],
+  "제거 시 성공 건수 변화": [
+    "success count change when removed",
+    "移除时成功件数变化",
+    "हटाने पर सफल मामलों में परिवर्तन",
+    "Cambio en registros exitosos al eliminar",
+    "Variation du nombre de réussites après suppression"
+  ],
+  "· 토큰 변화": [
+    "· token change",
+    "· token 变化",
+    "· टोकन परिवर्तन",
+    "· cambio en tokens",
+    "· variation des tokens"
+  ],
+  "· 비용 변화": [
+    "· cost change",
+    "· 成本变化",
+    "· लागत परिवर्तन",
+    "· cambio en coste",
+    "· variation des coûts"
+  ],
+  "선발 공정과 단계 제거 효과": [
+    "selection workflow and stage removal effect",
+    "选拔流程与移除步骤效果",
+    "चयन प्रक्रिया और चरण हटाने का प्रभाव",
+    "Flujo de selección y efecto de eliminar etapas",
+    "Effet du workflow de sélection et de la suppression d’étapes"
+  ],
+  "공정 처리 중": [
+    "processing workflow",
+    "流程处理中",
+    "प्रक्रिया संसाधन में",
+    "Procesando flujo",
+    "Traitement du workflow en cours"
+  ],
+  "선택한 실험의 실행 환경으로 전환하세요.": [
+    "Switch to the execution environment of the selected experiment.",
+    "请切换到所选实验的执行环境。",
+    "चयनित प्रयोग के निष्पादन परिवेश पर स्विच करें।",
+    "Cambie al entorno de ejecución del experimento seleccionado.",
+    "Passez à l’environnement d’exécution de l’expérience sélectionnée."
+  ],
+  "과제 지시문과 예시, 파일, 중간 결과를 선택한 모델 공급자에 전송할까요?": [
+    "Send task instructions, examples, files, and intermediate results to the selected model provider?",
+    "是否将任务说明、示例、文件和中间结果发送给所选模型提供方？",
+    "कार्य निर्देश, उदाहरण, फ़ाइलें और मध्यवर्ती परिणाम चयनित मॉडल प्रदाता को भेजें?",
+    "¿Enviar instrucciones de tarea, ejemplos, archivos y resultados intermedios al proveedor de modelo seleccionado?",
+    "Envoyer les consignes, exemples, fichiers et résultats intermédiaires de la tâche au fournisseur de modèle sélectionné ?"
+  ],
+  "DeepSeek 계정 사용량 차감 가능 · 최대": [
+    "DeepSeek account usage may be charged · max",
+    "可能扣除 DeepSeek 账户使用量 · 最多",
+    "DeepSeek खाता उपयोग घट सकता है · अधिकतम",
+    "Puede descontarse el uso de la cuenta de DeepSeek · máximo",
+    "Débit possible du compte DeepSeek · max."
+  ],
+  "회 · API 키 전환 없음": [
+    "runs · no API key switching",
+    "次 · 不切换 API key",
+    "बार · API कुंजी स्विच नहीं",
+    "veces · sin cambio de clave API",
+    "fois · aucun changement de clé API"
+  ],
+  "유료 과제 실행 · 합계 상한 $": [
+    "paid task execution · total cap $",
+    "执行付费任务 · 总额上限 $",
+    "सशुल्क कार्य निष्पादन · कुल सीमा $",
+    "Ejecución de tareas de pago · límite total $",
+    "Exécution de tâches payantes · plafond total $"
+  ],
+  "v3 공정과 과제 사본 저장 · 배포 비활성": [
+    "save v3 workflow and task copies · deployment disabled",
+    "保存 v3 流程与任务副本 · 禁用部署",
+    "v3 प्रक्रिया और कार्य प्रति सहेजें · परिनियोजन निष्क्रिय",
+    "Guardar copia del flujo v3 y tareas · despliegue desactivado",
+    "Enregistrer le workflow v3 et la copie de la tâche · déploiement désactivé"
+  ],
+  "분류": [
+    "classification",
+    "分类",
+    "वर्गीकरण",
+    "Clasificación",
+    "Classification"
+  ],
+  "· 선택": [
+    "· selected",
+    "· 选择",
+    "· चयन",
+    "· selección",
+    "· sélection"
+  ],
+  "기본 공정": [
+    "baseline workflow",
+    "默认流程",
+    "डिफ़ॉल्ट प्रक्रिया",
+    "Flujo predeterminado",
+    "Workflow par défaut"
+  ],
+  "공정을 재검증 후보로 선택": [
+    "select workflow as reverification candidate",
+    "将流程选为复验候选",
+    "प्रक्रिया को पुनः सत्यापन उम्मीदवार के रूप में चुनें",
+    "Elegir flujo como candidato para revalidación",
+    "Sélectionner le workflow comme candidat à revérifier"
+  ],
+  "중간 검증 실패로 경쟁 중지": [
+    "competition stopped due to intermediate verification failure",
+    "中间验证失败，停止竞争",
+    "मध्यवर्ती सत्यापन विफलता से प्रतिस्पर्धा रुकी",
+    "Detener competencia por fallo de validación intermedia",
+    "Arrêter la comparaison après échec de vérification intermédiaire"
+  ],
+  "공정 처리 완료": [
+    "workflow processing complete",
+    "流程处理完成",
+    "प्रक्रिया संसाधन पूर्ण",
+    "Flujo procesado",
+    "Traitement du workflow terminé"
+  ],
+  "재개 설정을 먼저 확인하세요.": [
+    "Check resume settings first.",
+    "请先确认恢复设置。",
+    "पहले पुनःप्रारंभ सेटिंग जाँचें।",
+    "Compruebe primero la configuración de reanudación.",
+    "Vérifiez d’abord le paramètre de reprise."
+  ],
+  "계정에서 사용 가능한 Flash 모델이 없어요.": [
+    "No Flash model is available on the account.",
+    "账户中没有可用的 Flash 模型。",
+    "खाते में उपलब्ध Flash मॉडल नहीं हैं।",
+    "No hay modelos Flash disponibles en la cuenta.",
+    "Aucun modèle Flash disponible sur le compte."
+  ],
+  "1MiB 이하 JSON 파일을 선택하세요.": [
+    "Select a JSON file of 1MiB or less.",
+    "请选择 1MiB 以下的 JSON 文件。",
+    "1MiB या कम JSON फ़ाइल चुनें।",
+    "Seleccione un archivo JSON de 1 MiB o menos.",
+    "Sélectionnez un fichier JSON de 1 MiB ou moins."
+  ],
+  "전체 사용량에는 모든 실험군이 포함돼요.": [
+    "Total usage includes all experiment groups.",
+    "总使用量包含所有实验组。",
+    "कुल उपयोग में सभी प्रयोग समूह शामिल हैं।",
+    "El uso total incluye todos los grupos experimentales.",
+    "L’usage total inclut tous les groupes expérimentaux."
+  ],
+  "재개 기록은 단계별 비교에서 제외해요.": [
+    "Resume records are excluded from stage-by-stage comparison.",
+    "恢复记录不计入分步骤比较。",
+    "पुनःप्रारंभ रिकॉर्ड चरणवार तुलना से बाहर हैं।",
+    "Los registros reanudados se excluyen de la comparación por etapa.",
+    "Les reprises sont exclues de la comparaison par étape."
+  ],
+  "독립 과제 · 개선": [
+    "independent tasks · improved",
+    "独立任务 · 改善",
+    "स्वतंत्र कार्य · सुधार",
+    "Tarea independiente · mejora",
+    "Tâches indépendantes · amélioration"
+  ],
+  "개 · 악화": [
+    "cases · worsened",
+    "个 · 恶化",
+    "इकाइयाँ · गिरावट",
+    "casos · empeoramiento",
+    "unités · dégradation"
+  ],
+  "개 · 동일": [
+    "cases · unchanged",
+    "个 · 相同",
+    "इकाइयाँ · समान",
+    "casos · igual",
+    "unités · identique"
+  ],
+  "악화": [
+    "worsened",
+    "恶化",
+    "गिरावट",
+    "Empeoramiento",
+    "Dégradation"
+  ],
+  "조건부 정책 토큰 · 반복 합계": [
+    "conditional policy token · cumulative repetitions",
+    "条件策略 token · 重复合计",
+    "सशर्त नीति टोकन · पुनरावृत्ति योग",
+    "Tokens de política condicional · suma de repeticiones",
+    "Tokens de politique conditionnelle · total des répétitions"
+  ],
+  "선발 공정 E 토큰 · 반복 합계": [
+    "Selection workflow E tokens · repeat total",
+    "选拔工作流 E 令牌 · 重复合计",
+    "चयन प्रक्रिया E टोकन · पुनरावृत्ति योग",
+    "Proceso de selección E tokens · total de repeticiones",
+    "Workflow de sélection E jetons · total itératif"
+  ],
+  "기록 부족 또는 예산 초과로": [
+    "Due to insufficient records or exceeding budget",
+    "因记录不足或超出预算",
+    "रिकॉर्ड कमी या बजट अधिक होने के कारण",
+    "Por falta de registros o exceso de presupuesto",
+    "Enregistrements insuffisants ou budget dépassé"
+  ],
+  "개 과제 제외": [
+    "tasks excluded",
+    "个课题被排除",
+    "कार्य बाहर रखे",
+    "tareas excluidas",
+    "tâches exclues"
+  ],
+  "토큰 (": [
+    "tokens (",
+    "令牌 (",
+    "टोकन (",
+    "tokens (",
+    "jetons ("
+  ],
+  ") · 통과": [
+    ") · passed",
+    ") · 通过",
+    ") · पास",
+    ") · aprobadas",
+    ") · réussite"
+  ],
+  "과제별 결과가 없는 조건부 검토 기록은 합계만 비교해요.": [
+    "Conditional review records without per-task results compare totals only.",
+    "无逐课题结果的条件性审查记录仅比较合计。",
+    "कार्य-वार परिणाम रहित सशर्त समीक्षा रिकॉर्ड केवल कुल की तुलना करते हैं।",
+    "Los registros de revisión condicional sin resultados por tarea solo comparan totales.",
+    "Les enregistrements de revue conditionnelle sans résultat par tâche ne comparent que les totaux."
+  ],
+  "독립 평가 기록 재계산 · 추가 호출 없음 · 배포 제외": [
+    "Recalculate independent evaluation records · no additional calls · excluded from deployment",
+    "独立评估记录重算 · 无额外调用 · 不计入发布",
+    "स्वतंत्र मूल्यांकन रिकॉर्ड पुनर्गणना · कोई अतिरिक्त कॉल नहीं · परिनियोजन बाहर",
+    "Recálculo de registros de evaluación independiente · sin llamadas adicionales · excluido del despliegue",
+    "Recalcul des enregistrements d'évaluation indépendante · aucun appel supplémentaire · hors déploiement"
+  ],
+  "기록 기반 추정": [
+    "record-based estimate",
+    "基于记录的估算",
+    "रिकॉर्ड-आधारित अनुमान",
+    "Estimación basada en registros",
+    "Estimation basée sur les enregistrements"
+  ],
+  "이전 버전 기록 · 재평가 지문 없음": [
+    "Previous version records · no re-evaluation fingerprint",
+    "旧版本记录 · 无重评指纹",
+    "पिछला संस्करण रिकॉर्ड · पुनर्मूल्यांकन फ़िंगरप्रिंट नहीं",
+    "Registros de versión anterior · sin huella de reevaluación",
+    "Enregistrements de version précédente · aucune empreinte de réévaluation"
+  ],
+  "건 확인 · 미관측": [
+    "cases confirmed · unobserved",
+    "条已确认 · 未观测",
+    "मामले पुष्ट · अनदेखा",
+    "casos confirmados · no observados",
+    "cas vérifiés · non observés"
+  ],
+  "건으로 집계 제외": [
+    "cases excluded from count",
+    "条被排除不计",
+    "मामलों के रूप में गिनती से बाहर",
+    "casos excluidos del conteo",
+    "cas exclus du décompte"
+  ],
+  "회 · 개선": [
+    "times · improvements",
+    "次 · 改进",
+    "बार · सुधार",
+    "veces · mejoras",
+    "fois · améliorations"
+  ],
+  "프로젝트 맞춤 검토의 모델과 실행 상한을 확인한 뒤 재검증하세요.": [
+    "Verify the model and execution limits of the project-custom review, then re-verify.",
+    "请确认项目定制审查的模型与执行上限后重新验证。",
+    "परियोजना-अनुकूलित समीक्षा के मॉडल और निष्पादन सीमा जाँचकर पुनः सत्यापित करें।",
+    "Verifica el modelo y el límite de ejecución de la revisión personalizada del proyecto y vuelve a validar.",
+    "Vérifiez le modèle et la limite d'exécution de la revue personnalisée du projet, puis relancez la vérification."
+  ],
+  "새 독립 과제 JSON을 선택하세요.": [
+    "Select a new independent task JSON.",
+    "请选择新的独立课题 JSON。",
+    "नया स्वतंत्र कार्य JSON चुनें।",
+    "Selecciona un nuevo JSON de tarea independiente.",
+    "Sélectionnez un nouveau JSON de tâche indépendante."
+  ],
+  "공정 적용을 중지할까요?": [
+    "Stop applying the workflow?",
+    "要停止应用工作流吗？",
+    "प्रक्रिया लागू करना रोकें?",
+    "¿Detener la aplicación del proceso?",
+    "Arrêter l'application du workflow ?"
+  ],
+  "사용자 그래프는 오프라인 검증만 지원해요.": [
+    "User graphs support offline validation only.",
+    "用户图仅支持离线验证。",
+    "उपयोगकर्ता ग्राफ़ केवल ऑफ़लाइन सत्यापन का समर्थन करते हैं।",
+    "Los grafos de usuario solo admiten validación offline.",
+    "Le graphe utilisateur ne prend en charge que la vérification hors ligne."
+  ],
+  "로컬 Docker 이미지에서 평가할까요?": [
+    "Evaluate with the local Docker image?",
+    "要从本地 Docker 镜像进行评估吗？",
+    "लोकल Docker इमेज से मूल्यांकन करें?",
+    "¿Evaluar desde una imagen Docker local?",
+    "Évaluer depuis l'image Docker locale ?"
+  ],
+  "고정 정답으로 실행 · 유료 호출 없음": [
+    "Run with fixed answers · no paid calls",
+    "使用固定答案运行 · 无付费调用",
+    "निश्चित उत्तर से निष्पादन · कोई सशुल्क कॉल नहीं",
+    "Ejecución con respuestas fijas · sin llamadas de pago",
+    "Exécution avec réponses fixes · aucun appel payant"
+  ],
+  "계정 사용량이 차감될 수 있어요. 요청 수는 역할별로 제한하며 후보 비용은 토큰으로 비교해요.": [
+    "Account usage may be charged. Request counts are limited per role, and candidate costs are compared in tokens.",
+    "可能会扣除账户用量。请求数按角色限制，候选成本按令牌比较。",
+    "खाता उपयोग घट सकता है। अनुरोध संख्या भूमिका-वार सीमित है और उम्मीदवार लागत टोकन से तुलना की जाती है।",
+    "Se puede descontar el uso de la cuenta. El número de solicitudes se limita por rol y el costo de los candidatos se compara en tokens.",
+    "L'utilisation du compte peut être débitée. Le nombre de requêtes est limité par rôle et les coûts des candidats sont comparés en jetons."
+  ],
+  "입력한 요청 수와 금액은 각 역할에 따로 적용됩니다.": [
+    "The entered request count and amount apply separately to each role.",
+    "输入的请求数和金额分别适用于各角色。",
+    "दर्ज अनुरोध संख्या और राशि प्रत्येक भूमिका पर अलग लागू होती है।",
+    "El número de solicitudes y el importe introducidos se aplican por separado a cada rol.",
+    "Le nombre de requêtes et le montant saisis s'appliquent séparément à chaque rôle."
+  ],
+  "검증 또는 제약 조건 포함": [
+    "Includes verification or constraints",
+    "含验证或约束条件",
+    "सत्यापन या बाधा शर्तें शामिल",
+    "Incluye validación o restricciones",
+    "Vérification ou contraintes incluses"
+  ],
+  "장문·여러 줄·수치 또는 구조화된 입력": [
+    "Long-form, multiline, numeric, or structured input",
+    "长文·多行·数值或结构化输入",
+    "लंबा · बहु-पंक्ति · संख्यात्मक या संरचित इनपुट",
+    "Texto largo · multilínea · valores numéricos o entrada estructurada",
+    "Entrée longue, multiligne, numérique ou structurée"
+  ],
+  "짧은 문장 변환": [
+    "Short sentence conversion",
+    "短句转换",
+    "छोटा वाक्य रूपांतरण",
+    "Transformación de frases cortas",
+    "Transformation de phrases courtes"
+  ],
+  "단순 변환으로 판단하기 어려움": [
+    "Hard to judge as simple conversion",
+    "难以判断是否为简单转换",
+    "सरल रूपांतरण मानना कठिन",
+    "Difícil de juzgar como transformación simple",
+    "Difficile à juger comme une simple transformation"
+  ],
+  "/breeder review [--auto | --compare] <요청문> · /breeder review cancel": [
+    "/breeder review [--auto | --compare] <request> · /breeder review cancel",
+    "/breeder review [--auto | --compare] <请求文> · /breeder review cancel",
+    "/breeder review [--auto | --compare] <अनुरोध पाठ> · /breeder review cancel",
+    "/breeder review [--auto | --compare] <solicitud> · /breeder review cancel",
+    "/breeder review [--auto | --compare] <requête> · /breeder review cancel"
+  ],
+  "프로젝트 세션을 열어 주세요.": [
+    "Open a project session.",
+    "请打开项目会话。",
+    "परियोजना सत्र खोलें।",
+    "Abre una sesión del proyecto.",
+    "Ouvrez une session de projet."
+  ],
+  "검토 요청을 취소했어요.": [
+    "Review request canceled.",
+    "已取消审查请求。",
+    "समीक्षा अनुरोध रद्द किया गया।",
+    "Se canceló la solicitud de revisión.",
+    "Demande de revue annulée."
+  ],
+  "· 요청은 4,000자 이내로 입력하세요.": [
+    "· Enter requests within 4,000 characters.",
+    "· 请求请控制在 4,000 字以内。",
+    "· अनुरोध 4,000 अक्षरों के भीतर दर्ज करें।",
+    "· Introduce la solicitud en menos de 4,000 caracteres.",
+    "· Saisissez la requête en 4 000 caractères maximum."
+  ],
+  "이미 검토 요청을 처리하고 있어요.": [
+    "A review request is already being processed.",
+    "已在处理审查请求。",
+    "समीक्षा अनुरोध पहले से प्रसंस्कृत हो रहा है।",
+    "Ya se está procesando una solicitud de revisión.",
+    "Une demande de revue est déjà en cours."
+  ],
+  "DeepSeek 계정 연결을 확인하세요.": [
+    "Check the DeepSeek account connection.",
+    "请检查 DeepSeek 账户连接。",
+    "DeepSeek खाता कनेक्शन जाँचें।",
+    "Verifica la conexión de la cuenta de DeepSeek.",
+    "Vérifiez la connexion au compte DeepSeek."
+  ],
+  "계정에서 DeepSeek V4.1 Flash 1214를 확인하지 못해 중단했어요.": [
+    "Stopped because DeepSeek V4.1 Flash 1214 was not found in the account.",
+    "账户中未找到 DeepSeek V4.1 Flash 1214，已停止。",
+    "खाते में DeepSeek V4.1 Flash 1214 नहीं मिला, इसलिए रुका।",
+    "Se detuvo porque no se encontró DeepSeek V4.1 Flash 1214 en la cuenta.",
+    "Interruption : DeepSeek V4.1 Flash 1214 introuvable sur le compte."
+  ],
+  "항상 검토": [
+    "Always review",
+    "始终审查",
+    "हमेशा समीक्षा",
+    "Revisar siempre",
+    "Toujours revoir"
+  ],
+  "· 계정 사용량 차감 ·": [
+    "· account usage charged ·",
+    "· 扣除账户用量 ·",
+    "· खाता उपयोग कटौती ·",
+    "· Se descuenta el uso de la cuenta ·",
+    "· Débit de l'utilisation du compte ·"
+  ],
+  "초안과 검토 2회, 수정 시 최대 3회": [
+    "Draft and 2 reviews, up to 3 when revising",
+    "草稿与审查 2 次，修改时最多 3 次",
+    "प्रारूप और समीक्षा 2 बार, संशोधन पर अधिकतम 3 बार",
+    "Borrador y 2 revisiones, hasta 3 correcciones",
+    "Brouillon et 2 revues, jusqu'à 3 en cas de correction"
+  ],
+  "답변 1회 · 추가 검토 생략": [
+    "1 response · skip additional review",
+    "回答 1 次 · 跳过额外审查",
+    "उत्तर 1 बार · अतिरिक्त समीक्षा छोड़ें",
+    "1 respuesta · sin revisión adicional",
+    "1 réponse · revue supplémentaire omise"
+  ],
+  "공유 초안 비교 · 조건부 검토": [
+    "Shared draft comparison · conditional review",
+    "共享草稿比较 · 条件性审查",
+    "साझा प्रारूप तुलना · सशर्त समीक्षा",
+    "Comparación de borradores compartidos · revisión condicional",
+    "Comparaison des brouillons partagés · revue conditionnelle"
+  ],
+  "실행": [
+    "Execute",
+    "执行",
+    "निष्पादन",
+    "Ejecutar",
+    "Exécuter"
+  ],
+  "생략": [
+    "Skip",
+    "跳过",
+    "छोड़ें",
+    "Omitir",
+    "Omettre"
+  ],
+  "선택 근거 ·": [
+    "Selection rationale ·",
+    "选择依据 ·",
+    "चयन आधार ·",
+    "Motivo de selección ·",
+    "Justification du choix ·"
+  ],
+  "입력한 요청과 생성된 초안·검토 의견만 전송해요. 파일 작업은 수행하지 않아요.": [
+    "Only the entered request and generated draft/review comments are sent. No file operations are performed.",
+    "仅发送输入的请求及生成的草稿·审查意见。不执行文件操作。",
+    "केवल दर्ज अनुरोध और बनाए गए प्रारूप/समीक्षा राय भेजी जाती हैं। फ़ाइल कार्य नहीं किए जाते।",
+    "Solo se envían la solicitud introducida y el borrador y las opiniones de revisión generados. No se realizan operaciones de archivos.",
+    "Seuls la requête saisie et le brouillon et l'avis de revue générés sont envoyés. Aucune opération sur fichiers n'est effectuée."
+  ],
+  "2분 안에 실행하려면 /breeder review confirm": [
+    "To run within 2 minutes, use /breeder review confirm",
+    "如需在 2 分钟内执行，请用 /breeder review confirm",
+    "2 मिनट में चलाने के लिए /breeder review confirm",
+    "Para ejecutar en 2 minutos: /breeder review confirm",
+    "Pour exécuter dans 2 minutes : /breeder review confirm"
+  ],
+  "취소하려면 /breeder review cancel": [
+    "To cancel, use /breeder review cancel",
+    "如需取消，请用 /breeder review cancel",
+    "रद्द करने के लिए /breeder review cancel",
+    "Para cancelar: /breeder review cancel",
+    "Pour annuler : /breeder review cancel"
+  ],
+  "검토 요청이 다르거나 만료됐어요.": [
+    "The review request differs or has expired.",
+    "审查请求不同或已过期。",
+    "समीक्षा अनुरोध भिन्न है या समाप्त हो गया।",
+    "La solicitud de revisión es diferente o ha caducado.",
+    "La demande de revue diffère ou a expiré."
+  ],
+  "· 추가 검토 생략 · 1회 ·": [
+    "· skip additional review · 1 time ·",
+    "· 跳过额外审查 · 1 次 ·",
+    "· अतिरिक्त समीक्षा छोड़ें · 1 बार ·",
+    "· sin revisión adicional · 1 vez ·",
+    "· Revue supplémentaire omise · 1 fois ·"
+  ],
+  "1회 ·": [
+    "1 time ·",
+    "1 次 ·",
+    "1 बार ·",
+    "1 vez ·",
+    "1 fois ·"
+  ],
+  "· 초안 공유 · 실제 사용": [
+    "· share draft · actual usage",
+    "· 共享草稿 · 实际使用",
+    "· प्रारूप साझा · वास्तविक उपयोग",
+    "· borrador compartido · uso real",
+    "· Brouillon partagé · utilisation réelle"
+  ],
+  "항상 검토 ·": [
+    "Always review ·",
+    "始终审查 ·",
+    "हमेशा समीक्षा ·",
+    "Revisar siempre ·",
+    "Toujours revoir ·"
+  ],
+  "· 초안 통과": [
+    "· draft passed",
+    "· 草稿通过",
+    "· प्रारूप पास",
+    "· borrador aprobado",
+    "· Brouillon accepté"
+  ],
+  "· 수정 후 재검토 없음": [
+    "· no re-review after revision",
+    "· 修改后不再审查",
+    "· संशोधन के बाद पुनः समीक्षा नहीं",
+    "· sin revisión tras corrección",
+    "· Aucune nouvelle revue après correction"
+  ],
+  "조건부 검토 ·": [
+    "Conditional review ·",
+    "条件性审查 ·",
+    "सशर्त समीक्षा ·",
+    "Revisión condicional ·",
+    "Revue conditionnelle ·"
+  ],
+  "· 동일 경로": [
+    "· same path",
+    "· 相同路径",
+    "· समान पथ",
+    "· misma ruta",
+    "· Même chemin"
+  ],
+  "· 검토 생략": [
+    "· review skipped",
+    "· 跳过审查",
+    "· समीक्षा छोड़ें",
+    "· sin revisión",
+    "· Revue omise"
+  ],
+  "조건부 선택 시 절감 ·": [
+    "Savings if conditional is selected ·",
+    "条件性选择时节省 ·",
+    "सशर्त चयन पर बचत ·",
+    "Ahorro al seleccionar condicional ·",
+    "Économie si choix conditionnel ·"
+  ],
+  "평가 · /breeder review --rate": [
+    "Evaluate · /breeder review --rate",
+    "评估 · /breeder review --rate",
+    "मूल्यांकन · /breeder review --rate",
+    "Evaluación · /breeder review --rate",
+    "Évaluer · /breeder review --rate"
+  ],
+  "두 방식의 답변 동일": [
+    "Both methods produced the same answer",
+    "两种方式回答相同",
+    "दोनों विधियों के उत्तर समान",
+    "Respuesta idéntica en ambos modos",
+    "Réponses identiques dans les deux modes"
+  ],
+  "조건부 검토 답변": [
+    "Conditional review answer",
+    "条件性审查回答",
+    "सशर्त समीक्षा उत्तर",
+    "Respuesta con revisión condicional",
+    "Réponse en revue conditionnelle"
+  ],
+  "항상 검토 답변": [
+    "Always-review answer",
+    "始终审查回答",
+    "हमेशा समीक्षा उत्तर",
+    "Respuesta con revisión siempre",
+    "Réponse en revue systématique"
+  ],
+  "초안 검토 통과": [
+    "Draft review passed",
+    "草稿审查通过",
+    "प्रारूप समीक्षा पास",
+    "Borrador aprobado en revisión",
+    "Revue du brouillon réussie"
+  ],
+  "검토 후 수정 · 재검토 없음": [
+    "Revised after review · no re-review",
+    "审查后修改 · 不再审查",
+    "समीक्षा के बाद संशोधन · पुनः समीक्षा नहीं",
+    "Corregido tras revisión · sin revisión adicional",
+    "Corrigé après revue · aucune nouvelle revue"
+  ],
+  "검토 취소 또는 시간 초과 · 호출 시도": [
+    "Review canceled or timed out · call attempted",
+    "审查取消或超时 · 已尝试调用",
+    "समीक्षा रद्द या समय समाप्त · कॉल प्रयास",
+    "Revisión cancelada o tiempo agotado · intento de llamada",
+    "Revue annulée ou délai dépassé · tentative d'appel"
+  ],
+  "검토 공정 미완료 · 호출 시도": [
+    "Review workflow incomplete · call attempted",
+    "审查流程未完成 · 已尝试调用",
+    "समीक्षा प्रक्रिया अपूर्ण · कॉल प्रयास",
+    "Proceso de revisión incompleto · intento de llamada",
+    "Workflow de revue incomplet · tentative d'appel"
+  ],
+  "미확정 초안": [
+    "Unconfirmed draft",
+    "未确定草稿",
+    "अनिश्चित प्रारूप",
+    "Borrador no confirmado",
+    "Brouillon non finalisé"
+  ],
+  "이 세션의 프로젝트에 완료된 비교가 없어요.": [
+    "No completed comparison for this session's project.",
+    "此会话的项目中没有已完成的比较。",
+    "इस सत्र की परियोजना में पूर्ण तुलना नहीं है।",
+    "No hay comparaciones completadas en el proyecto de esta sesión.",
+    "Aucune comparaison terminée pour le projet de cette session."
+  ],
+  "미평가": [
+    "Unrated",
+    "未评估",
+    "अमूल्यांकित",
+    "Sin evaluar",
+    "Non évalué"
+  ],
+  "· 사용자 평가 성공률": [
+    "· user rating success rate",
+    "· 用户评估成功率",
+    "· उपयोगकर्ता मूल्यांकन सफलता दर",
+    "· tasa de éxito de evaluación del usuario",
+    "· Taux de réussite des évaluations utilisateur"
+  ],
+  "최근 완료 비교": [
+    "Latest completed comparison",
+    "最近完成的比较",
+    "हाल की पूर्ण तुलना",
+    "Comparación completada reciente",
+    "Dernière comparaison terminée"
+  ],
+  "건 · 평가": [
+    "cases · rated",
+    "条 · 评估",
+    "मामले · मूल्यांकन",
+    "casos · evaluaciones",
+    "cas · évaluations"
+  ],
+  "건 · 동일 답변": [
+    "cases · same answer",
+    "条 · 相同回答",
+    "मामले · समान उत्तर",
+    "casos · respuestas idénticas",
+    "cas · réponses identiques"
+  ],
+  "실제 사용": [
+    "Actual usage",
+    "实际使用",
+    "वास्तविक उपयोग",
+    "Uso real",
+    "Utilisation réelle"
+  ],
+  "토큰 · 조건부 선택 시 절감": [
+    "tokens · savings if conditional is selected",
+    "令牌 · 条件性选择时节省",
+    "टोकन · सशर्त चयन पर बचत",
+    "tokens · ahorro al seleccionar condicional",
+    "jetons · économie si choix conditionnel"
+  ],
+  "최근 미평가 코드 ·": [
+    "Latest unrated code ·",
+    "最近未评估代码 ·",
+    "हाल का अमूल्यांकित कोड ·",
+    "Códigos sin evaluar recientes ·",
+    "Dernier code non évalué ·"
+  ],
+  "현재 세션의 프로젝트 비교 통계를 지웠어요.": [
+    "Cleared the project comparison statistics for the current session.",
+    "已清除当前会话的项目比较统计。",
+    "वर्तमान सत्र की परियोजना तुलना आँकड़े मिटाए गए।",
+    "Se borraron las estadísticas de comparación del proyecto de la sesión actual.",
+    "Statistiques de comparaison du projet de la session actuelle effacées."
+  ],
+  "/breeder review --rate 비교코드 both|full|auto|neither": [
+    "/breeder review --rate comparison-code both|full|auto|neither",
+    "/breeder review --rate 比较代码 both|full|auto|neither",
+    "/breeder review --rate तुलना कोड both|full|auto|neither",
+    "/breeder review --rate código_comparación both|full|auto|neither",
+    "/breeder review --rate codeComparaison both|full|auto|neither"
+  ],
+  "동일한 답변은 both 또는 neither로 평가하세요.": [
+    "Rate identical answers as both or neither.",
+    "相同回答请评估为 both 或 neither。",
+    "समान उत्तरों को both या neither से मूल्यांकित करें।",
+    "Si las respuestas son idénticas, evalúa con both o neither.",
+    "Pour des réponses identiques, évaluez avec both ou neither."
+  ],
+  "Breeder 공정 관리 · 오프라인 검증": [
+    "Breeder workflow management · offline validation",
+    "Breeder 工作流管理 · 离线验证",
+    "Breeder प्रक्रिया प्रबंधन · ऑफ़लाइन सत्यापन",
+    "Gestión de procesos Breeder · validación offline",
+    "Gestion du workflow Breeder · vérification hors ligne"
+  ],
+  "프로젝트를 먼저 여세요.": [
+    "Open the project first.",
+    "请先打开项目。",
+    "पहले प्रोजेक्ट खोलें।",
+    "Abra primero el proyecto.",
+    "Ouvrez d'abord le projet."
+  ],
+  "관리 서버 종료 요청 완료": [
+    "Management server shutdown requested",
+    "已请求关闭管理服务器",
+    "प्रबंधन सर्वर रोकने का अनुरोध पूरा हुआ",
+    "Solicitud de cierre del servidor de administración completada",
+    "Demande d'arrêt du serveur de gestion envoyée"
+  ],
+  "열린 관리 서버 없음": [
+    "No management server is open",
+    "没有打开的管理服务器",
+    "कोई खुला प्रबंधन सर्वर नहीं",
+    "No hay servidores de administración abiertos",
+    "Aucun serveur de gestion ouvert"
+  ],
+  "관리 서버가 이미 실행 중입니다. /breeder stop 으로 종료할 수 있습니다.": [
+    "Management server is already running. Use /breeder stop to shut it down.",
+    "管理服务器已在运行中。可用 /breeder stop 关闭。",
+    "प्रबंधन सर्वर पहले से चल रहा है। /breeder stop से रोक सकते हैं।",
+    "El servidor de administración ya está en ejecución. Puede cerrarlo con /breeder stop",
+    "Le serveur de gestion est déjà en cours d'exécution. Vous pouvez l'arrêter avec /breeder stop."
+  ],
+  "현재 프로젝트의 공정 관리 화면을 열었습니다. 종료하려면 /breeder stop": [
+    "Opened the workflow management screen for the current project. To close it, use /breeder stop",
+    "已打开当前项目的流程管理界面。要关闭请使用 /breeder stop",
+    "वर्तमान प्रोजेक्ट की वर्कफ़्लो प्रबंधन स्क्रीन खोल दी गई है। बंद करने के लिए /breeder stop",
+    "Se abrió la pantalla de gestión del flujo del proyecto actual. Para cerrar, use /breeder stop",
+    "L'écran de gestion du workflow du projet actuel est ouvert. Pour fermer : /breeder stop"
+  ],
+  "Breeder 실행 실패 · Bun 설치와 DeepSeek Harness 경로를 확인하세요.": [
+    "Breeder failed to start · Check Bun installation and the DeepSeek Harness path.",
+    "Breeder 启动失败 · 请检查 Bun 安装和 DeepSeek Harness 路径。",
+    "Breeder चलाने में विफल · Bun इंस्टॉल और DeepSeek Harness पथ जांचें।",
+    "Error al ejecutar Breeder · Verifique la instalación de Bun y la ruta de DeepSeek Harness.",
+    "Échec du lancement de Breeder · Vérifiez l'installation de Bun et le chemin de DeepSeek Harness."
+  ],
+  "검증 미실행": [
+    "Validation not run",
+    "未执行验证",
+    "सत्यापन नहीं चला",
+    "Validación no ejecutada",
+    "Validation non exécutée"
+  ],
+  "토큰 과다": [
+    "Excess tokens",
+    "令牌过多",
+    "अत्यधिक टोकन",
+    "Exceso de tokens",
+    "Excès de tokens"
+  ],
+  "기타": [
+    "Other",
+    "其他",
+    "अन्य",
+    "Otros",
+    "Autre"
+  ],
+  "성공률 하락": [
+    "Success rate drop",
+    "成功率下降",
+    "सफलता दर में गिरावट",
+    "Caída de la tasa de éxito",
+    "Baisse du taux de réussite"
+  ],
+  "토큰 중앙값": [
+    "Median tokens",
+    "令牌中位数",
+    "टोकन माध्यिका",
+    "Mediana de tokens",
+    "Médiane des tokens"
+  ],
+  "증가": [
+    "Increase",
+    "增加",
+    "वृद्धि",
+    "Aumento",
+    "Augmentation"
+  ],
+  "도구 오류율": [
+    "Tool error rate",
+    "工具错误率",
+    "टूल त्रुटि दर",
+    "Tasa de errores de herramientas",
+    "Taux d'erreur des outils"
+  ],
+  "미완료율": [
+    "Incomplete rate",
+    "未完成率",
+    "अपूर्ण दर",
+    "Tasa de incompletos",
+    "Taux d'inachevé"
+  ],
+  "비교 상태가 변경됐습니다.": [
+    "Comparison state has changed.",
+    "比较状态已更改。",
+    "तुलना स्थिति बदल गई है।",
+    "El estado de comparación cambió.",
+    "L'état de comparaison a changé."
+  ],
+  "사용자 중단": [
+    "Interrupted by user",
+    "用户中断",
+    "उपयोगकर्ता द्वारा रोका गया",
+    "Detenido por el usuario",
+    "Interruption par l'utilisateur"
+  ],
+  "실제 관찰 모델과 서로 다른 승인 전략 두 개가 필요합니다.": [
+    "An actually observed model and two different approval strategies are required.",
+    "需要实际观察模型和两个不同的批准策略。",
+    "वास्तविक अवलोकन मॉडल और दो भिन्न स्वीकृति रणनीतियाँ आवश्यक हैं।",
+    "Se requieren el modelo realmente observado y dos estrategias de aprobación distintas.",
+    "Deux stratégies d'approbation distinctes du modèle réellement observé sont requises."
+  ],
+  "비교 근거가 부족합니다.": [
+    "Insufficient comparison evidence.",
+    "比较依据不足。",
+    "तुलना के आधार अपर्याप्त हैं।",
+    "Evidencia de comparación insuficiente.",
+    "Preuves de comparaison insuffisantes."
+  ],
+  "비교 조건을 확인하세요.": [
+    "Check the comparison conditions.",
+    "请检查比较条件。",
+    "तुलना शर्तें जांचें।",
+    "Verifique las condiciones de comparación.",
+    "Vérifiez les conditions de comparaison."
+  ],
+  "관리 설정 오류": [
+    "Management configuration error",
+    "管理设置错误",
+    "प्रबंधन सेटिंग त्रुटि",
+    "Error de configuración de administración",
+    "Erreur de configuration de gestion"
+  ],
+  "설정값을 확인하세요.": [
+    "Check the settings.",
+    "请检查设置值。",
+    "सेटिंग मान जांचें।",
+    "Verifique los valores de configuración.",
+    "Vérifiez les paramètres."
+  ],
+  "관찰 동의 해제": [
+    "Observation consent revoked",
+    "已解除观察同意",
+    "अवलोकन सहमति हटाई गई",
+    "Consentimiento de observación revocado",
+    "Consentement d'observation retiré"
+  ],
+  "이미 처리했거나 확인할 수 없는 결과입니다.": [
+    "This result was already processed or cannot be verified.",
+    "结果已处理或无法确认。",
+    "यह परिणाम पहले ही संसाधित है या सत्यापित नहीं हो सकता।",
+    "Resultado ya procesado o no verificable.",
+    "Résultat déjà traité ou introuvable."
+  ],
+  "실패 유형을 확인하세요.": [
+    "Check the failure type.",
+    "请检查失败类型。",
+    "विफलता प्रकार जांचें।",
+    "Verifique el tipo de fallo.",
+    "Vérifiez le type d'échec."
+  ],
+  "관찰 모드와 모델 ID를 확인하세요.": [
+    "Check the observation mode and model ID.",
+    "请检查观察模式和模型 ID。",
+    "अवलोकन मोड और मॉडल ID जांचें।",
+    "Verifique el modo de observación y el ID del modelo.",
+    "Vérifiez le mode d'observation et l'ID du modèle."
+  ],
+  "프로젝트 검증 사례 변경": [
+    "Project validation case changed",
+    "项目验证用例已更改",
+    "प्रोजेक्ट सत्यापन मामले बदले",
+    "Cambio en los casos de validación del proyecto",
+    "Changement des cas de validation du projet"
+  ],
+  "검증 후 90일 경과": [
+    "90 days elapsed since validation",
+    "验证后已过 90 天",
+    "सत्यापन के 90 दिन बाद",
+    "90 días transcurridos desde la validación",
+    "90 jours écoulés depuis la validation"
+  ],
+  "승인 당시와 공급자 또는 모델 ID가 다름": [
+    "Provider or model ID differs from approval time",
+    "与批准时的提供商或模型 ID 不同",
+    "स्वीकृति के समय प्रदाता या मॉडल ID भिन्न है",
+    "El proveedor o el ID del modelo difiere del momento de la aprobación",
+    "Fournisseur ou ID de modèle différent de celui approuvé"
+  ],
+  "성공률 10%p 이상 하락": [
+    "Success rate dropped by 10%p or more",
+    "成功率下降 10%p 以上",
+    "सफलता दर 10%p या अधिक गिरी",
+    "Caída de la tasa de éxito de 10%p o más",
+    "Baisse du taux de réussite de 10 %p ou plus"
+  ],
+  "토큰 중앙값 30% 이상 증가": [
+    "Median tokens increased by 30% or more",
+    "令牌中位数增加 30% 以上",
+    "टोकन माध्यिका 30% या अधिक बढ़ी",
+    "Aumento de la mediana de tokens del 30% o más",
+    "Augmentation de la médiane des tokens de 30 % ou plus"
+  ],
+  "작업 실패 또는 오류 반복": [
+    "Repeated task failures or errors",
+    "任务失败或错误反复出现",
+    "कार्य विफलता या बार-बार त्रुटि",
+    "Fallos de tarea o errores repetidos",
+    "Échecs de tâche ou erreurs répétées"
+  ],
+  "기록 종류 또는 실행 모드가 맞지 않습니다. 고정 응답은 --demo 전용입니다.": [
+    "Record type or execution mode does not match. Fixed responses are for --demo only.",
+    "记录类型或运行模式不匹配。固定响应仅限 --demo 使用。",
+    "रिकॉर्ड प्रकार या निष्पादन मोड मेल नहीं खाता। स्थिर उत्तर केवल --demo के लिए हैं।",
+    "El tipo de registro o el modo de ejecución no coincide. La respuesta fija es exclusiva de --demo.",
+    "Le type d'enregistrement ou le mode d'exécution ne correspond pas. Les réponses fixes sont réservées à --demo."
+  ],
+  "배포가 다르거나 이전 형식입니다. 다시 실험하세요.": [
+    "Different deployment or legacy format. Re-run the experiment.",
+    "部署不同或为旧格式。请重新实验。",
+    "डिप्लॉयमेंट भिन्न है या पुराना प्रारूप है। दोबारा प्रयोग करें।",
+    "Implementación distinta o formato anterior. Repita el experimento.",
+    "Déploiement différent ou ancien format. Relancez l'expérience."
+  ],
+  "다른 프로젝트의 기록입니다.": [
+    "This is a record from another project.",
+    "来自其他项目的记录。",
+    "यह दूसरे प्रोजेक्ट का रिकॉर्ड है।",
+    "Registro de otro proyecto.",
+    "Enregistrement d'un autre projet."
+  ],
+  "이 프로젝트에서 생성한 원본 검증 기록이 필요합니다.": [
+    "An original validation record created in this project is required.",
+    "需要本项目生成的原始验证记录。",
+    "इस प्रोजेक्ट में बनाया गया मूल सत्यापन रिकॉर्ड आवश्यक है।",
+    "Se requiere el registro de validación original generado en este proyecto.",
+    "L'enregistrement de validation original généré dans ce projet est requis."
+  ],
+  "현재 전략이 바뀌었습니다. 다시 검증하세요.": [
+    "The current strategy has changed. Re-validate.",
+    "当前策略已更改。请重新验证。",
+    "वर्तमान रणनीति बदल गई है। दोबारा सत्यापित करें।",
+    "La estrategia actual cambió. Vuelva a validar.",
+    "La stratégie actuelle a changé. Relancez la validation."
+  ],
+  "프로젝트 사례가 다릅니다. 다시 실험하세요.": [
+    "The project case is different. Re-run the experiment.",
+    "项目用例不同。请重新实验。",
+    "प्रोजेक्ट मामले भिन्न हैं। दोबारा प्रयोग करें।",
+    "Los casos del proyecto son distintos. Repita el experimento.",
+    "Les cas du projet diffèrent. Relancez l'expérience."
+  ],
+  "적용 불가:": [
+    "Not applicable:",
+    "不适用：",
+    "लागू नहीं:",
+    "No aplicable:",
+    "Non applicable :"
+  ],
+  "승인 코드가 일치하지 않습니다. 다시 비교하세요.": [
+    "Approval code does not match. Compare again.",
+    "批准码不一致。请重新比较。",
+    "स्वीकृति कोड मेल नहीं खाता। दोबारा तुलना करें।",
+    "El código de aprobación no coincide. Vuelva a comparar.",
+    "Le code d'approbation ne correspond pas. Relancez la comparaison."
+  ],
+  "복구할 이전 전략이 없습니다.": [
+    "No previous strategy to restore.",
+    "没有可恢复的先前策略。",
+    "बहाल करने के लिए पिछली रणनीति नहीं है।",
+    "No hay estrategia anterior para restaurar.",
+    "Aucune stratégie précédente à restaurer."
+  ],
+  "복구 승인 코드가 일치하지 않습니다.": [
+    "Restore approval code does not match.",
+    "恢复批准码不一致。",
+    "बहाली स्वीकृति कोड मेल नहीं खाता।",
+    "El código de aprobación de restauración no coincide.",
+    "Le code d'approbation de restauration ne correspond pas."
+  ],
+  "프로젝트 폴더가 필요합니다.": [
+    "A project folder is required.",
+    "需要项目文件夹。",
+    "प्रोजेक्ट फ़ोल्डर आवश्यक है।",
+    "Se requiere la carpeta del proyecto.",
+    "Un dossier de projet est requis."
+  ],
+  "잘못된 프로젝트 ID입니다.": [
+    "Invalid project ID.",
+    "项目 ID 无效。",
+    "अमान्य प्रोजेक्ट ID।",
+    "ID de proyecto no válido.",
+    "ID de projet invalide."
+  ],
+  "프로젝트 설정을 확인하세요.": [
+    "Check the project settings.",
+    "请检查项目设置。",
+    "प्रोजेक्ट सेटिंग जांचें।",
+    "Verifique la configuración del proyecto.",
+    "Vérifiez la configuration du projet."
+  ],
+  "승인 당시 지시문과 현재 버전이 다릅니다. 복구가 필요합니다.": [
+    "The instructions at approval time differ from the current version. Restoration is required.",
+    "批准时的指令与当前版本不同。需要恢复。",
+    "स्वीकृति के समय निर्देश और वर्तमान संस्करण भिन्न हैं। बहाली आवश्यक है।",
+    "Las instrucciones del momento de la aprobación difieren de la versión actual. Se requiere restauración.",
+    "Les instructions approuvées diffèrent de la version actuelle. Une restauration est requise."
+  ],
+  "다른 작업에서 설정을 바꿨습니다. 다시 비교하세요.": [
+    "Settings were changed by another task. Compare again.",
+    "其他任务已更改设置。请重新比较。",
+    "किसी अन्य कार्य ने सेटिंग बदल दी। दोबारा तुलना करें।",
+    "Otra tarea cambió la configuración. Vuelva a comparar.",
+    "La configuration a été modifiée par une autre tâche. Relancez la comparaison."
+  ],
+  "독립 검증이 필요하며 탐색과 중간 검증은 함께 등록하세요.": [
+    "Independent validation is required; register exploration and intermediate validation together.",
+    "需要独立验证，请同时登记探索和中间验证。",
+    "स्वतंत्र सत्यापन आवश्यक है; अन्वेषण और मध्यवर्ती सत्यापन साथ पंजीकृत करें।",
+    "Se requiere validación independiente; registre juntos la exploración y la validación intermedia.",
+    "Une validation indépendante est requise ; enregistrez ensemble l'exploration et la validation intermédiaire."
+  ],
+  "1~256개 사례를 입력하세요.": [
+    "Enter 1–256 cases.",
+    "请输入 1~256 个用例。",
+    "1~256 मामले दर्ज करें।",
+    "Introduzca de 1 a 256 casos.",
+    "Saisissez 1 à 256 cas."
+  ],
+  "사례가 변경됐습니다.": [
+    "Case has changed.",
+    "用例已更改。",
+    "मामले बदल गए हैं।",
+    "Los casos cambiaron.",
+    "Les cas ont changé."
+  ],
+  "승인 상태를 다시 확인하세요.": [
+    "Check the approval status again.",
+    "请重新确认批准状态。",
+    "स्वीकृति स्थिति दोबारा जांचें।",
+    "Verifique de nuevo el estado de aprobación.",
+    "Revérifiez le statut d'approbation."
+  ],
+  "현재 조건에서 다시 검증하세요.": [
+    "Re-validate under the current conditions.",
+    "请在当前条件下重新验证。",
+    "वर्तमान शर्तों पर दोबारा सत्यापित करें।",
+    "Vuelva a validar en las condiciones actuales.",
+    "Relancez la validation dans les conditions actuelles."
+  ],
+  "선택 정책을 확인하세요.": [
+    "Check the selection policy.",
+    "请检查选择策略。",
+    "चयन नीति जांचें।",
+    "Verifique la política de selección.",
+    "Vérifiez la politique de sélection."
+  ],
+  "모델 ID를 확인하세요.": [
+    "Check the model ID.",
+    "请检查模型 ID。",
+    "मॉडल ID जांचें।",
+    "Verifique el ID del modelo.",
+    "Vérifiez l'ID du modèle."
+  ],
+  "API 주소는 HTTPS 또는 로컬 주소여야 합니다.": [
+    "The API address must be HTTPS or a local address.",
+    "API 地址必须为 HTTPS 或本地地址。",
+    "API पता HTTPS या लोकल पता होना चाहिए।",
+    "La dirección de la API debe ser HTTPS o una dirección local.",
+    "L'adresse API doit être en HTTPS ou locale."
+  ],
+  "평가 세트를 확인하세요.": [
+    "Check the evaluation set.",
+    "请检查评估集。",
+    "मूल्यांकन सेट जांचें।",
+    "Verifique el conjunto de evaluación.",
+    "Vérifiez l'ensemble d'évaluation."
+  ],
+  "작업 모델이 필요합니다.": [
+    "A task model is required.",
+    "需要任务模型。",
+    "कार्य मॉडल आवश्यक है।",
+    "Se requiere un modelo de trabajo.",
+    "Un modèle de tâche est requis."
+  ],
+  "프로젝트 하네스 검증은 기본 DeepSeek 작업 모델만 지원합니다.": [
+    "Project harness validation supports only the default DeepSeek task model.",
+    "项目 Harness 验证仅支持默认 DeepSeek 任务模型。",
+    "प्रोजेक्ट हार्नेस सत्यापन केवल डिफ़ॉल्ट DeepSeek कार्य मॉडल का समर्थन करता है।",
+    "La validación del arnés del proyecto solo admite el modelo de trabajo predeterminado de DeepSeek.",
+    "La validation du harnais de projet ne prend en charge que le modèle de tâche DeepSeek par défaut."
+  ],
+  "최적화 목표를 확인하세요.": [
+    "Check the optimization target.",
+    "请检查优化目标。",
+    "अनुकूलन लक्ष्य जांचें।",
+    "Verifique el objetivo de optimización.",
+    "Vérifiez l'objectif d'optimisation."
+  ],
+  "규칙 생성 설정을 확인하세요.": [
+    "Check the rule generation settings.",
+    "请检查规则生成设置。",
+    "नियम निर्माण सेटिंग जांचें।",
+    "Verifique la configuración de generación de reglas.",
+    "Vérifiez les paramètres de génération de règles."
+  ],
+  "비용 목표에는 작업 모델의 입력·출력 단가가 필요합니다.": [
+    "Cost targets require input and output unit prices for the task model.",
+    "成本目标需要任务模型的输入、输出单价。",
+    "लागत लक्ष्य के लिए कार्य मॉडल की इनपुट·आउटपुट दर आवश्यक है।",
+    "El objetivo de costo requiere los precios de entrada y salida del modelo de trabajo.",
+    "L'objectif de coût requiert les tarifs d'entrée et de sortie du modèle de tâche."
+  ],
+  "속도·비용 목표는 실제 모델에서만 사용할 수 있습니다.": [
+    "Speed and cost targets can only be used with an actual model.",
+    "速度、成本目标仅可用于实际模型。",
+    "गति·लागत लक्ष्य केवल वास्तविक मॉडल में उपयोगी हैं।",
+    "Los objetivos de velocidad y costo solo pueden usarse con un modelo real.",
+    "Les objectifs de vitesse et de coût ne s'appliquent qu'aux modèles réels."
+  ],
+  "안정성 목표는 검증을 2회 이상 반복하세요.": [
+    "For stability targets, repeat validation at least 2 times.",
+    "稳定性目标请重复验证 2 次以上。",
+    "स्थिरता लक्ष्य के लिए सत्यापन 2 बार से अधिक दोहराएँ।",
+    "El objetivo de estabilidad requiere repetir la validación al menos 2 veces.",
+    "Pour l'objectif de stabilité, répétez la validation au moins 2 fois."
+  ],
+  "시드는 정수여야 합니다.": [
+    "The seed must be an integer.",
+    "种子必须为整数。",
+    "सीड पूर्णांक होना चाहिए।",
+    "La semilla debe ser un entero.",
+    "La graine doit être un entier."
+  ],
+  "역할별 입력·출력 단가를 모두 입력하세요.": [
+    "Enter input and output unit prices for every role.",
+    "请输入各角色的输入、输出单价。",
+    "प्रत्येक भूमिका की इनपुट·आउटपुट दर दर्ज करें।",
+    "Introduzca los precios de entrada y salida de cada rol.",
+    "Saisissez tous les tarifs d'entrée et de sortie par rôle."
+  ],
+  "DeepSeek 계정 요청 실패 · 로그인, 모델 사용 권한, 잔여 사용량을 확인하세요.": [
+    "DeepSeek account request failed · Check login, model permissions, and remaining usage.",
+    "DeepSeek 账号请求失败 · 请检查登录、模型使用权限和剩余用量。",
+    "DeepSeek खाता अनुरोध विफल · लॉगिन, मॉडल उपयोग अनुमति और शेष उपयोग जांचें।",
+    "Error en la solicitud de la cuenta de DeepSeek · Verifique el inicio de sesión, el permiso de uso del modelo y el saldo restante.",
+    "Échec de la requête au compte DeepSeek · Vérifiez la connexion, les permissions du modèle et le quota restant."
+  ],
+  "DeepSeek Harness에서 /breeder로 관리 화면을 여세요.": [
+    "Open the management screen with /breeder in DeepSeek Harness.",
+    "请在 DeepSeek Harness 中使用 /breeder 打开管理界面。",
+    "DeepSeek Harness में /breeder से प्रबंधन स्क्रीन खोलें।",
+    "Abra la pantalla de administración con /breeder en DeepSeek Harness.",
+    "Ouvrez l'écran de gestion avec /breeder dans DeepSeek Harness."
+  ],
+  "하네스 연결 종료": [
+    "Harness connection closed",
+    "已断开 Harness 连接",
+    "हार्नेस कनेक्शन बंद",
+    "Conexión del arnés cerrada",
+    "Connexion au harnais fermée"
+  ],
+  "대기 중": [
+    "Waiting",
+    "等待中",
+    "प्रतीक्षारत",
+    "En espera",
+    "En attente"
+  ],
+  "실험이 실행 중입니다.": [
+    "An experiment is running.",
+    "实验正在运行。",
+    "प्रयोग चल रहा है।",
+    "El experimento está en ejecución.",
+    "L'expérience est en cours d'exécution."
+  ],
+  "실험 중": [
+    "Experiment in progress",
+    "实验中",
+    "प्रयोग चालू",
+    "Experimento en curso",
+    "Expérience en cours"
+  ],
+  "실험 완료 · 예약 기록 저장 실패": [
+    "Experiment completed · Failed to save scheduled record",
+    "实验完成 · 保存预约记录失败",
+    "प्रयोग पूर्ण · आरक्षित रिकॉर्ड सहेजने में विफल",
+    "Experimento completado · Error al guardar el registro programado",
+    "Expérience terminée · Échec de l'enregistrement du résultat programmé"
+  ],
+  "실험 실패 · 하네스 설치와 모델 설정을 확인하세요.": [
+    "Experiment failed · Check the harness installation and model settings.",
+    "实验失败 · 请检查 Harness 安装和模型设置。",
+    "प्रयोग विफल · हार्नेस इंस्टॉल और मॉडल सेटिंग जांचें।",
+    "Experimento fallido · Verifique la instalación del arnés y la configuración del modelo.",
+    "Échec de l'expérience · Vérifiez l'installation du harnais et la configuration du modèle."
+  ],
+  "잘못된 실험 ID": [
+    "Invalid experiment ID",
+    "实验 ID 无效",
+    "अमान्य प्रयोग ID",
+    "ID de experimento no válido",
+    "ID d'expérience invalide"
+  ],
+  "실험 범위 불일치": [
+    "Experiment scope mismatch",
+    "实验范围不匹配",
+    "प्रयोग सीमा असंगत",
+    "Discrepancia en el alcance del experimento",
+    "Portée de l'expérience incompatible"
+  ],
+  "잘못된 관리 요청입니다.": [
+    "Invalid management request.",
+    "管理请求无效。",
+    "अमान्य प्रबंधन अनुरोध।",
+    "Solicitud de administración no válida.",
+    "Requête de gestion invalide."
+  ],
+  "관리 화면을 새로고침하세요.": [
+    "Refresh the management screen.",
+    "请刷新管理界面。",
+    "प्रबंधन स्क्रीन रीफ्रेश करें।",
+    "Actualiza la pantalla de administración.",
+    "Actualisez l'écran de gestion."
+  ],
+  "프로젝트의 절대 경로를 입력하세요.": [
+    "Enter the absolute path of the project.",
+    "请输入项目的绝对路径。",
+    "प्रोजेक्ट का पूर्ण पथ दर्ज करें।",
+    "Introduce la ruta absoluta del proyecto.",
+    "Saisissez le chemin absolu du projet."
+  ],
+  "실행 환경을 다시 확인하세요.": [
+    "Check the runtime environment again.",
+    "请重新确认运行环境。",
+    "निष्पादन वातावरण फिर से जांचें।",
+    "Vuelve a comprobar el entorno de ejecución.",
+    "Vérifiez à nouveau l'environnement d'exécution."
+  ],
+  "하네스에서 /breeder로 연결하세요.": [
+    "Connect via /breeder from the harness.",
+    "在 Harness 中通过 /breeder 连接。",
+    "हार्नेस से /breeder पर कनेक्ट करें।",
+    "Conéctate a /breeder desde el harness.",
+    "Connectez-vous à /breeder depuis le harnais."
+  ],
+  "실행 기록 없음": [
+    "No execution history",
+    "无运行记录",
+    "कोई निष्पादन रिकॉर्ड नहीं",
+    "Sin registro de ejecución",
+    "Aucun historique d'exécution"
+  ],
+  "이미 실행 중입니다.": [
+    "Already running.",
+    "已在运行中。",
+    "पहले से चल रहा है।",
+    "Ya está en ejecución.",
+    "Déjà en cours d'exécution."
+  ],
+  "실제 환경에서 진행하세요.": [
+    "Proceed in the actual environment.",
+    "请在真实环境中进行。",
+    "वास्तविक वातावरण में आगे बढ़ें।",
+    "Continúa en el entorno real.",
+    "Poursuivez dans l'environnement réel."
+  ],
+  "모델 설정이 필요합니다.": [
+    "Model configuration is required.",
+    "需要配置模型。",
+    "मॉडल कॉन्फ़िगरेशन आवश्यक है।",
+    "Se requiere configuración del modelo.",
+    "Configuration du modèle requise."
+  ],
+  "공정 실행 중": [
+    "Workflow running",
+    "流程执行中",
+    "वर्कफ़्लो चल रहा है",
+    "Ejecutando flujo",
+    "Exécution du workflow en cours"
+  ],
+  "실험 종료": [
+    "Experiment ended",
+    "实验结束",
+    "प्रयोग समाप्त",
+    "Experimento finalizado",
+    "Expérience terminée"
+  ],
+  "공정 실행 실패": [
+    "Workflow execution failed",
+    "流程执行失败",
+    "वर्कफ़्लो निष्पादन विफल",
+    "Error al ejecutar el flujo",
+    "Échec de l'exécution du workflow"
+  ],
+  "다른 프로젝트 실험 중": [
+    "Experimenting with another project",
+    "正在实验其他项目",
+    "दूसरा प्रोजेक्ट प्रयोग में है",
+    "Experimento en otro proyecto en curso",
+    "Expérience en cours sur un autre projet"
+  ],
+  "승인 지시문이 바뀌었습니다. 이전 전략을 복구하세요.": [
+    "The approval instructions changed. Restore the previous strategy.",
+    "审批指令已变更。请恢复之前的策略。",
+    "स्वीकृति निर्देश बदल गया है। पिछली रणनीति बहाल करें।",
+    "La instrucción de aprobación cambió. Restaura la estrategia anterior.",
+    "La directive d'approbation a changé. Restaurez la stratégie précédente."
+  ],
+  "실제 범위와 승인 상태를 확인하세요.": [
+    "Check the actual scope and approval status.",
+    "请确认实际范围和审批状态。",
+    "वास्तविक दायरा और स्वीकृति स्थिति जांचें।",
+    "Comprueba el alcance real y el estado de aprobación.",
+    "Vérifiez la portée réelle et l'état d'approbation."
+  ],
+  "계정 모드에서는 진화 공정 탭에서 경쟁을 실행하세요.": [
+    "In account mode, run the competition from the evolution workflow tab.",
+    "在账户模式下，请在进化流程标签页中运行竞争。",
+    "अकाउंट मोड में विकास वर्कफ़्लो टैब से प्रतिस्पर्धा चलाएँ।",
+    "En modo cuenta, ejecuta la competición en la pestaña de flujo de evolución.",
+    "En mode compte, lancez la compétition dans l'onglet Workflow d'évolution."
+  ],
+  "실제 환경에서 모델 ID와 300자 이내의 설명을 입력하세요.": [
+    "In the actual environment, enter the model ID and a description of up to 300 characters.",
+    "请在真实环境中输入模型 ID 和 300 字以内的说明。",
+    "वास्तविक वातावरण में मॉडल ID और 300 अक्षरों के भीतर विवरण दर्ज करें।",
+    "En el entorno real, introduce el ID del modelo y una descripción de menos de 300 caracteres.",
+    "Dans l'environnement réel, saisissez l'ID du modèle et une description de moins de 300 caractères."
+  ],
+  "전송 내용을 다시 확인하세요.": [
+    "Recheck the submission.",
+    "请再次确认发送内容。",
+    "भेजी जाने वाली सामग्री फिर से जांचें।",
+    "Vuelve a comprobar el contenido enviado.",
+    "Vérifiez à nouveau le contenu envoyé."
+  ],
+  "AI 초안의 입력 또는 기대값 형식이 맞지 않습니다.": [
+    "The AI draft's input or expected value format is incorrect.",
+    "AI 草稿的输入或期望值格式不正确。",
+    "AI ड्राफ्ट का इनपुट या अपेक्षित मान प्रारूप मेल नहीं खाता।",
+    "El formato de entrada o de valor esperado del borrador de IA no es válido.",
+    "Le format d'entrée ou de valeur attendue du brouillon IA est incorrect."
+  ],
+  "실패 기록을 다시 선택하세요.": [
+    "Reselect the failure record.",
+    "请重新选择失败记录。",
+    "विफलता रिकॉर्ड फिर से चुनें।",
+    "Vuelve a seleccionar el registro de fallos.",
+    "Sélectionnez à nouveau l'historique d'échec."
+  ],
+  "입력 형식을 확인하세요.": [
+    "Check the input format.",
+    "请确认输入格式。",
+    "इनपुट प्रारूप जांचें।",
+    "Comprueba el formato de entrada.",
+    "Vérifiez le format d'entrée."
+  ],
+  "실행 환경과 모델 ID를 확인하세요.": [
+    "Check the runtime environment and model ID.",
+    "请确认运行环境和模型 ID。",
+    "निष्पादन वातावरण और मॉडल ID जांचें।",
+    "Comprueba el entorno de ejecución y el ID del modelo.",
+    "Vérifiez l'environnement d'exécution et l'ID du modèle."
+  ],
+  "프로젝트 검증에는 데스크톱 하네스가 필요합니다.": [
+    "Project validation requires the desktop harness.",
+    "项目验证需要桌面 Harness。",
+    "प्रोजेक्ट सत्यापन के लिए डेस्कटॉप हार्नेस आवश्यक है।",
+    "La validación del proyecto requiere el harness de escritorio.",
+    "La validation du projet nécessite un harnais de bureau."
+  ],
+  "환경 변수가 필요합니다.": [
+    "Environment variables are required.",
+    "需要环境变量。",
+    "पर्यावरण चर आवश्यक है।",
+    "Se requiere una variable de entorno.",
+    "Variable d'environnement requise."
+  ],
+  "유료 호출 확인이 필요합니다.": [
+    "Paid call confirmation is required.",
+    "需要确认付费调用。",
+    "सशुल्क कॉल की पुष्टि आवश्यक है।",
+    "Se requiere confirmación de llamada de pago.",
+    "Confirmation des appels payants requise."
+  ],
+  "가상 프로젝트 전송을 확인하세요.": [
+    "Confirm the virtual project submission.",
+    "请确认虚拟项目发送。",
+    "वर्चुअल प्रोजेक्ट प्रेषण की पुष्टि करें।",
+    "Confirma el envío del proyecto virtual.",
+    "Confirmez l'envoi du projet virtuel."
+  ],
+  "예약은 연습 모드에서만 가능합니다.": [
+    "Scheduling is only available in practice mode.",
+    "预约仅可在练习模式下进行。",
+    "आरक्षण केवल अभ्यास मोड में संभव है।",
+    "La reserva solo está disponible en modo práctica.",
+    "La réservation n'est possible qu'en mode entraînement."
+  ],
+  "예약 생략 · 입력 변경 없음": [
+    "Scheduling skipped · No input changes",
+    "省略预约 · 输入未更改",
+    "आरक्षण छोड़ा गया · इनपुट में बदलाव नहीं",
+    "Reserva omitida · entrada sin cambios",
+    "Réservation omise · aucune modification d'entrée"
+  ],
+  "예약 실행 실패": [
+    "Scheduled execution failed",
+    "预约执行失败",
+    "आरक्षित निष्पादन विफल",
+    "Error al ejecutar la reserva",
+    "Échec de l'exécution planifiée"
+  ],
+  "전략이 변경됐습니다. 새로고침하세요.": [
+    "The strategy changed. Refresh.",
+    "策略已变更。请刷新。",
+    "रणनीति बदल गई है। रीफ्रेश करें।",
+    "La estrategia cambió. Actualiza.",
+    "La stratégie a changé. Actualisez."
+  ],
+  "삭제 확인 필요": [
+    "Deletion confirmation required",
+    "需要确认删除",
+    "हटाने की पुष्टि आवश्यक",
+    "Se requiere confirmación de eliminación",
+    "Confirmation de suppression requise"
+  ],
+  "성과 정리": [
+    "Performance cleanup",
+    "整理绩效",
+    "प्रदर्शन समेकन",
+    "Consolidación de resultados",
+    "Récapitulatif des performances"
+  ],
+  "완료된 독립 검증 기록이 필요합니다.": [
+    "Completed independent verification records are required.",
+    "需要已完成的独立验证记录。",
+    "पूर्ण स्वतंत्र सत्यापन रिकॉर्ड आवश्यक है।",
+    "Se requiere un registro de verificación independiente completado.",
+    "Un historique de validation indépendante terminé est requis."
+  ],
+  "지원하지 않는 요청입니다.": [
+    "Unsupported request.",
+    "不支持的请求。",
+    "असमर्थित अनुरोध।",
+    "Solicitud no compatible.",
+    "Requête non prise en charge."
+  ],
+  "Breeder 실행 중 · 종료: Ctrl+C": [
+    "Breeder running · Exit: Ctrl+C",
+    "Breeder 运行中 · 退出：Ctrl+C",
+    "Breeder चल रहा है · समाप्त करें: Ctrl+C",
+    "Breeder en ejecución · salir: Ctrl+C",
+    "Exécution de Breeder · Quitter : Ctrl+C"
+  ],
+  "v3 조건부 검토 기록을 선택하세요.": [
+    "Select a v3 conditional review record.",
+    "请选择 v3 条件审查记录。",
+    "v3 सशर्त समीक्षा रिकॉर्ड चुनें।",
+    "Selecciona un registro de revisión condicional v3.",
+    "Sélectionnez un historique de revue conditionnelle v3."
+  ],
+  "서로 다른 두 기록을 선택하세요.": [
+    "Select two different records.",
+    "请选择两条不同的记录。",
+    "दो अलग-अलग रिकॉर्ड चुनें।",
+    "Selecciona dos registros distintos.",
+    "Sélectionnez deux historiques différents."
+  ],
+  "Flash 모델과 실행 상한을 확인하세요.": [
+    "Check the Flash model and execution limit.",
+    "请确认 Flash 模型和执行上限。",
+    "Flash मॉडल और निष्पादन सीमा जांचें।",
+    "Comprueba el modelo Flash y el límite de ejecución.",
+    "Vérifiez le modèle Flash et la limite d'exécution."
+  ],
+  "준비": [
+    "Ready",
+    "准备",
+    "तैयार",
+    "Preparado",
+    "Prêt"
+  ],
+  "실험을 중지했어요.": [
+    "The experiment was stopped.",
+    "已停止实验。",
+    "प्रयोग रोक दिया गया।",
+    "Experimento detenido.",
+    "Expérience arrêtée."
+  ],
+  "실험 실패": [
+    "Experiment failed",
+    "实验失败",
+    "प्रयोग विफल",
+    "Experimento fallido",
+    "Échec de l'expérience"
+  ]
+}

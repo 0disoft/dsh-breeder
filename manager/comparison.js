@@ -1,4 +1,4 @@
-export function summary(bundle) {
+export function summary(bundle, t = text => text) {
   const meta = bundle?.['manifest.json']
   const rows = bundle?.['evaluation-summary.json']
   const number = n => n === null || (Number.isFinite(n) && n >= 0)
@@ -8,11 +8,11 @@ export function summary(bundle) {
         typeof row.strategy !== 'string' || row.strategy.length > 160 || !Number.isSafeInteger(row.total) || row.total < 1 ||
         !Number.isSafeInteger(row.passed) || row.passed < 0 || row.passed > row.total ||
         ![row.tokens,row.p95,row.regression].every(number) || row.regression > 1)) {
-    throw Error('유효한 Breeder 비교 패키지를 선택하세요.')
+    throw Error(t('유효한 Breeder 비교 패키지를 선택하세요.'))
   }
   if (meta.format === 'breeder-review-v2') {
     const results = bundle['results.jsonl'].split('\n').map(line => JSON.parse(line))
-    const fail = () => { throw Error('개별 결과와 요약이 일치하지 않습니다.') }
+    const fail = () => { throw Error(t('개별 결과와 요약이 일치하지 않습니다.')) }
     const ids = new Set(rows.map(row => row.strategy))
     if (ids.size !== rows.length || !ids.has(meta.reference) || results.some(r => !ids.has(r.strategy))) fail()
     const key = r => r.task + ':' + r.repeat
@@ -33,7 +33,7 @@ export function summary(bundle) {
   return { meta, rows }
 }
 
-export function comparison({ $, api, bind, download }) {
+export function comparison({ $, api, bind, download, t }) {
   let local, other
   const percent = n => n === null ? '—' : (n * 100).toFixed(1) + '%'
   function draw() {
@@ -42,10 +42,10 @@ export function comparison({ $, api, bind, download }) {
     $('comparison').hidden = !local
     $('compatibility').textContent = ''
     if (!local) return
-    const base = summary(local)
+    const base = summary(local, t)
     if (other) $('compatibility').textContent = other.meta.format === 'breeder-review-v2' && base.meta.format === other.meta.format && other.meta.conditions === base.meta.conditions ?
-      '검증 조건 일치 · 비교 실험은 참고용입니다.' : '검증 조건이 다르거나 이전 형식입니다. 성능 차이를 버전 변경의 효과로 볼 수 없습니다.'
-    for (const [name,data] of [['기준',base],['비교',other]]) {
+      t('검증 조건 일치 · 비교 실험은 참고용입니다.') : t('검증 조건이 다르거나 이전 형식입니다. 성능 차이를 버전 변경의 효과로 볼 수 없습니다.')
+    for (const [name,data] of [[t('기준'),base],[t('비교'),other]]) {
       if (!data) continue
       for (const row of data.rows) {
         const tr = body.insertRow()
@@ -66,23 +66,23 @@ export function comparison({ $, api, bind, download }) {
     const id = $('referenceRun').value
     clear()
     if (!id) return
-    other = summary(await api('bundle',{id}))
+    other = summary(await api('bundle',{id}), t)
     $('referenceRun').value = id
     draw()
   }, 'change')
   bind('comparisonFile', async () => {
     const file = $('comparisonFile').files[0]
     clear()
-    if (!file || file.size > 2000000) throw Error('2MB 이하의 비교 패키지를 선택하세요.')
-    other = summary(JSON.parse(await file.text()))
+    if (!file || file.size > 2000000) throw Error(t('2MB 이하의 비교 패키지를 선택하세요.'))
+    other = summary(JSON.parse(await file.text()), t)
     draw()
-    $('compatibility').textContent = '외부 파일 · ' + $('compatibility').textContent
+    $('compatibility').textContent = t('외부 파일 · ') + $('compatibility').textContent
   }, 'change')
   return async function select(id) {
     local = null
     clear()
     $('bundle').disabled = $('referenceRun').disabled = $('comparisonFile').disabled = true
-    $('referenceRun').replaceChildren(new Option('다른 기록 선택',''), ...Array.from($('runs').options)
+    $('referenceRun').replaceChildren(new Option(t('다른 기록 선택'),''), ...Array.from($('runs').options)
       .filter(option => option.value && option.value !== id).map(option => new Option(option.text,option.value)))
     if (!id) return
     try {

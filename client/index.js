@@ -306,6 +306,7 @@ window.__ModuleLoader__.load({
       }
     }
     dictionaries.zh = dictionaries['zh-Hans']
+    for (const [language, dict] of Object.entries(dictionaries)) dict.language = language === 'zh' ? 'zh-Hans' : language
     const namespace = 'dsh-breeder'
     function translator(locale) {
       const lookup = locale?.bind(namespace)
@@ -371,7 +372,7 @@ window.__ModuleLoader__.load({
         setBusy(true)
         setError('')
         try {
-          const result = await connection.rpc.call('/api', 'dsh-breeder-settings', { sessionId, ...payload })
+          const result = await connection.rpc.call('/api', 'dsh-breeder-settings', { sessionId, language: t('language'), ...payload })
           if (current !== generation.current) return
           if (!result.ok) throw Error()
           setState(result.value)
@@ -417,11 +418,38 @@ window.__ModuleLoader__.load({
         h('button', { type: 'button', disabled: busy, onClick: () => request() }, busy ? t('busy') : t('refresh')))
     }
 
+    function Workspace({ sessionId, t, connection }) {
+      const [manage, setManage] = React.useState(false)
+      const language = t('language') || 'en'
+      return h(React.Fragment, null,
+        h('nav', null,
+          h('button', { type: 'button', 'aria-pressed': !manage, onClick: () => setManage(false) }, 'Breeder'),
+          h('button', { type: 'button', 'aria-pressed': manage, onClick: () => setManage(true) },
+            translate('공정 관리', language))),
+        manage ? h(Manager, { sessionId, language, connection }) : h(Project, { sessionId, t, connection }))
+    }
+
+    function Manager({ sessionId, language, connection }) {
+      const host = React.useRef(null)
+      React.useEffect(() => {
+        const root = host.current.shadowRoot ?? host.current.attachShadow({ mode: 'open' })
+        return mountEmbedded(root, language, async data => {
+          const result = await connection.rpc.call('/api', 'dsh-breeder-settings', {
+            action: 'manager', sessionId, language, data,
+          })
+          if (!result.ok) throw Error(translate('관리 화면을 열 수 없습니다. Bun 설치와 프로젝트 세션을 확인하세요.', language))
+          if (result.value?.error) throw Error(translate(result.value.error, language))
+          return result.value
+        })
+      }, [sessionId, language, connection])
+      return h('div', { ref: host })
+    }
+
     function Page({ ctx }) {
       const t = translator(ctx.locale)
       const current = ctx.uiSession.adapter.current
       const sessionId = React.useSyncExternalStore(listener => current.subscribe(listener), () => current.getSnapshot().key)
-      return sessionId ? h(Project, { key: sessionId, sessionId, t, connection: ctx.connection })
+      return sessionId ? h(Workspace, { key: sessionId, sessionId, t, connection: ctx.connection })
         : h('p', null, t('open'))
     }
 

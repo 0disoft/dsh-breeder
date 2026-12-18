@@ -5,7 +5,7 @@
   "type": "module",
   "main": "./dist/project-plugin.js",
   "scripts": {
-    "build": "bun build src/index.ts src/project-plugin.ts --target=node --outdir=dist",
+    "build": "bun build src/index.ts src/project-plugin.ts --target=node --outdir=dist && bun scripts/build-client.ts",
     "benchmark": "bun run build && bun scripts/benchmark.ts",
     "doctor": "bun run build && bun scripts/harness.ts --doctor",
     "harness": "bun run build && bun scripts/harness.ts",
@@ -22,7 +22,7 @@
   },
   "exports": {
     ".": "./dist/project-plugin.js",
-    "./client": "./client/index.js",
+    "./client": "./dist/client.js",
     "./package.json": "./package.json"
   },
   "dsh": {
@@ -37,7 +37,8 @@
   "files": [
     "VERSION",
     "README*.md",
-    "client/index.js",
+    "client",
+    "dist/client.js",
     "bun.lock",
     "dist/index.js",
     "dist/project-plugin.js",

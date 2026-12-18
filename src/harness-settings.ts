@@ -2,6 +2,7 @@ import { basename, isAbsolute } from 'node:path'
 import { settings, updatePreferences } from './management'
 import { projectKey } from './project-state'
 import { comparisonHistory, reviewKey } from './review-history'
+import type { ManagerHost } from './manager-host'
 import { defaults } from './default-policy'
 
 type Peer = { id: string; principal: { kind: string } }
@@ -43,7 +44,7 @@ export function projectSettings(root: string, cwd: string, payload: Record<strin
   }
 }
 
-export function registerSettings(scope: SettingsScope, root: string, recent: Map<string, PromptStatus>, history = comparisonHistory()) {
+export function registerSettings(scope: SettingsScope, root: string, recent: Map<string, PromptStatus>, history = comparisonHistory(), manager?: ManagerHost) {
   function mount(host: SettingsScope, browser: (peer: Peer) => boolean) {
     const connection = host.get('connection')
     const sessions = host.get('sessions')
@@ -66,6 +67,13 @@ export function registerSettings(scope: SettingsScope, root: string, recent: Map
           if (!session) throw Error('Missing session')
           const cwd = host.get('workingDirectory')?.get(session) ?? session.header?.cwd
           if (!cwd) throw Error('Missing project')
+          if (manager && typeof payload.language === 'string' && ['en','ko','zh-Hans','es','fr','hi'].includes(payload.language)) {
+            manager.languages.set(id, payload.language)
+          }
+          if (manager && payload.action === 'manager') {
+            const value = await manager.call(id, cwd, payload.data, request.signal)
+            return Response.json({ type: 'server-response', rpcId, result: { ok: true, value } })
+          }
           const rating = payload.action === 'rate'
           const project = projectSettings(root, cwd, rating ? { action: 'read' } : payload, recent.get(id))
           const key = reviewKey(id, cwd)

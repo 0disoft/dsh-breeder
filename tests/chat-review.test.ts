@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
 import { comparisonHistory } from '../src/review-history'
+import { managerHost } from '../src/manager-host'
 import { reviewRoute } from '../src/chat-review'
 import type { HarnessLlm } from '../src/account-host'
 import { registerWorkflow, type Commands } from '../src/workflow-command'
@@ -20,7 +21,9 @@ function fixture(review: string, available = model) {
     },
   }
   let handler!: Parameters<Commands['register']>[0]['handler']
-  const dispose = registerWorkflow({ register(command) { handler = command.handler } }, () => llm)
+  const manager = managerHost()
+  manager.languages.set('one', 'ko')
+  const dispose = registerWorkflow({ register(command) { handler = command.handler } }, () => llm, undefined, manager)
   const send = (rawInput: string, id = 'one', cwd = process.cwd()) =>
     handler({ rawInput, agent: { session: { id, header: { cwd } } } })
   async function preview() {
@@ -217,3 +220,36 @@ test('aggregate savings use total usage, ratings exclude pending and respect ide
   expect(history.command('s', '--stats')?.text).toContain('100건 · 평가 0건')
   expect(history.command('s', '--rate ' + code + ' both')?.kind).toBe('error')
 })
+
+test('command locale defaults to English and covers all six languages without rewriting model output', async () => {
+  const f = fixture('{"pass":true}')
+  try {
+    const send = (input: string) => f.send(input, 'new-session')
+    const first = await send('')
+    expect(first.text).toContain('Settings')
+    const replies = new Set<string>()
+    for (const language of ['en', 'ko', 'zh-Hans', 'fr', 'es', 'hi']) {
+      expect((await send('lang ' + language)).kind).toBe('success')
+      replies.add((await send('')).text)
+      const preview = await send('review shorten this')
+      expect(preview.text).toMatch(/\/breeder review confirm [a-f0-9]{8}/)
+      expect(preview.text).toContain('/breeder review cancel')
+      if (language !== 'ko') expect(preview.text).not.toMatch(/[가-힣]/)
+      await send('review cancel')
+    }
+    expect(replies.size).toBe(6)
+    expect(f.calls).toHaveLength(0)
+  } finally { f.dispose() }
+})
+
+test('embedded manager starts without opening a browser and consumes session requests once', async () => {
+  const manager = managerHost()
+  const cwd = process.cwd()
+  const launch = () => manager.call('local', cwd, { action: 'launch', api: 1 }, AbortSignal.timeout(10000))
+  try {
+    manager.queue('local', cwd, 'verify', 'test request')
+    expect(await launch()).toMatchObject({ mode: 'verify', request: 'test request', path: cwd, linked: false })
+    expect(await launch()).not.toHaveProperty('request')
+    expect(manager.stop('local', cwd)).toBe(true)
+  } finally { manager.dispose() }
+}, 15000)
