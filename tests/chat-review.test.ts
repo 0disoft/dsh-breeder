@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { reviewRoute } from '../src/chat-review'
 import type { HarnessLlm } from '../src/account-host'
 import { registerWorkflow, type Commands } from '../src/workflow-command'
 
@@ -84,4 +85,41 @@ test('cancel, overlapping commands and unversioned aliases never authorize extra
     expect((await pending).kind).toBe('error')
     expect(f.calls.length).toBeLessThanOrEqual(1)
   } finally { f.dispose(); alias.dispose() }
+})
+
+test('auto uses one call only for short transformations and previews the decision', async () => {
+  const f = fixture('{"pass":false,"issue":"unused"}')
+  try {
+    expect((await f.send('review --auto')).kind).toBe('error')
+    const preview = await f.send('review --auto 다음 문장을 다듬어 줘. 저장 후 다시 열어 주세요.')
+    expect(preview.text).toContain('답변 1회')
+    expect(preview.text).toContain('짧은 문장 변환')
+    expect(f.calls).toHaveLength(0)
+    const confirm = preview.text.match(/review confirm [a-f0-9]{8}/)?.[0]
+    if (!confirm) throw Error('Missing confirmation')
+    const result = await f.send(confirm)
+    expect(result.kind).toBe('success')
+    expect(result.text).toContain('추가 검토 생략 · 1회 · 10 토큰')
+    expect(f.calls).toEqual([model])
+  } finally { f.dispose() }
+})
+
+test('auto keeps review and repair for constrained transformations', async () => {
+  const f = fixture('{"pass":false,"issue":"wrong format"}')
+  try {
+    const preview = await f.send('review --auto 요약하되 숫자는 반드시 유지해 줘')
+    expect(preview.text).toContain('최대 3회')
+    const confirm = preview.text.match(/review confirm [a-f0-9]{8}/)?.[0]
+    if (!confirm) throw Error('Missing confirmation')
+    expect((await f.send(confirm)).text).toContain('corrected')
+    expect(f.calls).toEqual([model, model, model])
+  } finally { f.dispose() }
+})
+
+test('auto keeps ambiguous, structured and long requests on the reviewed route', () => {
+  const boundary = 'shorten '.padEnd(300, 'a')
+  expect(reviewRoute(boundary).review).toBe(false)
+  for (const task of [boundary + 'a', 'Explain this', 'translate 10', 'rewrite a\nb', 'summarize without changes', '요약 {}']) {
+    expect(reviewRoute(task).review).toBe(true)
+  }
 })
