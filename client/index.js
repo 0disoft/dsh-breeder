@@ -53,6 +53,8 @@ window.__ModuleLoader__.load({
           state.policies.length ? h('ul', null, state.policies.map(p =>
             h('li', { key: p.model + ':' + p.task }, [p.model, p.task, p.strategy, p.release].join(' · '))))
             : h('p', null, '이번 버전에 포함된 내장 지침이 없어요.'),
+          h('h3', null, '텍스트 검토'),
+          h('p', null, '/breeder review 요청문 · 확인 후 계정 Flash 1214로 초안과 검토를 실행하고 필요할 때만 수정해요. 최대 3회 호출합니다.'),
           h('p', null, '실험과 승인 정책은 대화창에서 /breeder 명령으로 관리하세요.')),
         h('button', { type: 'button', disabled: busy, onClick: () => request(false) }, busy ? '처리 중…' : '새로고침'))
     }

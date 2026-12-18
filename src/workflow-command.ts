@@ -1,4 +1,5 @@
 import {attachAccount,type HarnessLlm} from './account-host'
+import { reviewCommands } from './chat-review'
 import { classify } from './turns'
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
@@ -7,7 +8,7 @@ import { dirname, isAbsolute, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 
-type Invocation = {rawInput:string;agent:{session:{id?:string;header?:{cwd?:string}}}}
+type Invocation = {signal?:AbortSignal;rawInput:string;agent:{session:{id?:string;header?:{cwd?:string}}}}
 type Result = {kind:'success'|'error';text:string}
 export type Commands = {register(command:{
   name:string;definitionId:string;description:string;input:{hint:string};recordInput:boolean
@@ -16,14 +17,16 @@ export type Commands = {register(command:{
 
 const base=join(dirname(fileURLToPath(import.meta.url)),'..')
 export function registerWorkflow(commands:Commands,getLlm?:()=>HarnessLlm|undefined) {
+  const reviews = reviewCommands(getLlm)
   const servers=new Map<string,ChildProcess>()
   commands.register({
     definitionId:'dsh-breeder/workflow',name:'breeder',recordInput:false,
-    description:'Breeder 공정 관리 · 오프라인 검증',input:{hint:'[demo | race | status | migrate | run | compare | verify | stop]'},
-    async handler({agent,rawInput}) {
+    description:'Breeder 공정 관리 · 오프라인 검증',input:{hint:'[demo | race | status | migrate | run | compare | verify | review | stop]'},
+    async handler({agent,rawInput,signal}) {
       const cwd=agent.session.header?.cwd
       if (!cwd || !isAbsolute(cwd)) return {kind:'error',text:'프로젝트를 먼저 여세요.'}
       const action=rawInput.trim()
+      if (/^review(?:\s|$)/.test(action)) return reviews.handle(action,cwd,agent.session.id,signal)
       const local=join(homedir(),'.bun','bin',process.platform==='win32'?'bun.exe':'bun')
       const bun=existsSync(local)?local:'bun'
       const options={cwd:base,windowsHide:true}
@@ -37,7 +40,7 @@ export function registerWorkflow(commands:Commands,getLlm?:()=>HarnessLlm|undefi
           return {kind:'success',text:result.stdout.slice(0,8000)}
         }
         const request=/^(run|compare|verify) +(.{1,1000})$/.exec(action)
-        if (action && !request) return {kind:'error',text:'/breeder [demo | race | status | migrate | run | compare | verify | stop]'}
+        if (action && !request) return {kind:'error',text:'/breeder [demo | race | status | migrate | run | compare | verify | review | stop]'}
         if (servers.has(cwd)) return {kind:'success',text:'관리 서버가 이미 실행 중입니다. /breeder stop 으로 종료할 수 있습니다.'}
         const llm=getLlm?.()
         const sessionId=agent.session.id
@@ -59,5 +62,5 @@ export function registerWorkflow(commands:Commands,getLlm?:()=>HarnessLlm|undefi
       }
     }
   })
-  return ()=>{for (const child of servers.values()) child.kill()}
+  return ()=>{reviews.dispose();for (const child of servers.values()) child.kill()}
 }
