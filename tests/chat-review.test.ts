@@ -123,3 +123,55 @@ test('auto keeps ambiguous, structured and long requests on the reviewed route',
     expect(reviewRoute(task).review).toBe(true)
   }
 })
+
+async function compareReview(task: string, verdict: string) {
+  const f = fixture(verdict)
+  try {
+    const preview = await f.send('review --compare ' + task)
+    expect(preview.text).toContain('최대 3회')
+    expect(f.calls).toHaveLength(0)
+    const confirm = preview.text.match(/review confirm [a-f0-9]{8}/)?.[0]
+    if (!confirm) throw Error('Missing confirmation')
+    const result = await f.send(confirm)
+    return { ...result, calls: f.calls }
+  } finally { f.dispose() }
+}
+
+test('comparison shares one draft, separates actual usage and hypothetical savings', async () => {
+  const result = await compareReview('shorten this', '{"pass":false,"issue":"too long"}')
+  expect(result.kind).toBe('success')
+  expect(result.calls).toEqual([model, model, model])
+  expect(result.text).toContain('실제 사용 3회 · 30 토큰')
+  expect(result.text).toContain('조건부 검토 · 1회 · 10 토큰')
+  expect(result.text).toContain('20 토큰 (66.7%)')
+  expect(result.text).toContain('조건부 검토 답변\ndraft')
+  expect(result.text).toContain('항상 검토 답변\ncorrected')
+})
+
+test('same review path reuses the revision with zero savings', async () => {
+  const result = await compareReview('analyze code', '{"pass":false,"issue":"missing"}')
+  expect(result.calls).toHaveLength(3)
+  expect(result.text).toContain('조건부 검토 · 3회 · 30 토큰')
+  expect(result.text).toContain('절감 · 0 토큰 (0.0%)')
+  expect(result.text.match(/corrected/g)).toHaveLength(1)
+})
+
+test('unchanged answer can still save review usage, invalid reviews report no savings', async () => {
+  const result = await compareReview('translate hello', '{"pass":true}')
+  expect(result.calls).toHaveLength(2)
+  expect(result.text).toContain('두 방식의 답변 동일')
+  expect(result.text).toContain('10 토큰 (50.0%)')
+  const invalid = await compareReview('translate hello', '{}')
+  expect(invalid.kind).toBe('error')
+  expect(invalid.text).not.toContain('절감')
+})
+
+test('comparison rejects conflicting flags and empty requests', async () => {
+  const f = fixture('{}')
+  try {
+    for (const input of ['--compare', '--auto --compare test', '--compare --auto test']) {
+      expect((await f.send('review ' + input)).kind).toBe('error')
+    }
+    expect(f.calls).toHaveLength(0)
+  } finally { f.dispose() }
+})
