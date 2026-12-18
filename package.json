@@ -1,6 +1,6 @@
 {
   "name": "dsh-breeder",
-  "version": "3.10.0",
+  "version": "3.11.0",
   "private": true,
   "type": "module",
   "main": "./dist/project-plugin.js",
@@ -20,13 +20,23 @@
     "pack:plugin": "bun run build && bun pm pack --destination .cache",
     "workflow": "bun scripts/workflow.ts"
   },
+  "exports": {
+    ".": "./dist/project-plugin.js",
+    "./client": "./client/index.js",
+    "./package.json": "./package.json"
+  },
   "dsh": {
+    "client": {
+      "platform": "web",
+      "inject": ["@deepseek-ai/dsh-client-ui-settings"]
+    },
     "bundle": {
       "patch": "./cordis.patch.yml"
     }
   },
   "files": [
     "VERSION",
+    "client/index.js",
     "bun.lock",
     "dist/index.js",
     "dist/project-plugin.js",
