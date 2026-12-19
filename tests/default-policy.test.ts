@@ -2,7 +2,8 @@ import { expect, test } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { defaultFor, loadDefaults, packageDefault, type DefaultReview } from '../src/default-policy'
+import { reviewDefault, type Validation } from '../scripts/review-default'
+import { releaseCatalog, defaultFor, loadDefaults, packageDefault, type DefaultReview } from '../src/default-policy'
 import { registerProject } from '../src/project-plugin'
 import { deployment, digest, projectKey, readState } from '../src/project-state'
 import { preferences, updatePreferences } from '../src/management'
@@ -147,5 +148,55 @@ test('project preview follows shared preferences, preserves explicit choices and
   } finally {
     rmSync(root, { recursive: true })
     rmSync(other, { recursive: true })
+  }
+})
+
+function validationReport(): Validation {
+  const { schema, model, task, execution, strategy, definition, compatibility } = review
+  return {
+    schema, model, task, execution, strategy, definition, compatibility,
+    online: true, independent: true, discovery: [digest('training')],
+    validation: Array.from({ length: 5 }, (_, i) => ({
+      taskHash: digest('task' + i),
+      baseline: { model, strategy: 'baseline', passed: i < 3, tokens: 100, elapsedMs: 200 },
+      candidate: { model, strategy, passed: true, tokens: 90, elapsedMs: 150 },
+    })),
+  }
+}
+
+test('review binds the approved report to matched outcomes and publishes aggregate evidence only', () => {
+  const data = validationReport()
+  const hash = digest(JSON.stringify(data))
+  const entry = reviewDefault(data, hash)
+  expect(releaseCatalog([entry, item, { ...entry, extra: 'private' }])).toEqual([entry])
+  expect(entry.evidence).toMatchObject({ pairedTasks: 5, baseline: { passed: 3, tokens: 500 },
+    candidate: { passed: 5, tokens: 450 }, holdout: { regressions: 0, elapsedMs: { baseline: 1000, candidate: 750 } } })
+  expect(JSON.stringify(entry)).not.toContain(data.validation[0].taskHash)
+  const root = mkdtempSync(join(tmpdir(), 'breeder-catalog-'))
+  try {
+    const state = projectSettings(root, root, { action: 'read' }, undefined, releaseCatalog([entry]))
+    expect(state.policies[0]).toMatchObject({ report: hash, pairedTasks: 5, instruction: strategies.boundary,
+      elapsedMs: { baseline: 1000, candidate: 750 } })
+  } finally { rmSync(root, { recursive: true }) }
+  delete data.validation[0].candidate.elapsedMs
+  expect(() => reviewDefault(data, hash)).toThrow('Review this report')
+  expect(reviewDefault(data, digest(JSON.stringify(data))).evidence.holdout?.elapsedMs).toBeUndefined()
+})
+
+test('reject regressions even with a net gain, repeated or leaked tasks and mismatched arms', () => {
+  const mutations: ((data: Validation) => void)[] = [
+    data => { data.validation[0].candidate.passed = false },
+    data => { data.discovery.push(data.validation[0].taskHash) },
+    data => { data.validation[0].taskHash = data.validation[1].taskHash },
+    data => { data.validation[0].candidate.model = 'another' },
+    data => { data.validation[0].baseline.strategy = 'full' },
+    data => { data.validation.pop() },
+    data => { data.validation[0].candidate.tokens = 0 },
+    data => { data.validation[0].baseline.elapsedMs = -1 },
+  ]
+  for (const mutate of mutations) {
+    const data = validationReport()
+    mutate(data)
+    expect(() => reviewDefault(data, digest(JSON.stringify(data)))).toThrow()
   }
 })

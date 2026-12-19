@@ -5,6 +5,13 @@ window.__ModuleLoader__.load({
     const h = React.createElement
     const dictionaries = {
       "en": {
+        "verifiedModel": "Validated model",
+        "samples": "Independent tasks",
+        "winsDelta": "Successful tasks (baseline → candidate)",
+        "tokenDelta": "Total tokens (baseline → candidate)",
+        "instructionText": "Instruction",
+        "reportId": "Validation report",
+        "elapsed": "Total time in ms (baseline → candidate)",
         "shared": "Automatically apply built-in instructions across projects",
         "override": "This project",
         "inherit": "Use shared setting",
@@ -82,6 +89,13 @@ window.__ModuleLoader__.load({
         "method": "Review method"
       },
       "ko": {
+        "verifiedModel": "검증된 모델",
+        "samples": "독립 검증 과제 수",
+        "winsDelta": "성공한 과제 (기준 → 후보)",
+        "tokenDelta": "총 토큰 (기준 → 후보)",
+        "instructionText": "지침 원문",
+        "reportId": "검증 보고서",
+        "elapsed": "총 시간(ms) (기준 → 후보)",
         "shared": "공통 설정 · 내장 지침 자동 적용",
         "override": "이 프로젝트",
         "inherit": "공통 설정 따르기",
@@ -159,6 +173,13 @@ window.__ModuleLoader__.load({
         "method": "리뷰 방법"
       },
       "zh-Hans": {
+        "verifiedModel": "已验证模型",
+        "samples": "独立任务",
+        "winsDelta": "成功任务数（基线 → 候选）",
+        "tokenDelta": "总令牌数（基线 → 候选）",
+        "instructionText": "指令",
+        "reportId": "验证报告",
+        "elapsed": "总耗时（毫秒）（基线 → 候选）",
         "shared": "在所有项目中自动应用内置指令",
         "override": "此项目",
         "inherit": "使用共享设置",
@@ -236,6 +257,13 @@ window.__ModuleLoader__.load({
         "method": "审查方法"
       },
       "hi": {
+        "verifiedModel": "सत्यापित मॉडल",
+        "samples": "स्वतंत्र कार्य",
+        "winsDelta": "सफल कार्य (आधार → उम्मीदवार)",
+        "tokenDelta": "कुल टोकन (आधार → उम्मीदवार)",
+        "instructionText": "निर्देश",
+        "reportId": "सत्यापन रिपोर्ट",
+        "elapsed": "कुल समय (ms) (आधार → उम्मीदवार)",
         "shared": "सभी प्रोजेक्टों में अंतर्निहित निर्देश स्वतः लागू करें",
         "override": "यह प्रोजेक्ट",
         "inherit": "साझा सेटिंग का उपयोग करें",
@@ -313,6 +341,13 @@ window.__ModuleLoader__.load({
         "method": "समीक्षा विधि"
       },
       "es": {
+        "verifiedModel": "Modelo validado",
+        "samples": "Tareas independientes",
+        "winsDelta": "Tareas exitosas (base → candidato)",
+        "tokenDelta": "Tokens totales (base → candidato)",
+        "instructionText": "Instrucción",
+        "reportId": "Informe de validación",
+        "elapsed": "Tiempo total en ms (base → candidato)",
         "shared": "Aplicar automáticamente las instrucciones integradas en todos los proyectos",
         "override": "Este proyecto",
         "inherit": "Usar configuración compartida",
@@ -390,6 +425,13 @@ window.__ModuleLoader__.load({
         "method": "Método de revisión"
       },
       "fr": {
+        "verifiedModel": "Modèle validé",
+        "samples": "Tâches indépendantes",
+        "winsDelta": "Tâches réussies (référence → candidat)",
+        "tokenDelta": "Jetons totaux (référence → candidat)",
+        "instructionText": "Instruction",
+        "reportId": "Rapport de validation",
+        "elapsed": "Temps total en ms (référence → candidat)",
         "shared": "Appliquer automatiquement les instructions intégrées à tous les projets",
         "override": "Ce projet",
         "inherit": "Utiliser le paramètre partagé",
@@ -525,10 +567,21 @@ window.__ModuleLoader__.load({
     }
 
     function Policies({ policies, t }) {
+      function metric(label, before, after) {
+        const delta = after - before
+        return h('p', null, t(label), ' · ', before, ' → ', after, ' (', delta > 0 ? '+' : '', delta, ')')
+      }
       return h(React.Fragment, null,
         h('h3', null, t('policies')),
         policies.length ? h('ul', null, policies.map(p =>
-          h('li', { key: p.model + ':' + p.task }, [p.model, p.task, p.strategy, p.release].join(' · '))))
+          h('li', { key: p.model + ':' + p.task },
+            h('strong', null, [t('verifiedModel'), p.model, p.task, p.strategy, p.release].join(' · ')),
+            h('p', null, t('instructionText'), ' · ', p.instruction),
+            h('p', null, t('samples'), ' · ', p.pairedTasks),
+            metric('winsDelta', p.baseline.passed, p.candidate.passed),
+            metric('tokenDelta', p.baseline.tokens, p.candidate.tokens),
+            p.elapsedMs && metric('elapsed', p.elapsedMs.baseline, p.elapsedMs.candidate),
+            h('p', null, t('reportId'), ' · ', p.report.slice(0, 12)))))
           : h('p', null, t('empty')))
     }
 

@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, existsSync, readFileSync, mkdirSync } from 'node:f
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { name, version } from '../package.json'
+import { releaseCatalog } from '../src/default-policy'
 import { executable } from './desktop'
 
 function run(cwd: string, ...args: string[]) {
@@ -10,6 +11,12 @@ function run(cwd: string, ...args: string[]) {
 }
 const root = join(import.meta.dir,'..')
 if (readFileSync(join(root,'VERSION'),'utf8').trim() !== version) throw Error('Version mismatch')
+const catalog = JSON.parse(readFileSync(join(root, 'src/default-catalog.json'), 'utf8'))
+if (!Array.isArray(catalog)) throw Error('Expected a default catalog array')
+const approved = releaseCatalog(catalog)
+if (approved.length !== catalog.length || new Set(approved.map(p => p.model + ' ' + p.task)).size !== approved.length)
+  throw Error('Unverified or ambiguous built-in instructions')
+console.log('Verified built-in instructions:', approved.length)
 mkdirSync(join(root,'.cache'),{recursive:true})
 run(root,'run','pack:plugin')
 const dir = mkdtempSync(join(tmpdir(),'breeder-release-'))
@@ -17,7 +24,7 @@ try {
   const archive = new Bun.Archive(await Bun.file(join(root,'.cache',name + '-' + version + '.tgz')).arrayBuffer())
   await archive.extract(dir)
   const pkg = join(dir,'package')
-  for (const file of ['Breeder.cmd','Breeder.sh','dist/index.js','dist/project-plugin.js','client/index.js','dist/client.js','manager/browser.js','manager/messages.json','manager/index.html','manager/app.js','manager/workflow.js','scripts/workflow-service.ts','scripts/workflow.ts','manager/overview.js','manager/comparison.js','manager/style.css','scripts/manager.ts','scripts/isolate.cjs','cordis.patch.yml']) {
+  for (const file of ['src/default-catalog.json','Breeder.cmd','Breeder.sh','dist/index.js','dist/project-plugin.js','client/index.js','dist/client.js','manager/browser.js','manager/messages.json','manager/index.html','manager/app.js','manager/workflow.js','scripts/workflow-service.ts','scripts/workflow.ts','manager/overview.js','manager/comparison.js','manager/style.css','scripts/manager.ts','scripts/isolate.cjs','cordis.patch.yml']) {
     if (!existsSync(join(pkg,file))) throw Error('Missing: ' + file)
   }
   run(pkg,'install','--ignore-scripts','--frozen-lockfile')

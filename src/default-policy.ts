@@ -1,3 +1,4 @@
+import bundled from './default-catalog.json'
 import { modelKey } from './library'
 import { digest, workTypes } from './project-state'
 import { documentFor, strategyDefinition, strategyIds } from './strategy'
@@ -17,6 +18,7 @@ export type DefaultReview = {
     approved: true
     independent: true
     online: true
+    holdout?: { discovery: string; validation: string; regressions: 0; elapsedMs?: { baseline: number; candidate: number } }
     report: string
     pairedTasks: number
     baseline: Summary
@@ -50,8 +52,17 @@ export function packageDefault(review: DefaultReview) {
     throw Error('Insufficient default instruction evidence')
   }
   const summary = ({ passed, tokens, costUsd }: Summary) => ({ passed, tokens, costUsd })
+  const holdout = evidence.holdout
+  if (holdout) {
+    if (![holdout.discovery, holdout.validation].every(hash => typeof hash === 'string' && /^[a-f0-9]{64}$/.test(hash)) ||
+        holdout.discovery === holdout.validation || holdout.regressions !== 0 ||
+        (holdout.elapsedMs !== undefined && ![holdout.elapsedMs.baseline, holdout.elapsedMs.candidate]
+          .every(ms => Number.isFinite(ms) && ms > 0))) throw Error('Invalid holdout evidence')
+  }
   const policy = { schema, release, model, task, execution, strategy, definition, compatibility: versions,
-    evidence: { approved, independent, online, report, pairedTasks, baseline: summary(baseline), candidate: summary(candidate) } }
+    evidence: { approved, independent, online, report, pairedTasks, baseline: summary(baseline), candidate: summary(candidate),
+      ...(holdout ? { holdout: { discovery: holdout.discovery, validation: holdout.validation, regressions: holdout.regressions,
+        ...(holdout.elapsedMs ? { elapsedMs: { baseline: holdout.elapsedMs.baseline, candidate: holdout.elapsedMs.candidate } } : {}) } } : {}) } }
   return { ...policy, fingerprint: digest(JSON.stringify(policy)) }
 }
 
@@ -69,8 +80,18 @@ export function loadDefaults(entries: readonly Package[]) {
   return policies
 }
 
-// Commit reviewed packageDefault output with its original fingerprint, never raw tasks.
-export const defaults = loadDefaults([])
+// Legacy summaries remain readable, but cannot become automatic defaults.
+export function releaseCatalog(entries: unknown[]) {
+  const result: Package[] = []
+  for (const entry of entries) {
+    if (!entry || typeof entry !== 'object' || !('fingerprint' in entry)) continue
+    const [policy] = loadDefaults([entry as Package])
+    if (policy?.evidence.holdout && JSON.stringify(entry) === JSON.stringify(policy)) result.push(policy)
+  }
+  return result
+}
+
+export const defaults = releaseCatalog(bundled)
 
 export function defaultFor(model: string, task?: string, catalog: readonly Package[] = defaults) {
   if (task && !workTypes.includes(task)) return

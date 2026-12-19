@@ -4,6 +4,7 @@ import { settings, defaultPreferences, changeDefaults } from './management'
 import { projectKey } from './project-state'
 import { comparisonHistory, reviewKey } from './review-history'
 import type { ManagerHost } from './manager-host'
+import { strategies } from './strategy'
 import { defaults } from './default-policy'
 
 type Peer = { id: string; principal: { kind: string } }
@@ -26,7 +27,11 @@ export type PromptStatus = { cwd: string; model?: string; source: string; strate
 const method = 'dsh-breeder-settings'
 
 function policies(catalog: typeof defaults) {
-  return catalog.map(({ release, model, task, strategy }) => ({ release, model, task, strategy }))
+  return catalog.map(({ release, model, task, strategy, evidence }) => ({
+    release, model, task, strategy, instruction: strategies[strategy],
+    report: evidence.report, pairedTasks: evidence.pairedTasks,
+    baseline: evidence.baseline, candidate: evidence.candidate, elapsedMs: evidence.holdout?.elapsedMs,
+  }))
 }
 
 export function projectSettings(root: string, cwd: string, payload: Record<string, unknown>, last?: PromptStatus, catalog = defaults, session?: string) {
