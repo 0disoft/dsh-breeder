@@ -234,18 +234,25 @@ export function outcomeGroups(rows: Outcome[], model: string) {
   return { groups: [...groups.values()].reverse(), excluded }
 }
 
+function successRateDeclined(priorPassed: number, priorTotal: number, currentPassed: number, currentTotal: number) {
+  const minimumSamples = 5
+  if (priorTotal < minimumSamples || currentTotal < minimumSamples) return false
+  // Compare the 10 percentage point boundary without rounding either success rate.
+  return 10 * (priorPassed * currentTotal - currentPassed * priorTotal) >= priorTotal * currentTotal
+}
+
 export function matchedDecline(groups: ReturnType<typeof outcomeGroups>['groups'], state: State) {
   const current = state.stack.at(-1)
   const target = state.stack.at(-2)?.id ?? 'baseline'
   if (!current || !Object.hasOwn(strategies,current.id) || !Object.hasOwn(strategies,target)) return false
   const prior = state.history?.at(-2)?.deployment ?? deployment({key:state.key,revision:0,stack:[]})
-  const comparable = groups.filter(g => g.direct && g.confirmed >= 5)
+  const comparable = groups.filter(g => g.direct)
   const previous = comparable.filter(g => g.deployment === prior && g.revision === state.revision - 1 &&
     g.strategy === target && g.hash === digest(strategies[target]))
   return comparable.some(now => now.deployment === deployment(state) && now.revision === state.revision &&
     now.strategy === current.id && now.hash === current.hash && now.hash === digest(strategies[current.id]) &&
     previous.some(prev => prev.model === now.model && prev.taskType === now.taskType &&
-      10 * (prev.passed * now.confirmed - now.passed * prev.confirmed) >= prev.confirmed * now.confirmed))
+      successRateDeclined(prev.passed, prev.confirmed, now.passed, now.confirmed)))
 }
 
 export function trend(value: Preferences, state: State, model: string) {
@@ -278,7 +285,7 @@ export function trend(value: Preferences, state: State, model: string) {
   }
   const current = sample(state.revision)
   const prior = sample(state.revision - 1)
-  const decline = current.total >= 5 && prior.total >= 5 && 10 * (prior.passed * current.total - current.passed * prior.total) >= current.total * prior.total
+  const decline = successRateDeclined(prior.passed, prior.total, current.passed, current.total)
   const tokenSpike = current.tokenSamples >= 5 && prior.tokenSamples >= 5 && prior.tokens! > 0 && current.tokens! >= prior.tokens! * 1.3
   const target = state.stack.at(-2)?.id ?? 'baseline'
   const comparable = model && !model.startsWith('(') && state.stack.length > 0 &&
