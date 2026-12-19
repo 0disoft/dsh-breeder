@@ -279,3 +279,41 @@ test('idle manager expires and relaunches without dropping queued requests', asy
     expect(manager.stop('idle', cwd)).toBe(false)
   } finally { manager.dispose() }
 }, 20000)
+
+test('single draft is opt-in, capped at one call even for complex requests', async () => {
+  const f = fixture('{}')
+  try {
+    const preview = await f.send('review --single analyze code')
+    const cmd = preview.text.match(/review confirm [a-f0-9]{8}/)?.[0]
+    if (!cmd) throw Error('Missing confirmation')
+    expect(f.calls).toHaveLength(0)
+    expect((await f.send(cmd)).text).toContain('draft')
+    expect((await f.send(cmd)).kind).toBe('error')
+    expect(f.calls).toEqual([model])
+  } finally { f.dispose() }
+})
+
+test('comparison rates a distinct draft separately and records interrupted usage without contents', async () => {
+  const result = await compareReview('analyze code', '{"pass":false,"issue":"missing"}')
+  expect(result.text).toContain('review --draft')
+  const history = comparisonHistory()
+  const single = {calls:1,tokens:10,ms:5}
+  const full = {calls:3,tokens:40,ms:15}
+  const code = history.add('a', {single, full, auto:full, identical:true, draftSame:false})
+  history.command('a','--rate '+code+' both')
+  expect(history.snapshot('a').metrics.single.rated).toBe(0)
+  history.command('a','--draft '+code+' fail')
+  expect(history.snapshot('a').metrics.single).toMatchObject({rated:1,wins:0})
+  history.interrupt('a',single,'timeout')
+  expect(history.snapshot('a').metrics.count).toBe(1)
+  expect(history.command('a','--stats')?.text).toContain('timeout')
+  history.command('a','--clear')
+  expect(history.snapshot('a').interrupted).toHaveLength(0)
+  for(let i=0;i<5;i++){
+    const key=history.add('a',{single,full,auto:single,identical:false})
+    history.command('a','--rate '+key+' both')
+    expect(history.snapshot('a').metrics.recommended).toBe(i===4)
+    if(i===4) history.command('a','--rate '+key+' full')
+  }
+  expect(history.snapshot('a').metrics.recommended).toBe(false)
+})

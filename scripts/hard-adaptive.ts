@@ -30,7 +30,9 @@ export function metrics(passed:boolean, steps:Step[]) {
 type Checks=Awaited<ReturnType<typeof prepareProbes>>
 async function draftSignals(task:Task,worker:Solve,grade:Grade,checks:Checks,project=false) {
   const {prompt,files,example}=task
+  const started = performance.now()
   const draft=await worker({prompt,files,example},'',0)
+  const draftMs = performance.now() - started
   if(!draft.usage) throw Error('Missing usage')
   const {reasons,publicFailed,nullFailed}=project?
     {...await inspectProject(task,draft.files,grade),nullFailed:false}:await inspectDraft({id:task.id,prompt,example,files},draft.files,grade)
@@ -44,27 +46,33 @@ async function draftSignals(task:Task,worker:Solve,grade:Grade,checks:Checks,pro
   const probes=await probeResults(draft.files,checks,grade)
   if(probes.some(p=>p.failed)) reasons.push('evolved')
   const flagged=reasons.length>0
-  return {draft,signals,reasons,flagged,probes}
+  return {draft,draftMs,signals,reasons,flagged,probes}
 }
 
 const paths={review:graphOf(full),skip:graphOf(single('baseline'))}
 export async function executeDraft(task:Task,worker:Solve,grade:Grade,checks:Checks,
   rules:Rules|undefined,compare:boolean,graphs=paths,project=false){
   const evaluate=project?grade:cachedGrade(grade)
-  const {draft,signals,reasons,flagged,probes}=await draftSignals(task,worker,evaluate,checks,project)
+  const {draft,draftMs,signals,reasons,flagged,probes}=await draftSignals(task,worker,evaluate,checks,project)
   const decision=rules && decide(rules,task.id,signals,flagged)
   const reviewed=compare||decision?.selected
   const solve:Solve=async()=>draft
   const result=await trial(reviewed?graphs.review:graphs.skip,task,solve,evaluate,undefined,!project,worker,!project,checks)
   const original=reviewed?await trial(graphs.skip,task,solve,evaluate):result
   if(original.steps[0].hash!==result.steps[0].hash) throw Error('Draft mismatch')
-  return {result,decision,signals,reasons,flagged,probes,base:metrics(original.passed,original.steps),checksHash:fingerprint(checks)}
+  // The first graph step reuses the draft. Count its original model time only once.
+  const single = { ...original.usageSummary, ms: Math.round(draftMs), passed: original.passed }
+  const reviewedUsage = { ...result.usageSummary, passed: result.passed,
+    ms: Math.round(draftMs + result.steps.slice(1).reduce((ms, step) => ms + step.ms, 0)) }
+  const comparison = { single, full: compare ? reviewedUsage : undefined,
+    conditional: decision ? (decision.selected ? reviewedUsage : single) : undefined }
+  return {result,comparison,decision,signals,reasons,flagged,probes,base:metrics(original.passed,original.steps),checksHash:fingerprint(checks)}
 }
 
 export async function pair(task:Task,repeat:number,worker:Solve,grade:Grade,checks:Checks,gate?:Gate){
-  const {result,decision,signals,reasons,flagged,probes,base,checksHash}=await executeDraft(task,worker,grade,checks,
+  const {result,comparison,decision,signals,reasons,flagged,probes,base,checksHash}=await executeDraft(task,worker,grade,checks,
     gate?{gate,families:{}}:undefined,true)
-  return {diagnostics:result.diagnostics,id:task.id,repeat,signals,selected:decision?.selected,flagged,reasons,
+  return {comparison,diagnostics:result.diagnostics,id:task.id,repeat,signals,selected:decision?.selected,flagged,reasons,
     checksHash,decision,probes,base,full:metrics(result.passed,result.steps)}
 }
 type Row=Awaited<ReturnType<typeof pair>>
@@ -185,10 +193,10 @@ export async function runPolicy(task:Task,repeat:number,worker:Solve,grade:Grade
   const {policy,digest}=pack
   if(fingerprint(policy)!==digest) throw Error('Changed review policy')
   const checks=await prepareProbes(task,policy.pool,grade)
-  const {result,decision,signals,reasons,base,checksHash}=await executeDraft(task,worker,grade,checks,policy,false,policy)
+  const {result,comparison,decision,signals,reasons,base,checksHash}=await executeDraft(task,worker,grade,checks,policy,false,policy)
   if(!decision) throw Error('Missing decision')
   const {steps,hash,diagnostics}=result
-  return {base,task:task.id,repeat,digest,hash,decision,checksHash,gate:decision.gate,selected:decision.selected,signals,reasons,diagnostics,steps,
+  return {base,comparison,task:task.id,repeat,digest,hash,decision,checksHash,gate:decision.gate,selected:decision.selected,signals,reasons,diagnostics,steps,
     repaired:steps.some(step=>step.kind==='repair' && !!step.usage),...metrics(result.passed,steps)}
 }
 

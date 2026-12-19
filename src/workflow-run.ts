@@ -1,3 +1,4 @@
+import { reviewBudget } from './review-budget'
 import {isDeepStrictEqual} from 'node:util'
 import {inspectDraft} from './hard-probes'
 import { executeFlow, type Task, type Files, type Workflow, type Output, type Step } from './workflow'
@@ -29,7 +30,7 @@ export async function preservesOriginal(files:Files,checks:Check[],grade:Grade){
 
 export async function trial(flow:Workflow|import('./graph').Graph, task:Task, solve:Solve, grade:Grade, log?:(step:Step)=>void, adaptive=false, reviewer:Solve=solve,hard=false,probes:{input:unknown;value:unknown}[]=[]) {
   const {prompt,files,example} = task
-  let calls=0
+  const budget = reviewBudget(flow.schema === 2 ? flow.limits.maxCalls : flow.nodes.length)
   const diagnostics:Record<string,number>={}
   const record=(key:string)=>{diagnostics[key]=(diagnostics[key]??0)+1}
   const events = (result:Files) => Object.keys(files).filter(name=>files[name]!==result[name]).map(file=>({op:'write',file}))
@@ -127,8 +128,9 @@ export async function trial(flow:Workflow|import('./graph').Graph, task:Task, so
       'Public diagnostics: '+before.reasons.join(', ')+'. Check '+(before.reasons.includes('helper')?'rule.js and probe handling':'solution.js')+' first.':''
     const feedback=task.publicProbes && before ? task.publicProbes.filter((_,i)=>before.failed.has('boundary:'+(i+1))) : []
     const instruction=[guide,node.instruction,hints,feedback.length?'Failed public checks: '+JSON.stringify(feedback):''].filter(Boolean).join(' ')
-    if(flow.schema===2 && ++calls>flow.limits.maxCalls) throw Error('Graph call limit reached')
+    budget.begin()
     const out=await (reviewing?reviewer:solve)(structuredClone({prompt,files:previous,example}),instruction,index,partial,task.id)
+    if (out.usage) budget.record(out.usage.inputTokens + out.usage.outputTokens)
     const valid=!out.invalidPatch && out.files && typeof out.files==='object' && !Array.isArray(out.files) &&
       Object.keys(out.files).every(k=>Object.hasOwn(files,k) && typeof out.files[k]==='string' && out.files[k].length<=4096)
     if(!valid || (!partial && Object.keys(out.files).length!==names.length)){
@@ -162,7 +164,7 @@ export async function trial(flow:Workflow|import('./graph').Graph, task:Task, so
     passed=false
     record('preserves@1')
   }
-  return {diagnostics,hash:run.hash,steps:run.steps,passed,artifact:run.output.files}
+  return {usageSummary:budget.snapshot(),diagnostics,hash:run.hash,steps:run.steps,passed,artifact:run.output.files}
 }
 
 export function cachedGrade(grade:Grade):Grade {

@@ -1,4 +1,74 @@
 {
+  "초안만": [
+    "Draft only",
+    "仅草稿",
+    "केवल ड्राफ़्ट",
+    "Solo borrador",
+    "Brouillon uniquement"
+  ],
+  "초안: 1회 호출 · 추가 검토: 최대 2회 호출": [
+    "Draft: 1 call · Additional review: up to 2 calls",
+    "草稿：1 次调用 · 额外审查：最多 2 次调用",
+    "ड्राफ़्ट: 1 कॉल · अतिरिक्त समीक्षा: अधिकतम 2 कॉल",
+    "Borrador: 1 llamada · Revisión adicional: hasta 2 llamadas",
+    "Brouillon : 1 appel · Révision supplémentaire : jusqu'à 2 appels"
+  ],
+  "초안: 1회 호출 · 추가 호출 없음": [
+    "Draft: 1 call · No additional calls",
+    "草稿：1 次调用 · 无额外调用",
+    "ड्राफ़्ट: 1 कॉल · कोई अतिरिक्त कॉल नहीं",
+    "Borrador: 1 llamada · Sin llamadas adicionales",
+    "Brouillon : 1 appel · Aucun appel supplémentaire"
+  ],
+  "중단된 실행": [
+    "Interrupted runs",
+    "已中断的运行",
+    "बाधित रन",
+    "Ejecuciones interrumpidas",
+    "Exécutions interrompues"
+  ],
+  "평가된 짧은 변환에는 조건부 검토를 권장합니다": [
+    "Conditional review recommended for rated short transformations",
+    "对于已评分的简短转换，建议进行条件审查",
+    "रेटेड लघु रूपांतरणों के लिए सशर्त समीक्षा की सिफ़ारिश की जाती है",
+    "Se recomienda revisión condicional para transformaciones breves valoradas",
+    "Révision conditionnelle recommandée pour les transformations courtes notées"
+  ],
+  "초안 평가": [
+    "Rate the draft",
+    "为草稿评分",
+    "ड्राफ़्ट को रेटिंग दें",
+    "Califica el borrador",
+    "Notez le brouillon"
+  ],
+  "수정 전 초안": [
+    "Draft before revision",
+    "修订前的草稿",
+    "संशोधन से पहले का ड्राफ़्ट",
+    "Borrador antes de la revisión",
+    "Brouillon avant révision"
+  ],
+  "추가 검토 없이 초안만 생성합니다.": [
+    "Draft only, without extra review.",
+    "仅草稿，无额外审查。",
+    "केवल ड्राफ़्ट, अतिरिक्त समीक्षा के बिना।",
+    "Solo borrador, sin revisión adicional.",
+    "Brouillon uniquement, sans révision supplémentaire."
+  ],
+  "초안 성공": [
+    "Draft succeeded",
+    "草稿成功",
+    "ड्राफ़्ट सफल",
+    "Borrador exitoso",
+    "Brouillon réussi"
+  ],
+  "초안 실패": [
+    "Draft failed",
+    "草稿失败",
+    "ड्राफ़्ट विफल",
+    "Borrador fallido",
+    "Brouillon échoué"
+  ],
   "설정 연결": [
     "Settings connection",
     "设置连接",

@@ -5,6 +5,10 @@ window.__ModuleLoader__.load({
     const h = React.createElement
     const dictionaries = {
       "en": {
+        "singleRun": "Draft only",
+        "failedRuns": "Interrupted runs",
+        "suggestAuto": "Conditional review recommended for rated short transformations",
+        "singleHint": "Draft only, without extra review.",
         "sessionOnly": "This conversation only",
         "taskChoice": "Task type",
         "automatic": "Automatic",
@@ -104,6 +108,10 @@ window.__ModuleLoader__.load({
         "method": "Review method"
       },
       "ko": {
+        "singleRun": "초안만",
+        "failedRuns": "중단된 실행",
+        "suggestAuto": "평가된 짧은 변환에는 조건부 검토를 권장합니다",
+        "singleHint": "추가 검토 없이 초안만 생성합니다.",
         "sessionOnly": "이 대화에서만",
         "taskChoice": "작업 유형",
         "automatic": "자동",
@@ -203,6 +211,10 @@ window.__ModuleLoader__.load({
         "method": "리뷰 방법"
       },
       "zh-Hans": {
+        "singleRun": "仅草稿",
+        "failedRuns": "已中断的运行",
+        "suggestAuto": "对于已评分的简短转换，建议进行条件审查",
+        "singleHint": "仅草稿，无额外审查。",
         "sessionOnly": "仅此对话",
         "taskChoice": "任务类型",
         "automatic": "自动",
@@ -302,6 +314,10 @@ window.__ModuleLoader__.load({
         "method": "审查方法"
       },
       "hi": {
+        "singleRun": "केवल ड्राफ़्ट",
+        "failedRuns": "बाधित रन",
+        "suggestAuto": "रेटेड लघु रूपांतरणों के लिए सशर्त समीक्षा की सिफ़ारिश की जाती है",
+        "singleHint": "केवल ड्राफ़्ट, अतिरिक्त समीक्षा के बिना।",
         "sessionOnly": "केवल इस बातचीत में",
         "taskChoice": "कार्य प्रकार",
         "automatic": "स्वचालित",
@@ -401,6 +417,10 @@ window.__ModuleLoader__.load({
         "method": "समीक्षा विधि"
       },
       "es": {
+        "singleRun": "Solo borrador",
+        "failedRuns": "Ejecuciones interrumpidas",
+        "suggestAuto": "Se recomienda revisión condicional para transformaciones breves valoradas",
+        "singleHint": "Solo borrador, sin revisión adicional.",
         "sessionOnly": "Solo esta conversación",
         "taskChoice": "Tipo de tarea",
         "automatic": "Automático",
@@ -500,6 +520,10 @@ window.__ModuleLoader__.load({
         "method": "Método de revisión"
       },
       "fr": {
+        "singleRun": "Brouillon uniquement",
+        "failedRuns": "Exécutions interrompues",
+        "suggestAuto": "Révision conditionnelle recommandée pour les transformations courtes notées",
+        "singleHint": "Brouillon uniquement, sans révision supplémentaire.",
         "sessionOnly": "Cette conversation uniquement",
         "taskChoice": "Type de tâche",
         "automatic": "Automatique",
@@ -613,9 +637,10 @@ window.__ModuleLoader__.load({
     function Summary({ stats, t }) {
       if (!stats?.count) return h('p', null, t('noData'))
       function row(label, values) {
-        const rate = stats.rated ? (100 * values.wins / stats.rated).toFixed(1) + '%' : t('pending')
+        const rated = values.rated ?? stats.rated
+        const rate = rated ? (100 * values.wins / rated).toFixed(1) + '%' : t('pending')
         return h('tr', null, h('th', { scope: 'row' }, t(label)), h('td', null, rate),
-          ...['calls', 'tokens', 'ms'].map(key => h('td', { key }, (values[key] / stats.count).toFixed(1))))
+          ...['calls', 'tokens', 'ms'].map(key => h('td', { key }, (values[key] / (values.count ?? stats.count)).toFixed(1))))
       }
       const saved = stats.full.tokens - stats.auto.tokens
       return h(React.Fragment, null,
@@ -624,7 +649,7 @@ window.__ModuleLoader__.load({
         h('table', null,
           h('thead', null, h('tr', null, ...['method', 'success', 'meanCalls', 'meanTokens', 'meanTime']
             .map(key => h('th', { key, scope: 'col' }, t(key))))),
-          h('tbody', null, row('always', stats.full), row('conditional', stats.auto))),
+          h('tbody', null, stats.single?.count ? row('singleRun', stats.single) : null, row('always', stats.full), row('conditional', stats.auto))),
         h('p', null, t('actual') + ' ' + stats.full.tokens + ' · ' + t('saved') + ' ' + saved +
           (stats.full.tokens ? ' (' + (100 * saved / stats.full.tokens).toFixed(1) + '%)' : '')))
     }
@@ -637,6 +662,8 @@ window.__ModuleLoader__.load({
       return h('section', null,
         h('h3', null, t('heading')),
         h(Summary, { stats: data.metrics, t }),
+        data.interrupted?.length > 0 && h('p', null, t('failedRuns'), ' · ', data.interrupted.length),
+        data.metrics.recommended && h('p', null, t('suggestAuto')),
         pages > 0 && h('table', null,
           h('thead', null, h('tr', null, ...[t('code'), t('fullTokens'), t('autoTokens'), t('rating')].map(label =>
             h('th', { key: label, scope: 'col' }, label)))),
@@ -766,6 +793,7 @@ window.__ModuleLoader__.load({
           }),
           h('h3', null, t('review')),
           h('p', null, '/breeder review ' + t('normal')),
+          h('p', null, '/breeder review --single ' + t('singleHint')),
           h('p', null, '/breeder review --auto ' + t('simple')),
           h('p', null, '/breeder review --compare ' + t('paired')),
           h('p', null, '/breeder review --stats · ' + t('stats')),
