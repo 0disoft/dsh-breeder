@@ -20,7 +20,7 @@ import { join, isAbsolute } from 'node:path'
 import { version } from '../package.json'
 import { digest, active, deployment, projectKey, readState, storage } from '../src/project-state'
 import { approve, review, rollback, rollbackPlan } from '../src/project'
-import { defaultPreferences, recheckReasons, preferences, updatePreferences, trend, addOutcome, recordConfirmation, appendOutcome, enabled } from '../src/management'
+import { defaultPreferences, recheckReasons, preferences, updatePreferences, matchedDecline, outcomeGroups, trend, addOutcome, recordConfirmation, appendOutcome, enabled } from '../src/management'
 import { strategies } from '../src/index'
 import { outcomeIndex } from './outcome-index'
 import { catalog, runDir } from './catalog'
@@ -112,7 +112,7 @@ async function api(data: Record<string, any>) {
     if (data.remember === true) index.remember(path)
     const { pref, models, selected } = outcomes.load(root,key,model)
     const pending = pref.outcomes.filter(row => row.source === 'session' && row.status === 'unknown' && row.model === selected).reverse()
-    let strategy
+    let strategy: ReturnType<typeof active> | undefined
     try { strategy = active(state) } catch { /* keep rollback accessible */ }
     const live = pref.comparisons?.slice().reverse().find(test => test.model === selected && test.deployment === deployment(state))
     const failures = pref.outcomes.filter(row => row.model === selected && row.status === 'failure' && row.category)
@@ -124,6 +124,8 @@ async function api(data: Record<string, any>) {
     const latest = pref.outcomes.slice().reverse().find(row => row.selectionReason && row.model === selected)
     try { candidate = alternative(state,root,selected) } catch { /* incompatible previous approval */ }
     const summary = trend(pref,state,selected)
+    const grouped = outcomeGroups(pref.outcomes, selected)
+    if (summary.restore && !matchedDecline(grouped.groups,state)) summary.restore = null
     const changes = pref.mode === 'suggest' ? recheckReasons(pref,state,selected,summary,caseDigest(root,key)) : []
     const records=pref.outcomes.filter(r=>r.model===selected && r.source==='confirmed' && r.status==='failure' && r.id)
       .slice(-100).reverse().map(({id,category,at})=>({id,category,at}))
@@ -132,7 +134,7 @@ async function api(data: Record<string, any>) {
         health: live.mode === 'route' ? monitor(pref,live) : undefined }, version, routing: pref.routing === true, desktop: !!executable, ...index.page(key, demo, data.offset), revision: state.revision, strategy,
       prompt: strategy ? strategies[strategy] : '승인 지시문이 바뀌었습니다. 이전 전략을 복구하세요.',
       canRollback: !!state.stack.length, history: state.history ?? [], mode: pref.mode, retention: pref.retention, auto: enabled(pref), models, selected,
-      pending: pending.slice(0, 50).map(({group,...row}) => row), trend: summary, investment: demo ? null : index.investment(key),
+      pending: pending.slice(0, 50).map(({group,...row}) => row), trend: summary, outcomes: grouped, investment: demo ? null : index.investment(key),
       raceId: race?.running && race.scope === scope ? race.id : undefined,
       hours: schedules.get(scope)?.hours, running: job.running, status: job.scope === scope ? job.status : job.running ? '다른 프로젝트 실험 중' : '대기 중' }
   }

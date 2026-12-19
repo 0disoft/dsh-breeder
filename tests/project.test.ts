@@ -12,6 +12,8 @@ import { validationPlan } from '../src/project-validation'
 import { browserCommand, desktopPaths } from '../scripts/desktop'
 import { evolve } from '../src/evolve'
 import { active, commitState, deployment, digest, projectKey, readState } from '../src/project-state'
+import { matchedDecline, outcomeGroups, type Outcome } from '../src/management'
+import { planInstruction } from '../src/turns'
 import { approve, review, rollback, rollbackPlan } from '../src/project'
 import { strategies } from '../src/index'
 import replay from '../scripts/breed.json'
@@ -79,8 +81,29 @@ test('review is read-only and binds approval to project, evidence, strategy and 
   const applied = approve(root, key, true, source, plan.approval)
   expect(active(applied)).toBe('full')
   expect(() => rollback(root, key, true, plan.approval)).toThrow()
-  const restored = rollback(root, key, true, rollbackPlan(applied, true).approval)
+  const rows: Outcome[] = []
+  for (const state of [readState(root,digest('other')),applied]) {
+    const strategy = active(state)
+    for (let i=0;i<5;i++) rows.push({
+      model:'m', taskType:'feature', strategy, revision:state.revision, at:i, source:'confirmed',
+      deployment:deployment(state), hash:digest(strategies[strategy]), passed:strategy==='baseline' || i>0,
+    })
+  }
+  const decline = () => matchedDecline(outcomeGroups(rows,'m').groups,applied)
+  expect(decline()).toBe(false)
+  for (const row of rows.slice(0,5)) row.deployment = deployment({key,revision:0,stack:[]})
+  expect(decline()).toBe(true)
+  rows[0].taskType = 'docs'
+  expect(decline()).toBe(false)
+  const preview = rollbackPlan(applied,true)
+  const other = readState(root,digest('other'))
+  expect(preview.preview).toMatchObject({current:{strategy:'full'},next:{strategy:'baseline'}})
+  expect(() => rollback(root,other.key,true,preview.approval)).toThrow()
+  const restored = rollback(root, key, true, preview.approval)
   expect(active(restored)).toBe('baseline')
+  expect(planInstruction(root,readState(root,key),'next','model').strategy).toBe(preview.preview.next.strategy)
+  expect(readState(root,other.key)).toEqual(other)
+  expect(() => rollback(root,key,true,preview.approval)).toThrow()
   expect(restored.history.map(item => item.kind)).toEqual(['apply','rollback'])
   expect(() => review(root,key,true,source)).toThrow()
   expect(() => approve(root, key, true, source, plan.approval)).toThrow()

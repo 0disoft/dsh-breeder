@@ -2,9 +2,25 @@ import { expect, test } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { addOutcome, preferences, savePreferences, trend, type Preferences } from '../src/management'
+import { outcomeGroups, addOutcome, preferences, savePreferences, trend, type Preferences } from '../src/management'
 import { classify } from '../src/turns'
 import { readState, projectKey } from '../src/project-state'
+
+test('deployment results separate experiments, versions, task types and unconfirmed turns', () => {
+  const row = { revision:2, deployment:'d', taskType:'feature', strategy:'full', hash:'a', model:'m', at:0 }
+  const rated = {...row,source:'confirmed' as const,passed:true}
+  const {groups,excluded} = outcomeGroups([
+    rated, {...rated,passed:false}, {...row,source:'session',status:'unknown'},
+    {...row,source:'session',status:'cancelled'}, {...row,source:'confirmed',status:'partial'},
+    {...rated,comparison:'exp'}, {...rated,model:'other'}, {...rated,hash:'b'},
+    {...rated,taskType:'docs'}, {...rated,deployment:'other'}, {...rated,source:'manual'},
+    {...rated,hash:undefined}, {...rated,taskType:undefined},
+  ],'m')
+  expect(excluded).toBe(3)
+  expect(groups).toHaveLength(5)
+  expect(groups.at(-1)).toMatchObject({total:5,confirmed:2,passed:1,unrated:1,interrupted:1,partial:1})
+  expect(groups.find(g=>g.experiment)).toMatchObject({experiment:'exp',total:1,direct:false})
+})
 
 test('route explicit requests only and preserve ambiguous or analysis-only intent', () => {
   expect(classify('로그인 오류 수정해줘')).toBe('bugfix')

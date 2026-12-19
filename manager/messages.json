@@ -6179,5 +6179,117 @@
     "प्रयोग विफल",
     "Experimento fallido",
     "Échec de l'expérience"
+  ],
+  "실제 대화": [
+    "Actual Conversation",
+    "实际对话",
+    "वास्तविक बातचीत",
+    "Conversación real",
+    "Conversation réelle"
+  ],
+  "실사용 비교 실험": [
+    "Real-use Comparison Experiment",
+    "实际使用对比实验",
+    "वास्तविक उपयोग तुलना प्रयोग",
+    "Experimento de comparación de uso real",
+    "Expérience de comparaison en usage réel"
+  ],
+  "사용자 확인 성공률": [
+    "User-confirmed Success Rate",
+    "用户确认成功率",
+    "उपयोगकर्ता-पुष्टि सफलता दर",
+    "Tasa de éxito confirmada por el usuario",
+    "Taux de réussite confirmé par l'utilisateur"
+  ],
+  "중단": [
+    "Stopped",
+    "中止",
+    "रोका गया",
+    "Detenido",
+    "Arrêté"
+  ],
+  "비교 제외": [
+    "Excluded from Comparison",
+    "不参与对比",
+    "तुलना से बाहर",
+    "Excluido de la comparación",
+    "Exclu de la comparaison"
+  ],
+  "자동 검사 성공률": [
+    "Automated Check Success Rate",
+    "自动检查成功率",
+    "स्वचालित जाँच सफलता दर",
+    "Tasa de éxito de verificación automática",
+    "Taux de réussite de la vérification automatique"
+  ],
+  "직전 공정 복원": [
+    "Restore Previous Process",
+    "恢复上一步骤",
+    "पिछली प्रक्रिया पुनर्स्थापित करें",
+    "Restaurar proceso anterior",
+    "Restaurer l'étape précédente"
+  ],
+  "복원 대상": [
+    "Restore Target",
+    "恢复目标",
+    "पुनर्स्थापना लक्ष्य",
+    "Objetivo de restauración",
+    "Cible de restauration"
+  ],
+  "현재 적용": [
+    "Currently Applied",
+    "当前应用",
+    "वर्तमान में लागू",
+    "Aplicado actualmente",
+    "Actuellement appliqué"
+  ],
+  "프로젝트 전체": [
+    "Entire Project",
+    "整个项目",
+    "पूरा प्रोजेक्ट",
+    "Proyecto completo",
+    "Projet entier"
+  ],
+  "표본 부족 · 재평가 권장": [
+    "Insufficient Sample · Re-evaluation Recommended",
+    "样本不足 · 建议重新评估",
+    "नमूना अपर्याप्त · पुनर्मूल्यांकन की सिफारिश",
+    "Muestra insuficiente · Se recomienda reevaluar",
+    "Échantillon insuffisant · Réévaluation recommandée"
+  ],
+  "최근 추세": [
+    "Recent Trend",
+    "近期趋势",
+    "हालिया रुझान",
+    "Tendencia reciente",
+    "Tendance récente"
+  ],
+  "모델 제한 없음": [
+    "No Model Restrictions",
+    "无模型限制",
+    "कोई मॉडल प्रतिबंध नहीं",
+    "Sin restricciones de modelo",
+    "Aucune restriction de modèle"
+  ],
+  "모델 정책 해제": [
+    "Model Policy Released",
+    "解除模型策略",
+    "मॉडल नीति हटाई गई",
+    "Política de modelo liberada",
+    "Politique de modèle levée"
+  ],
+  "복원하려면 확인하세요.": [
+    "Please confirm to restore.",
+    "请确认以恢复。",
+    "पुनर्स्थापित करने के लिए कृपया पुष्टि करें।",
+    "Confirme para restaurar.",
+    "Veuillez confirmer pour restaurer."
+  ],
+  "공정 실행": [
+    "Run Process",
+    "执行步骤",
+    "प्रक्रिया चलाएँ",
+    "Ejecutar proceso",
+    "Exécuter l'étape"
   ]
 }

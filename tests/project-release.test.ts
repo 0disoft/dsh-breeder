@@ -114,6 +114,8 @@ test('project revalidation, staged activation, comparison, rollback and model dr
     const previewRun=await rollout(root,key,legacy,'run','',undefined,undefined,inside)
     if(typeof previewRun==='string'||!('signature' in previewRun)) throw Error('Missing task approval')
     expect(previewRun).toMatchObject({plan:{candidate:true,percent:5}})
+    const originalStop=await rollout(root,key,legacy,'stop','')
+    if(typeof originalStop==='string'||!('signature' in originalStop)) throw Error('Missing initial stop approval')
     await rollout(root,key,legacy,'rollback','')
     expect(JSON.parse(readFileSync(deployment,'utf8'))).toMatchObject({percent:0,history:[],samples:[]})
     const calls=mock.mock.calls.length
@@ -122,6 +124,7 @@ test('project revalidation, staged activation, comparison, rollback and model dr
     await expect(execute('compare',inside)).rejects.toThrow('No active workflow')
     expect(mock.mock.calls.length).toBe(calls)
     expect(await deploy()).toEqual({percent:5})
+    await expect(rollout(root,key,legacy,'stop','',originalStop.signature)).rejects.toThrow('Review deployment again')
     promptTokens=15
     let i=0
     for(let j=0;j<5;j++){
@@ -164,6 +167,18 @@ test('project revalidation, staged activation, comparison, rollback and model dr
     expect(await deploy()).toEqual({percent:20})
     await expect(deploy()).rejects.toThrow('five')
     const promoted=readFileSync(deployment)
+    const restore=await rollout(root,key,legacy,'previous','')
+    if(typeof restore==='string'||!('signature' in restore)) throw Error('Missing restoration approval')
+    expect(restore).toMatchObject({plan:{key,current:{id:run,percent:20},next:{id:run,percent:5}}})
+    expect(readFileSync(deployment)).toEqual(promoted)
+    const stop=await rollout(root,key,legacy,'stop','')
+    if(typeof stop==='string'||!('signature' in stop)) throw Error('Missing stop approval')
+    await expect(rollout(root,key,legacy,'previous','',stop.signature)).rejects.toThrow('Review deployment again')
+    expect(await rollout(root,key,legacy,'previous','',restore.signature)).toEqual({percent:5})
+    expect(await rollout(root,key,legacy,'run','',undefined,undefined,inside)).toMatchObject({plan:{percent:5,id:run}})
+    await expect(rollout(root,key,legacy,'stop','',stop.signature)).rejects.toThrow('Review deployment again')
+    expect(JSON.parse(readFileSync(deployment,'utf8')).percent).toBe(5)
+    writeFileSync(deployment,promoted)
     const regression:Virtual={
       ...task(17),prompt:'Set the status to bad',answer:{'file17.txt':'bad'},
       example:['file17.txt','bad'],checks:[['file17.txt','bad','contains@1']]

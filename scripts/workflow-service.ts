@@ -116,7 +116,8 @@ export async function workflow(key:string,action:string,input:any={},approval?:s
   if (action==='verify') return {...await quick(input.task),offline:true}
   if (['deploy','rollback','run','compare'].includes(action)) {
     if (action==='deploy' && typeof input.id!=='string') throw Error('Select a run')
-    return rollout(root,key,legacy,action,input.id,approval,sources?'--approve-sources':undefined,input.task,route)
+    const operation = action === 'rollback' && input.review ? (input.previous ? 'previous' : 'stop') : action
+    return rollout(root,key,legacy,operation,input.id,approval,sources?'--approve-sources':undefined,input.task,route)
   }
   const flow=action==='demo'?branches(['Solve','Check boundaries'],true):legacy
   const bundles=action==='migrate'?caseList(storage(false),key).flatMap(row=>row.schema===4?[splitTask(row)]:[]):[]

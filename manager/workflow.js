@@ -1,4 +1,4 @@
-export function workflowPanel({ $, api, bind, toast, download, t }) {
+export function workflowPanel({ $, api, bind, toast, download, t, reviewRestore, rate }) {
   const call = (operation, input, approval, sources) => api('workflow', { operation, input, approval, sources })
   const runs = $('wfRuns')
   const output = $('wfResult')
@@ -219,6 +219,32 @@ export function workflowPanel({ $, api, bind, toast, download, t }) {
         $('wfFresh').focus()
       }
     }
+    $('wfPrevious').hidden = !deployment?.percent || !deployment.previous?.percent ||
+      deployment.blockedRuns?.includes(deployment.previous.id)
+    const groups = new Map()
+    let excluded = 0
+    for (const sample of deployment?.samples ?? []) {
+      if (!sample.model || !sample.taskType || sample.taskType === 'project' || !sample.graphHash ||
+          typeof sample.passed !== 'boolean') {
+        excluded++
+        continue
+      }
+      const key = JSON.stringify([sample.model,sample.taskType,sample.graphHash])
+      const row = groups.get(key) ?? { sample, passed:0, total:0 }
+      row.total++
+      if (sample.passed) row.passed++
+      groups.set(key,row)
+    }
+    const panel = $('wfOutcomes')
+    panel.replaceChildren()
+    for (const {sample,passed,total} of groups.values()) {
+      const line = document.createElement('p')
+      line.textContent = [t('공정 실행'),sample.model,sample.taskType,sample.graphHash.slice(0,8),
+        t('자동 검사 성공률') + ' ' + rate(passed,total),
+        total < 5 && t('표본 부족 · 재평가 권장')].filter(Boolean).join(' · ')
+      panel.append(line)
+    }
+    if (excluded) panel.append(t('비교 제외') + ' · ' + excluded)
     $('wfRollback').disabled = !deployment?.percent
     const auto=$('wfAutoRoute')
     auto.onchange=()=>{
@@ -573,7 +599,16 @@ export function workflowPanel({ $, api, bind, toast, download, t }) {
       model:account?$('wfFlash').value:'deepseek-flash',requests:+$('wfLimit').value,cost:account?undefined:+$('wfBudget').value}})
   })
   bind('wfDeploy',()=>execute('deploy',{id:runs.value}))
-  bind('wfRollback',()=>confirm(t('공정 적용을 중지할까요?')) && execute('rollback'))
+  async function restore(previous) {
+    const input = {review:true,previous}
+    const {plan,signature} = await call('rollback',input)
+    if (!reviewRestore(plan.current,plan.next)) return
+    await call('rollback',input,signature)
+    await list()
+    toast(t('공정 처리 완료'))
+  }
+  bind('wfRollback',()=>restore(false))
+  bind('wfPrevious',()=>restore(true))
   bind('wfRun',async ()=>{
     const prompt=$('wfRequest').value.trim()
     const task=$('wfTask').files.length?await file('wfTask'):{

@@ -6,6 +6,7 @@ import {armIds,baselines,candidate as candidateArm,rolloutArms} from '../src/com
 import {trackModel,ModelChange} from '../src/model-version'
 import {workflowContract} from '../src/versions'
 import { sandbox } from './project-sandbox'
+import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { existsSync,readFileSync,writeFileSync,renameSync,unlinkSync } from 'node:fs'
 import { fingerprint,compile,type Workflow } from '../src/workflow'
@@ -17,6 +18,8 @@ import { grade,checkIsolation } from './harness-runner'
 import { validationPlan } from '../src/project-validation'
 import { storage } from '../src/project-state'
 import { version } from '../package.json'
+import { classify } from '../src/turns'
+import { enabled, settings } from '../src/management'
 import { sessionTask } from '../src/virtual'
 
 type Row={task:string;repeat:number;arm:string;passed:boolean}
@@ -107,6 +110,16 @@ export function blockedRuns(...states:RecheckState[]) {
   return [...ids]
 }
 
+function observationConsent(key:string) {
+  try {
+    const pref = settings(storage(false),key)
+    return enabled(pref) ? pref.consentId ?? 'legacy' : undefined
+  } catch {
+    // Unreadable preferences never opt a task into reporting.
+    return undefined
+  }
+}
+
 export async function rollout(root:string,key:string,legacy:Workflow,action:string,arg:string,confirmation?:string,consent?:string,taskInput?:import('../src/virtual').Virtual,route?:{key:string;scope:string;inferred:string}) {
   const path=join(root,'deployment.json')
   writeFileSync(path+'.lock','',{flag:'wx'})
@@ -122,13 +135,29 @@ export async function rollout(root:string,key:string,legacy:Workflow,action:stri
       save({...state,percent:0})
       return 'Restored legacy workflow'
     }
-    const id=action==='deploy'?arg:state.id
+    const restoring = action === 'previous'
+    const previous = state.previous
+    const current = { id: state.id, model: state.model, percent: state.percent, graphHash: state.graphHash }
+    if (action === 'stop' || restoring) {
+      if (!state.percent) throw Error('No active workflow')
+      if (action === 'stop') {
+        const plan = { key, current, next: { id: 'baseline', percent: 0 }, revision: fingerprint(state) }
+        const signature = fingerprint(plan)
+        if (!confirmation) return {plan,signature}
+        if (signature !== confirmation) throw Error('Review deployment again')
+        save({...state,percent:0})
+        return 'Restored legacy workflow'
+      }
+      if (!previous?.id || ![5,20,50,100].includes(previous.percent) || blockedRuns(state,previous).includes(previous.id))
+        throw Error('No eligible previous workflow')
+    }
+    const id=restoring?previous.id:action==='deploy'?arg:state.id
     let release
     try {
       release=projectRelease(root,key,id,legacy)
-      if(action!=='deploy' && state.projectSource && !release) throw Error('Missing project release')
+      if(action!=='deploy' && (restoring?previous:state).projectSource && !release) throw Error('Missing project release')
     } catch(error) {
-      if(action!=='deploy' && state.percent && state.projectSource)
+      if(!restoring && action!=='deploy' && state.percent && state.projectSource)
         save({...state,percent:0,recheck:{id,reason:'재검증 조건 변경',at:Date.now()}})
       throw error
     }
@@ -140,8 +169,20 @@ export async function rollout(root:string,key:string,legacy:Workflow,action:stri
     }
     const flow=release?release.policy:report.graphs[report.plan.experiment.candidate]
     const graphHash=release?fingerprint(flow):compile(flow)
-    if (state.percent && action!=='deploy' && state.graphHash!==graphHash) throw Error('Changed workflow')
     const config=report.plan.config
+    const workerModel = config.worker.provider + '@' + config.worker.model
+    if (restoring) {
+      if (previous.graphHash !== graphHash || previous.evidence !== fingerprint(report) ||
+          previous.projectSource !== release?.plan.source) throw Error('Changed workflow')
+      const next = {id, model:workerModel, percent:previous.percent, graphHash}
+      const plan = {key,current,next,revision:fingerprint(state)}
+      const signature = fingerprint(plan)
+      if (!confirmation) return {plan,signature}
+      if (signature !== confirmation) throw Error('Review deployment again')
+      save({...previous, deployment:randomUUID(), model:workerModel, previous:undefined})
+      return {percent:previous.percent}
+    }
+    if (state.percent && action!=='deploy' && state.graphHash!==graphHash) throw Error('Changed workflow')
     if (action==='deploy') {
       if(blockedRuns(state).includes(id)) throw Error('중단된 공정은 새 실험으로 재검증하세요.')
       const percent=state.id===id?({0:5,5:20,20:50,50:100} as Record<number,number>)[state.percent]:5
@@ -150,7 +191,7 @@ export async function rollout(root:string,key:string,legacy:Workflow,action:stri
       const signature=fingerprint(plan)
       if (!confirmation) return {plan,signature}
       if (signature!==confirmation) throw Error('Review deployment again')
-      save({api:3,id,percent,graphHash,projectSource:release?.plan.source,history:[],samples:state.id===id?state.samples:[],advice:state.id===id?state.advice:[],evidence:plan.evidence,previous:state.percent?{...state,previous:undefined}:undefined})
+      save({api:3,deployment:randomUUID(),id,percent,graphHash,model:workerModel,projectSource:release?.plan.source,history:[],samples:state.id===id?state.samples:[],advice:state.id===id?state.advice:[],evidence:plan.evidence,previous:state.percent?{...state,previous:undefined}:undefined})
       return {percent}
     }
     if (!state.percent || state.evidence!==fingerprint(report)) throw Error('No active workflow')
@@ -165,6 +206,7 @@ export async function rollout(root:string,key:string,legacy:Workflow,action:stri
     if (!confirmation) return {plan,signature}
     if (signature!==confirmation || consent!=='--approve-sources') throw Error('Confirm task and sources')
     await checkIsolation()
+    const consentId = candidate && !compare ? observationConsent(key) : undefined
     const spending=config.account?new Spending({requests:config.requests}):new Spending({cost:config.cost,requests:config.requests,inputPrice:model.inputPrice,outputPrice:model.outputPrice})
     try {
       const reviewSpend=config.reviewer && (config.account?new Spending({requests:config.requests}):new Spending({cost:config.cost,requests:config.requests,inputPrice:config.reviewer.inputPrice,outputPrice:config.reviewer.outputPrice}))
@@ -185,7 +227,10 @@ export async function rollout(root:string,key:string,legacy:Workflow,action:stri
       }
       if (candidate) {
         state.last={at:Date.now(),cost:spending.cost+(reviewSpend?.cost??0),passed:result.passed,task:fingerprint(task)}
-        const samples:Observation[]=[...(state.samples??[]),{...state.last,tokens:spending.tokens+(reviewSpend?.tokens??0)}].slice(-10)
+        const observation = consentId && observationConsent(key) === consentId
+          ? {taskType:route?.inferred ?? classify(taskInput.prompt),model:seen.worker && model.provider+'@'+seen.worker,graphHash}
+          : {}
+        const samples:Observation[]=[...(state.samples??[]),{...state.last,...observation,tokens:spending.tokens+(reviewSpend?.tokens??0)}].slice(-10)
         state.samples=samples
         state.advice=recommend(samples,!!config.account)
         state.history.push(result.passed)

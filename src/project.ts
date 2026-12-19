@@ -66,7 +66,12 @@ export function rollbackPlan(before: State, demo: boolean) {
   if (!before.stack.length) throw new Error('복구할 이전 전략이 없습니다.')
   const stack = before.stack.slice(0, -1)
   const target = active({ ...before, stack })
-  return { stack, target, approval: digest(JSON.stringify(['rollback-v1', demo, before, target])) }
+  const describe = (item?: State['stack'][number]) => ({
+    strategy: item?.id ?? 'baseline',
+    model: item && before.library?.find(entry => entry.evidence === item.evidence)?.model,
+  })
+  const preview = { current: describe(before.stack.at(-1)), next: describe(stack.at(-1)), policies: before.policies ?? [] }
+  return { stack, target, preview, approval: digest(JSON.stringify(['rollback-v1', demo, before, target])) }
 }
 
 export function rollback(root: string, key: string, demo: boolean, approval: string) {

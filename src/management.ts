@@ -2,7 +2,8 @@ import { appendFileSync, existsSync, readFileSync, mkdirSync, writeFileSync, ren
 import { join } from 'node:path'
 import { categories, stop, type Comparison } from './live'
 import { randomUUID } from 'node:crypto'
-import { active, deployment, type State } from './project-state'
+import { strategies } from './strategy'
+import { active, deployment, digest, type State } from './project-state'
 
 export const modes = ['manual', 'observe', 'suggest', 'scheduled'] as const
 export type Mode = typeof modes[number]
@@ -194,6 +195,54 @@ export function addOutcome(value: Preferences, state: State, model: string, pass
 }
 
 // A model change or a rollback starts a new comparison. Do not pool unrelated projects.
+export function outcomeGroups(rows: Outcome[], model: string) {
+  type Group = {
+    model: string; taskType: string; strategy: string; hash: string; revision: number
+    experiment?: string; deployment: string; total: number; confirmed: number; passed: number
+    partial: number; unrated: number; interrupted: number; direct: boolean
+  }
+  const groups = new Map<string, Group>()
+  let excluded = 0
+  for (const row of rows) {
+    if (row.model !== model) continue
+    const { taskType, strategy, hash, revision, deployment, comparison, policy, routed, group } = row
+    if (!model || model.startsWith('(') || !taskType || !strategy || !hash || !deployment ||
+        !Number.isSafeInteger(revision) || !['session','confirmed'].includes(row.source ?? '')) {
+      excluded++
+      continue
+    }
+    const key = JSON.stringify([taskType,strategy,hash,revision,deployment,comparison,policy,routed,group])
+    const entry: Group = groups.get(key) ?? {
+      model, taskType, strategy, hash, revision, deployment, experiment: comparison,
+      direct: !comparison && !policy && !routed,
+      total: 0, confirmed: 0, passed: 0, partial: 0, unrated: 0, interrupted: 0,
+    }
+    entry.total++
+    if (row.source === 'confirmed' && typeof row.passed === 'boolean') {
+      entry.confirmed++
+      if (row.passed) entry.passed++
+    } else if (row.status === 'partial') entry.partial++
+    else if (row.status === 'cancelled' || ['error','max-tokens','blocked','aborted'].includes(row.reason ?? '')) entry.interrupted++
+    else entry.unrated++
+    groups.set(key, entry)
+  }
+  return { groups: [...groups.values()].reverse(), excluded }
+}
+
+export function matchedDecline(groups: ReturnType<typeof outcomeGroups>['groups'], state: State) {
+  const current = state.stack.at(-1)
+  const target = state.stack.at(-2)?.id ?? 'baseline'
+  if (!current || !Object.hasOwn(strategies,current.id) || !Object.hasOwn(strategies,target)) return false
+  const prior = state.history?.at(-2)?.deployment ?? deployment({key:state.key,revision:0,stack:[]})
+  const comparable = groups.filter(g => g.direct && g.confirmed >= 5)
+  const previous = comparable.filter(g => g.deployment === prior && g.revision === state.revision - 1 &&
+    g.strategy === target && g.hash === digest(strategies[target]))
+  return comparable.some(now => now.deployment === deployment(state) && now.revision === state.revision &&
+    now.strategy === current.id && now.hash === current.hash && now.hash === digest(strategies[current.id]) &&
+    previous.some(prev => prev.model === now.model && prev.taskType === now.taskType &&
+      10 * (prev.passed * now.confirmed - now.passed * prev.confirmed) >= prev.confirmed * now.confirmed))
+}
+
 export function trend(value: Preferences, state: State, model: string) {
   function sample(revision: number) {
     const expected = revision === state.revision ? deployment(state) : state.history?.at(-2)?.deployment ?? deployment({ key: state.key, revision: 0, stack: [] })

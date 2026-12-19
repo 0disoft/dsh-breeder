@@ -73,9 +73,9 @@
 <div class="scroll"><table id="wfComparison" hidden><thead><tr><th>지표</th><th>기준</th><th>선택한 기록</th><th>변화</th></tr></thead><tbody id="wfChanges"></tbody></table></div>
 <div class="scroll"><table id="wfTable" hidden><thead><tr><th>실험군</th><th>모델</th><th>성공률</th><th>성공당 USD</th><th>회귀율</th><th>P95 ms</th><th>성공당 토큰</th><th>기본 대비 차이 · 95% 구간</th></tr></thead><tbody id="wfScores"></tbody></table></div>
 <pre id="wfResult"></pre></section>
-<section id="wfLive" hidden><h2>공정 적용</h2><p id="wfDeployment"></p><button id="wfRecheck" hidden>재검증 후보로 선택</button>
+<section id="wfLive" hidden><h2>공정 적용</h2><p id="wfDeployment"></p><div id="wfOutcomes"></div><button id="wfRecheck" hidden>재검증 후보로 선택</button>
 <div class="row"><label>새 독립 과제 JSON (holdout 8~256개)<input type="file" id="wfFresh" accept=".json"></label><button id="wfValidate">선택한 프로젝트 정책 재검증</button></div>
-<div class="row"><button id="wfDeploy">선택한 공정 적용 검토</button><button class="danger" id="wfRollback">공정 적용 중지</button>
+<div class="row"><button id="wfDeploy">선택한 공정 적용 검토</button><button id="wfPrevious" hidden>직전 공정 복원</button><button class="danger" id="wfRollback">공정 적용 중지</button>
 </div>
 <div class="row"><label><input type="checkbox" id="wfAutoRoute">요청에서 작업 유형을 판별해 배포 공정 선택</label><label>처리 방식<select id="wfAction"><option value="run">배포 비율에 따라 실행</option><option value="compare">기존·선발 공정 비교</option><option value="verify">현재 파일 로컬 검증</option></select></label>
 <label>세션 작업 지시<input id="wfRequest" maxlength="1000" placeholder="과제 지시문 변경 (선택)"></label><label>과제 JSON (4·5) 또는 공정 검증 파일<input id="wfTask" type="file" accept=".json"></label></div>
@@ -86,7 +86,7 @@
 <div class="row"><button id="wfRun">과제 실행 검토</button><button id="wfFailure" hidden>실패 과제를 탐색 사례로 등록</button></div></section>
 <section><h2>외부 평가</h2><div class="row"><label>Harbor reward.json<input type="file" id="wfReward" accept=".json"></label><button id="wfHarbor">외부 점수 확인</button></div><div class="row"><label>Docker 이미지와 파일 JSON<input id="wfPatch" type="file" accept=".json"></label><button id="wfSandbox">격리 실행</button></div></section></div>
 <div class="tab" id="overview"><section><div class="row"><div class="grow"><h2>현재 전략</h2><strong id="overviewStrategy"></strong></div><button data-go="strategies">전략 비교</button><button class="primary" data-go="experiment">실험 구성</button></div><p id="overviewAction"></p><p id="selectionInfo"></p></section>
-<section><h2>모델별 성과</h2><div class="row"><label>모델 ID<input list="models" id="trackedModel" placeholder="작업에 사용한 모델"></label><datalist id="models"></datalist><button id="reload">새로고침</button><button id="pass">성공 추가</button><button id="fail">실패 추가</button></div><p id="trend"></p><p id="investment"></p><div class="split"><p id="currentStats"></p><p id="priorStats"></p></div><p id="advice"></p><p id="recheck" hidden></p><button id="recover" hidden>이전 전략 복구 검토</button>
+<section><h2>모델별 성과</h2><div class="row"><label>모델 ID<input list="models" id="trackedModel" placeholder="작업에 사용한 모델"></label><datalist id="models"></datalist><button id="reload">새로고침</button><button id="pass">성공 추가</button><button id="fail">실패 추가</button></div><div id="outcomes"></div><p id="trend"></p><p id="investment"></p><div class="split"><p id="currentStats"></p><p id="priorStats"></p></div><p id="advice"></p><p id="recheck" hidden></p><button id="recover" hidden>이전 전략 복구 검토</button>
 </section><section id="pending" hidden><h2>미확인 기록</h2>
 <div class="row"><select id="turn" aria-label="미확인 기록"></select><button id="success">성공</button><select id="category" aria-label="실패 유형"></select><button id="failure">실패</button><button id="partial">부분 완료</button></div></section></div>
 <div id="experiment" class="tab" hidden>

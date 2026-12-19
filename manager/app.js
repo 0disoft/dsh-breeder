@@ -56,7 +56,24 @@ for (const field of ['path', 'env', 'type']) {
   }
 }
 
-const workflow = workflowPanel({$,api,bind,toast,download,t})
+function rate(count,total) {
+  return total ? Math.round(1000*count/total)/10 + '% (' + count + '/' + total + ')' : '—'
+}
+function reviewRestore(current,next,policies = []) {
+  const describe = item => [
+    item.model ?? (item.strategy ? t('모델 제한 없음') : '—'),
+    item.strategy ?? item.id,
+    item.percent == null ? '' : item.percent + '%',
+  ].filter(Boolean).join(' · ')
+  return confirm([
+    scope.path + ' · ' + (scope.type || t('프로젝트 전체')),
+    t('현재 적용') + ' · ' + describe(current),
+    t('복원 대상') + ' · ' + describe(next),
+    ...(policies.length ? [t('모델 정책 해제') + ' · ' + policies.map(p=>p.model).join(', ')] : []),
+    t('복원하려면 확인하세요.'),
+  ].join('\n'))
+}
+const workflow = workflowPanel({$,api,bind,toast,download,t,reviewRestore,rate})
 const selectExperiment = comparison({ $, api, bind, download, t })
 for (const button of root.querySelectorAll('[data-go]')) {
   button.onclick = () => root.querySelector('[data-tab="' + button.dataset.go + '"]').click()
@@ -284,7 +301,23 @@ function renderTrend(result) {
       t(' / 중앙값: ') + (row.tokens ?? '—') + t(' 토큰 · ') + seconds + t('초 · 도구 결과 ') + (row.tools ?? '—') + t('회') +
       t(' / 실행 오류 ') + row.signals.error + t(' · 토큰 한도 ') + row.signals.limit + t(' · 도구 오류 ') + row.signals.tool
   }
-  $('trend').textContent = t('현재 ') + sample(current) + t(' · 이전 ') + sample(prior)
+  const outcomes = $('outcomes')
+  outcomes.replaceChildren()
+  for (const row of result.outcomes.groups) {
+    const line = document.createElement('p')
+    line.textContent = [
+      row.experiment ? t('실사용 비교 실험') + ' ' + row.experiment.slice(0,8) : t('실제 대화'),
+      row.model, row.taskType, row.strategy + ' r' + row.revision + ' ' + row.hash.slice(0,8),
+      t('사용자 확인 성공률') + ' ' + rate(row.passed,row.confirmed),
+      t('미평가') + ' ' + rate(row.unrated,row.total),
+      t('중단') + ' ' + rate(row.interrupted,row.total),
+      row.partial && t('부분 완료') + ' ' + rate(row.partial,row.total),
+      row.confirmed < 5 && t('표본 부족 · 재평가 권장'),
+    ].filter(Boolean).join(' · ')
+    outcomes.append(line)
+  }
+  if (result.outcomes.excluded) outcomes.append(t('비교 제외') + ' · ' + result.outcomes.excluded)
+  $('trend').textContent = t('최근 추세') + ' · ' + t('현재 ') + sample(current) + t(' · 이전 ') + sample(prior)
   $('advice').textContent = state.mode === 'manual' ? t('설정에서 관찰 또는 개선 제안 모드를 선택하세요.') :
     (decline ? t('성공률이 10%p 이상 하락했습니다. ') : '') + (tokenSpike ? t('토큰 중앙값이 30% 이상 증가했습니다. ') : '') +
     (restore ? restore + t(' 전략 복구를 검토하세요.') : suggest ? t('새 실험을 권장합니다.') : '')
@@ -426,8 +459,8 @@ bind('apply', async () => {
   toast(t('전략을 적용했습니다.'))
 })
 for (const button of ['rollback', 'recover']) bind(button, async () => {
-  const { target, approval } = await api('restore')
-  if (!confirm(target + t(' 전략으로 복구할까요?'))) return
+  const { preview, approval } = await api('restore')
+  if (!reviewRestore(preview.current,preview.next,preview.policies)) return
   await api('restore', { approval })
   await refresh()
   toast(t('전략을 복구했습니다.'))
@@ -456,6 +489,7 @@ $('trackedModel').oninput = () => {
   $('recover').hidden = true
   $('pending').hidden = true
   $('currentStats').textContent = $('priorStats').textContent = ''
+  $('outcomes').replaceChildren()
   $('investment').textContent = $('trend').textContent = $('advice').textContent = ''
 }
 $('trackedModel').onchange = async () => {
