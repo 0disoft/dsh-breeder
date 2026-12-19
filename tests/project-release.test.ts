@@ -180,6 +180,30 @@ test('project revalidation, staged activation, comparison, rollback and model dr
     if(typeof restore==='string'||!('signature' in restore)) throw Error('Missing restoration approval')
     expect(restore).toMatchObject({plan:{key,current:{id:run,percent:20},next:{id:run,percent:5}}})
     expect(readFileSync(deployment)).toEqual(promoted)
+    const activeState=JSON.parse(promoted.toString())
+    const callsBeforeRestore=mock.mock.calls.length
+    const rejectedTargets = [
+      {patch:{blockedRuns:[run]}, reason:'No eligible previous workflow'},
+      {patch:{recheck:{id:run,reason:'suspended',at:1}}, reason:'No eligible previous workflow'},
+      {patch:{graphHash:fingerprint('different graph')}, reason:'Changed workflow'},
+      {patch:{evidence:fingerprint('different evidence')}, reason:'Changed workflow'},
+      {patch:{projectSource:'different source'}, reason:'Changed workflow'},
+    ]
+    for (const {patch,reason} of rejectedTargets) {
+      const snapshot=JSON.stringify({...activeState,previous:{...activeState.previous,...patch}})
+      writeFileSync(deployment,snapshot)
+      await expect(rollout(root,key,legacy,'previous','')).rejects.toThrow(reason)
+      await expect(rollout(root,key,legacy,'previous','',restore.signature)).rejects.toThrow(reason)
+      expect(readFileSync(deployment,'utf8')).toBe(snapshot)
+    }
+    writeFileSync(deployment,promoted)
+    const receiptPath=join(root,run+'.release')
+    const validReceipt=readFileSync(receiptPath)
+    writeFileSync(receiptPath,'invalid')
+    await expect(rollout(root,key,legacy,'previous','',restore.signature)).rejects.toThrow('재검증 미통과')
+    expect(readFileSync(deployment)).toEqual(promoted)
+    expect(mock.mock.calls.length).toBe(callsBeforeRestore)
+    writeFileSync(receiptPath,validReceipt)
     const stop=await rollout(root,key,legacy,'stop','')
     if(typeof stop==='string'||!('signature' in stop)) throw Error('Missing stop approval')
     await expect(rollout(root,key,legacy,'previous','',stop.signature)).rejects.toThrow('Review deployment again')
