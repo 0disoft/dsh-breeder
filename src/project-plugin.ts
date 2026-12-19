@@ -16,7 +16,7 @@ export const inject = ['systemPrompt']
 
 type Context = {
   get?(name:'llm'):import('./account-host').HarnessLlm|undefined
-  inject?(names:['connection', 'sessions', 'webServer'],callback:(scope: SettingsScope)=>void):void
+  inject?(names:['connection', 'sessions'],callback:(scope: SettingsScope)=>void):void
   inject?(names:string[],callback:(context:{commands:Commands;effect(callback:()=>()=>void):void})=>void):void
   systemPrompt: {
     section(section: {
@@ -40,7 +40,7 @@ export function apply(ctx: Context & Parameters<typeof applyTrial>[0], trial?: P
 
 export function registerProject(ctx: Context & Pick<Parameters<typeof applyTrial>[0], 'on'>, root: string, catalog: typeof defaults, history = comparisonHistory(), manager = managerHost()) {
   const recent = new Map<string, PromptStatus>()
-  ctx.inject?.(['connection', 'sessions', 'webServer'], scope => registerSettings(scope, root, recent, history, manager))
+  ctx.inject?.(['connection', 'sessions'], scope => registerSettings(scope, root, recent, history, manager, catalog))
   const routes = new Map<string, string>()
   const starts = new Map<string, Parameters<typeof observe>[1]>()
   const queues = new Map<string, (string | undefined)[]>()

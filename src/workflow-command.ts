@@ -21,7 +21,7 @@ export function registerWorkflow(commands:Commands,getLlm?:()=>HarnessLlm|undefi
 
   commands.register({
     definitionId:'dsh-breeder/workflow',name:'breeder',recordInput:false,
-    description:'Breeder · Workflow management',input:{hint:'[demo | race | status | migrate | run | compare | verify | review | lang | stop]'},
+    description:'Breeder · Workflow management',input:{hint:'[demo | race | status | migrate | run | compare | verify | review | doctor | lang | stop]'},
     async handler(input) {
       const id = input.agent.session.id ?? ''
       const selected = /^lang (en|ko|zh-Hans|hi|es|fr)$/.exec(input.rawInput.trim())
@@ -38,6 +38,15 @@ export function registerWorkflow(commands:Commands,getLlm?:()=>HarnessLlm|undefi
       const t = (text: string) => translate(text, language)
       const id = agent.session.id ?? ''
       const cwd=agent.session.header?.cwd
+      if (rawInput.trim() === 'doctor') {
+        const lines = [t('설정 연결'), t(id && cwd && isAbsolute(cwd) ? '프로젝트 세션 사용 가능' : '프로젝트 세션 없음')]
+        const states = { loaded: '클라이언트 로드됨', registered: '설정 메뉴 등록됨', failed: '설정 메뉴 등록 실패' }
+        for (const [platform, status] of manager.clients) {
+          lines.push([platform, t(states[status]), t('소유자 연결 확인됨')].join(' · '))
+        }
+        if (!manager.clients.size) lines.push(t('클라이언트가 아직 확인되지 않음'))
+        return { kind: 'success', text: lines.join('\n') }
+      }
       if (!cwd || !isAbsolute(cwd)) return {kind:'error',text:t('프로젝트를 먼저 여세요.')}
       const action=rawInput.trim()
       if (/^review(?:\s|$)/.test(action)) return reviews.handle(action,cwd,agent.session.id,signal,t)
@@ -52,7 +61,7 @@ export function registerWorkflow(commands:Commands,getLlm?:()=>HarnessLlm|undefi
           return {kind:'success',text:t(result.stdout.slice(0,8000))}
         }
         const request=/^(run|compare|verify) +(.{1,1000})$/.exec(action)
-        if (action && !request) return {kind:'error',text:'/breeder [demo | race | status | migrate | run | compare | verify | review | lang | stop]'}
+        if (action && !request) return {kind:'error',text:'/breeder [demo | race | status | migrate | run | compare | verify | review | doctor | lang | stop]'}
         if (request) manager.queue(id, cwd, request[1], request[2])
         return {kind:'success',text:t(request ? '요청이 준비되었습니다. 설정에서 Breeder 공정 관리를 여세요.' : '설정에서 Breeder 공정 관리를 여세요.')}
       } catch {

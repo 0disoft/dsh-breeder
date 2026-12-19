@@ -13,6 +13,7 @@ export const bunPath = existsSync(local) ? local : 'bun'
 export function managerHost(getLlm?: () => HarnessLlm | undefined) {
   const servers = new Map<string, { child: ChildProcess; ready: Promise<URL> }>()
   const launches = new Map<string, { request: string; mode: string; type?: string }>()
+  const clients = new Map<'desktop' | 'web', 'loaded' | 'registered' | 'failed'>()
   const languages = new Map<string, string>()
   const key = (id: string, cwd: string) => JSON.stringify([id, cwd])
   function start(id: string, cwd: string) {
@@ -51,7 +52,7 @@ export function managerHost(getLlm?: () => HarnessLlm | undefined) {
     return ready
   }
   return {
-    languages,
+    languages, clients,
     queue(id: string, cwd: string, mode: string, request: string) {
       launches.set(key(id, cwd), { mode, request, type: classify(request) })
     },
@@ -83,6 +84,7 @@ export function managerHost(getLlm?: () => HarnessLlm | undefined) {
       servers.clear()
       launches.clear()
       languages.clear()
+      clients.clear()
     },
   }
 }

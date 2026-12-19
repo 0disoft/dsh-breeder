@@ -24,7 +24,11 @@ export type SettingsScope = {
 export type PromptStatus = { cwd: string; model?: string; source: string; strategy: string }
 const method = 'dsh-breeder-settings'
 
-export function projectSettings(root: string, cwd: string, payload: Record<string, unknown>, last?: PromptStatus) {
+function policies(catalog: typeof defaults) {
+  return catalog.map(({ release, model, task, strategy }) => ({ release, model, task, strategy }))
+}
+
+export function projectSettings(root: string, cwd: string, payload: Record<string, unknown>, last?: PromptStatus, catalog = defaults) {
   if (!isAbsolute(cwd)) throw Error('Missing workspace')
   const key = projectKey(cwd)
   const read = payload.action === 'read'
@@ -36,12 +40,12 @@ export function projectSettings(root: string, cwd: string, payload: Record<strin
   })
   return {
     key, project: basename(cwd) || cwd, enabled: pref.defaultsEnabled ?? true,
-    policies: defaults.map(({ release, model, task, strategy }) => ({ release, model, task, strategy })),
+    policies: policies(catalog),
     last: last?.cwd === cwd ? { model: last.model, source: last.source, strategy: last.strategy } : undefined,
   }
 }
 
-export function registerSettings(scope: SettingsScope, root: string, recent: Map<string, PromptStatus>, history = comparisonHistory(), manager?: ManagerHost) {
+export function registerSettings(scope: SettingsScope, root: string, recent: Map<string, PromptStatus>, history = comparisonHistory(), manager?: ManagerHost, catalog = defaults) {
   const sessions = scope.get('sessions')
   const connection = scope.get('connection')
   // Harness authenticates the transport and passes its peer directly to this channel.
@@ -50,12 +54,21 @@ export function registerSettings(scope: SettingsScope, root: string, recent: Map
       return { ok: false, error: { code: 'BREEDER_FORBIDDEN', message: 'Owner session required', details: {} } }
     }
     try {
+      if (payload?.action === 'catalog') return { ok: true, value: { policies: policies(catalog) } }
+      if (payload?.action === 'client') {
+        const { platform, status } = payload
+        if ((platform !== 'desktop' && platform !== 'web') ||
+            (status !== 'registered' && status !== 'loaded' && status !== 'failed')) throw Error('Invalid status')
+        manager?.clients.set(platform, status)
+        return { ok: true, value: null }
+      }
       const id = payload?.sessionId
       if (typeof id !== 'string') throw Error('Invalid session')
       const session = id.length > 0 && id.length <= 256 ? sessions.get(id) : undefined
-      if (!session) throw Error('Missing session')
-      const cwd = scope.get('workingDirectory')?.get(session) ?? session.header?.cwd
-      if (!cwd) throw Error('Missing project')
+      const cwd = session && (scope.get('workingDirectory')?.get(session) ?? session.header?.cwd)
+      if (!cwd || !isAbsolute(cwd)) {
+        return { ok: false, error: { code: 'BREEDER_SESSION', message: 'Project session unavailable', details: {} } }
+      }
       if (manager && typeof payload.language === 'string' && ['en','ko','zh-Hans','es','fr','hi'].includes(payload.language)) {
         manager.languages.set(id, payload.language)
       }
@@ -66,7 +79,7 @@ export function registerSettings(scope: SettingsScope, root: string, recent: Map
         return { ok: true, value }
       }
       const rating = payload.action === 'rate'
-      const project = projectSettings(root, cwd, rating ? { action: 'read' } : payload, recent.get(id))
+      const project = projectSettings(root, cwd, rating ? { action: 'read' } : payload, recent.get(id), catalog)
       const key = reviewKey(id, cwd)
       if (rating) {
         if (payload.key !== project.key) throw Error('Project changed')

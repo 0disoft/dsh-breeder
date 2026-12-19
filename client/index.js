@@ -5,6 +5,14 @@ window.__ModuleLoader__.load({
     const h = React.createElement
     const dictionaries = {
       "en": {
+        "nextTurn": "Next turn",
+        "noCalls": "No extra model calls for automatic instructions.",
+        "off": "Built-in instructions disabled",
+        "compatible": "Use a matching built-in instruction if eligible",
+        "forbidden": "Only the owner can access settings.",
+        "offline": "Settings connection unavailable. Run /breeder doctor.",
+        "missing": "Project session unavailable. Reopen it and refresh.",
+        "recent": "Last observed instruction",
         "baseline": "Default",
         "default": "Built-in instructions",
         "project": "Project approval",
@@ -55,6 +63,14 @@ window.__ModuleLoader__.load({
         "method": "Review method"
       },
       "ko": {
+        "nextTurn": "다음 대화 설정",
+        "noCalls": "자동 지침은 모델을 추가로 호출하지 않아요.",
+        "off": "내장 지침 비활성화됨",
+        "compatible": "조건에 맞는 경우 일치하는 내장 지침 사용",
+        "forbidden": "소유자만 설정에 접근할 수 있습니다.",
+        "offline": "설정에 연결할 수 없어요. /breeder doctor 명령을 실행하세요.",
+        "missing": "프로젝트 세션을 사용할 수 없습니다. 다시 열고 새로 고침하세요.",
+        "recent": "최근 적용 기록",
         "baseline": "기본",
         "default": "내장 지시",
         "project": "프로젝트 승인",
@@ -105,6 +121,14 @@ window.__ModuleLoader__.load({
         "method": "리뷰 방법"
       },
       "zh-Hans": {
+        "nextTurn": "下一轮",
+        "noCalls": "自动指令不会额外调用模型。",
+        "off": "内置指令已禁用",
+        "compatible": "符合条件时使用匹配的内置指令",
+        "forbidden": "只有所有者可以访问设置。",
+        "offline": "设置连接不可用。请运行 /breeder doctor。",
+        "missing": "项目会话不可用。请重新打开并刷新。",
+        "recent": "最近观察到的指令",
         "baseline": "默认",
         "default": "内置指令",
         "project": "项目批准",
@@ -155,6 +179,14 @@ window.__ModuleLoader__.load({
         "method": "审查方法"
       },
       "hi": {
+        "nextTurn": "अगला टर्न",
+        "noCalls": "स्वचालित निर्देशों के लिए कोई अतिरिक्त मॉडल कॉल नहीं।",
+        "off": "अंतर्निहित निर्देश अक्षम",
+        "compatible": "योग्य होने पर मेल खाता अंतर्निहित निर्देश उपयोग करें",
+        "forbidden": "केवल मालिक ही सेटिंग्स तक पहुँच सकता है।",
+        "offline": "सेटिंग्स कनेक्शन उपलब्ध नहीं है। /breeder doctor चलाएँ।",
+        "missing": "प्रोजेक्ट सत्र उपलब्ध नहीं है। इसे फिर से खोलें और रीफ़्रेश करें।",
+        "recent": "अंतिम देखा गया निर्देश",
         "baseline": "डिफ़ॉल्ट",
         "default": "बिल्ट-इन निर्देश",
         "project": "प्रोजेक्ट अनुमोदन",
@@ -205,6 +237,14 @@ window.__ModuleLoader__.load({
         "method": "समीक्षा विधि"
       },
       "es": {
+        "nextTurn": "Siguiente turno",
+        "noCalls": "No hay llamadas adicionales al modelo para instrucciones automáticas.",
+        "off": "Instrucciones integradas deshabilitadas",
+        "compatible": "Usar una instrucción integrada coincidente si es elegible",
+        "forbidden": "Solo el propietario puede acceder a la configuración.",
+        "offline": "Conexión de configuración no disponible. Ejecute /breeder doctor.",
+        "missing": "Sesión del proyecto no disponible. Vuelva a abrirla y actualice.",
+        "recent": "Última instrucción observada",
         "baseline": "Predeterminado",
         "default": "Instrucciones integradas",
         "project": "Aprobación del proyecto",
@@ -255,6 +295,14 @@ window.__ModuleLoader__.load({
         "method": "Método de revisión"
       },
       "fr": {
+        "nextTurn": "Tour suivant",
+        "noCalls": "Aucun appel supplémentaire au modèle pour les instructions automatiques.",
+        "off": "Instructions intégrées désactivées",
+        "compatible": "Utiliser une instruction intégrée correspondante si éligible",
+        "forbidden": "Seul le propriétaire peut accéder aux paramètres.",
+        "offline": "Connexion des paramètres indisponible. Exécutez /breeder doctor.",
+        "missing": "Session du projet indisponible. Rouvrez-la et actualisez.",
+        "recent": "Dernière instruction observée",
         "baseline": "Par défaut",
         "default": "Instructions intégrées",
         "project": "Approbation du projet",
@@ -362,24 +410,37 @@ window.__ModuleLoader__.load({
           h('button', { disabled: busy || index + 1 >= pages, onClick: () => setPage(index + 1) }, t('next'))))
     }
 
+    function Policies({ policies, t }) {
+      return h(React.Fragment, null,
+        h('h3', null, t('policies')),
+        policies.length ? h('ul', null, policies.map(p =>
+          h('li', { key: p.model + ':' + p.task }, [p.model, p.task, p.strategy, p.release].join(' · '))))
+          : h('p', null, t('empty')))
+    }
+
     function Project({ sessionId, connection, t }) {
       const [state, setState] = React.useState(null)
       const [busy, setBusy] = React.useState(false)
       const [error, setError] = React.useState('')
       const generation = React.useRef(0)
-      async function request(payload = { action: 'read' }) {
+      async function request(payload = { action: sessionId ? 'read' : 'catalog' }) {
         const current = ++generation.current
         setBusy(true)
         setError('')
         try {
           const result = await connection.rpc.call('/dsh-breeder', 'dsh-breeder-settings', { sessionId, language: t('language'), ...payload })
           if (current !== generation.current) return
-          if (!result.ok) throw Error()
+          if (!result.ok) {
+            const code = result.error?.code
+            setState(null)
+            setError(t(code === 'BREEDER_FORBIDDEN' ? 'forbidden' : code === 'BREEDER_SESSION' ? 'missing' : 'error'))
+            return
+          }
           setState(result.value)
         } catch {
           if (current === generation.current) {
             setState(null)
-            setError(t('error'))
+            setError(t('offline'))
           }
         } finally {
           if (current === generation.current) setBusy(false)
@@ -393,18 +454,18 @@ window.__ModuleLoader__.load({
       return h('section', { 'aria-busy': busy },
         h('h2', null, state?.project ?? 'Breeder'),
         error && h('p', { role: 'alert' }, error),
-        state && h(React.Fragment, null,
+        state && !sessionId && h(Policies, { policies: state.policies, t }),
+        state && sessionId && h(React.Fragment, null,
+          h('h3', null, t('nextTurn')),
           h('label', null, h('input', {
             type: 'checkbox', checked: state.enabled, disabled: busy, onChange: () => request({ action: 'save', key: state.key, previous: state.enabled, enabled: !state.enabled }),
           }), ' ' + t('enable')),
-          h('p', null, t('after')),
-          h('h3', null, t('last')),
+          h('p', null, t(!state.enabled ? 'off' : state.policies.length ? 'compatible' : 'empty')),
+          h('p', null, t('noCalls')),
+          h('h3', null, t('recent')),
           h('p', null, last ? [last.model, t(last.source), last.strategy].filter(Boolean).join(' · ')
             : t('none')),
-          h('h3', null, t('policies')),
-          state.policies.length ? h('ul', null, state.policies.map(p =>
-            h('li', { key: p.model + ':' + p.task }, [p.model, p.task, p.strategy, p.release].join(' · '))))
-            : h('p', null, t('empty')),
+          (state.policies.length > 0 || !state.enabled) && h(Policies, { policies: state.policies, t }),
           state.comparisons && h(Comparisons, {
             data: state.comparisons, busy, t,
             rate: (row, rating) => request({ action: 'rate', key: state.key, code: row.code, previous: row.rating, rating }),
@@ -450,12 +511,43 @@ window.__ModuleLoader__.load({
       const current = ctx.uiSession.adapter.current
       const sessionId = React.useSyncExternalStore(listener => current.subscribe(listener), () => current.getSnapshot().key)
       return sessionId ? h(Workspace, { key: sessionId, sessionId, t, connection: ctx.connection })
-        : h('p', null, t('open'))
+        : h('section', null, h('p', null, t('open')), h(Project, { t, connection: ctx.connection }))
     }
 
     return {
       inject: ['slots', 'connection', 'uiSession', 'locale'],
       apply(ctx) {
+        const platform = window.location?.protocol === 'dsh-app:' ? 'desktop' : 'web'
+        async function report(status) {
+          if (!ctx.connection) return
+          try {
+            await ctx.connection.rpc.call('/dsh-breeder', 'dsh-breeder-settings', { action: 'client', platform, status })
+          } catch {
+            // The settings page retries the connection independently.
+          }
+        }
+        let status = 'loaded'
+        try {
+          ctx.effect(() => ctx.slots.inject('settings.section', () => {
+            try {
+              const remove = ctx.slots.register({
+                name: 'settings.section', id: 'dsh-breeder', order: 93, locale: namespace, label: () => 'Breeder',
+                inject: () => ({ ctx }),
+              }, Page)
+              status = 'registered'
+              void report(status)
+              return remove
+            } catch (error) {
+              status = 'failed'
+              void report(status)
+              throw error
+            }
+          }))
+          if (status === 'loaded') void report(status)
+        } catch (error) {
+          if (status !== 'failed') void report('failed')
+          throw error
+        }
         if (ctx.locale) {
           ctx.effect(() => ctx.locale.register(namespace, dictionaries))
           if (ctx.locale.addLanguage && ctx.locale.getLocale) {
@@ -465,10 +557,6 @@ window.__ModuleLoader__.load({
             }
           }
         }
-        ctx.effect(() => ctx.slots.inject('settings.section', () => ctx.slots.register({
-          name: 'settings.section', id: 'dsh-breeder', order: 93, locale: namespace, label: () => 'Breeder',
-          inject: () => ({ ctx }),
-        }, Page)))
       },
     }
   },

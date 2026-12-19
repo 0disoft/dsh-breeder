@@ -1,4 +1,60 @@
 {
+  "설정 연결": [
+    "Settings connection",
+    "设置连接",
+    "सेटिंग्स कनेक्शन",
+    "Conexión de configuración",
+    "Connexion des paramètres"
+  ],
+  "설정 메뉴 등록됨": [
+    "Settings menu registered",
+    "设置菜单已注册",
+    "सेटिंग्स मेनू पंजीकृत",
+    "Menú de configuración registrado",
+    "Menu des paramètres enregistré"
+  ],
+  "설정 메뉴 등록 실패": [
+    "Settings menu registration failed",
+    "设置菜单注册失败",
+    "सेटिंग्स मेनू पंजीकरण विफल",
+    "Error al registrar el menú de configuración",
+    "Échec de l'enregistrement du menu des paramètres"
+  ],
+  "클라이언트가 아직 확인되지 않음": [
+    "Client not yet confirmed",
+    "客户端尚未确认",
+    "क्लाइंट की अभी पुष्टि नहीं हुई",
+    "Cliente aún no confirmado",
+    "Client pas encore confirmé"
+  ],
+  "프로젝트 세션 사용 가능": [
+    "Project session available",
+    "项目会话可用",
+    "प्रोजेक्ट सत्र उपलब्ध",
+    "Sesión del proyecto disponible",
+    "Session du projet disponible"
+  ],
+  "프로젝트 세션 없음": [
+    "No project session",
+    "无项目会话",
+    "कोई प्रोजेक्ट सत्र नहीं",
+    "Sin sesión del proyecto",
+    "Aucune session du projet"
+  ],
+  "소유자 연결 확인됨": [
+    "Owner connection confirmed",
+    "所有者连接已确认",
+    "मालिक कनेक्शन की पुष्टि हुई",
+    "Conexión del propietario confirmada",
+    "Connexion du propriétaire confirmée"
+  ],
+  "클라이언트 로드됨": [
+    "Client loaded",
+    "客户端已加载",
+    "क्लाइंट लोड हुआ",
+    "Cliente cargado",
+    "Client chargé"
+  ],
   "공정 관리": [
     "Workflow management",
     "流程管理",

@@ -54,6 +54,8 @@ test('Harness settings endpoint resolves the session workspace and reports only 
       result: await handler('dsh-breeder-settings', { action: 'read', sessionId, cwd: 'ignored', ...change },
         new AbortController().signal, { id: 'desktop', principal: { kind: owner ? 'owner' : 'guest' } }),
     })
+    expect(await read('', { action: 'catalog' })).toEqual({ result: { ok: true, value: { policies: [] } } })
+    expect(await read('', { action: 'save' })).toMatchObject({ result: { ok: false, error: { code: 'BREEDER_SESSION' } } })
     const result = await read('active')
     expect(result).toMatchObject({ result: { ok: true, value: {
       last: { source: 'project', strategy: 'full', model: 'fixture' },
@@ -74,9 +76,33 @@ test('Harness settings endpoint resolves the session workspace and reports only 
     expect(await read('active', { ...change, previous: 'auto' })).toMatchObject({ result: { ok: false } })
     expect(history.snapshot(key).rows[0].rating).toBe('full')
     owner = false
+    for (const action of ['catalog', 'client']) {
+      expect(await read('', { action })).toMatchObject({ result: { ok: false, error: { code: 'BREEDER_FORBIDDEN' } } })
+    }
     expect(await read('active')).toMatchObject({ result: { ok: false, error: { code: 'BREEDER_FORBIDDEN' } } })
   } finally { rmSync(cwd, { recursive: true }) }
 })
+
+for (const [protocol, platform] of [['dsh-app:', 'desktop'], ['https:', 'web']]) {
+  test(platform + ' reports settings registration and failures', () => {
+    const source = readFileSync(join(import.meta.dir, '../client/index.js'), 'utf8')
+    const plugin = runInNewContext(source, { window: {
+      location: { protocol }, __ModuleLoader__: { load: (entry: unknown) => entry },
+    } })
+    const reports: unknown[] = []
+    const apply = (fail: boolean) => plugin.factory(() => ({})).apply({
+      connection: { rpc: { call: (_channel: string, _method: string, payload: unknown) => reports.push(payload) } },
+      effect: (setup: () => void) => setup(),
+      slots: {
+        inject: (_name: string, setup: () => void) => setup(),
+        register: () => { if (fail) throw Error('slot failed') },
+      },
+    })
+    apply(false)
+    expect(() => apply(true)).toThrow('slot failed')
+    expect(reports).toEqual(['registered', 'failed'].map(status => ({ action: 'client', platform, status })))
+  })
+}
 
 test('packaged client registers Breeder in the native settings slot', () => {
   const source = readFileSync(join(import.meta.dir, '../client/index.js'), 'utf8')

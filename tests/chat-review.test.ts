@@ -36,6 +36,17 @@ function fixture(review: string, available = model) {
   return { calls, send, preview, dispose }
 }
 
+test('doctor works without a workspace and does not call the model', async () => {
+  const f = fixture('')
+  try {
+    const result = await f.send('doctor', 'other', '')
+    expect(result.kind).toBe('success')
+    expect(result.text).toContain('No project session')
+    expect(result.text).toContain('Client not yet confirmed')
+    expect(f.calls).toEqual([])
+  } finally { f.dispose() }
+})
+
 test('review approval is session and workspace specific, single-use and skips unnecessary repair', async () => {
   const f = fixture('{"pass":true}')
   try {
