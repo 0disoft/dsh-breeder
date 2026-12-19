@@ -4,7 +4,7 @@ export const name = 'dsh-breeder'
 
 export type Usage = { inputTokens: number; outputTokens: number }
 
-type SessionEvent = { type: string; data: { usage?: Usage; reason?: unknown } }
+type SessionEvent = { type: string; data: { turn?: number; usage?: Usage; reason?: unknown } }
 type Scope = {
   systemPrompt: { section(section: { name: string; text: string; order: number }): void }
   on(event: 'session/event', listener: (session: { id: string; header?: { cwd?: string } }, event: SessionEvent) => void): void

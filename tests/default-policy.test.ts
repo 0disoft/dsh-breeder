@@ -75,6 +75,33 @@ test('project prompt pins defaults without approvals or automatic consent and re
   } finally { rmSync(root, { recursive: true }) }
 })
 
+test('late end from another turn preserves the active instruction and recorded strategy', () => {
+  const root = mkdtempSync(join(tmpdir(), 'breeder-late-end-'))
+  try {
+    const key = projectKey(root)
+    updatePreferences(root, key, p => { p.mode = 'observe'; p.auto = true })
+    const session = { id: 'one', header: { cwd: root } }
+    type Host = Parameters<typeof registerProject>[0]
+    let send!: Parameters<Host['on']>[1]
+    let render!: Parameters<Host['systemPrompt']['section']>[0]['text']
+    registerProject({ on(_, listener) { send = listener }, systemPrompt: { section(s) { render = s.text } } }, root, catalog)
+    const source = { provider: 'host', model: 'worker' }
+    const event = (type: string, data = {}) => send(session, { type, data })
+    event('turn/start', { turn: 2 })
+    expect(render({ session, modelSelection: source })).toBe(strategies.boundary)
+    event('assistant/message', { turn: 2, message: { source } })
+    event('turn/end', { turn: 1 })
+    expect(preferences(root, key).outcomes).toHaveLength(0)
+    updatePreferences(root, key, p => { p.defaultsEnabled = false })
+    expect(render({ session, modelSelection: source })).toBe(strategies.boundary)
+    event('turn/end', { turn: 2 })
+    expect(preferences(root, key).outcomes).toMatchObject([{ policy: item.fingerprint, strategy: 'boundary' }])
+    event('turn/start', { turn: 3 })
+    expect(render({ session, modelSelection: source })).toBe('')
+    event('turn/end', { turn: 3 })
+  } finally { rmSync(root, { recursive: true }) }
+})
+
 test('explicit project choices, rollback and live comparisons take precedence', () => {
   const root = mkdtempSync(join(tmpdir(), 'breeder-precedence-'))
   try {

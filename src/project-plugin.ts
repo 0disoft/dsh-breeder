@@ -80,6 +80,10 @@ export function registerProject(ctx: Context & Pick<Parameters<typeof applyTrial
       } catch { queues.delete(id); routes.delete(id) }
       return
     }
+    if (event.type === 'turn/end' && event.data.turn !== undefined) {
+      const activeTurn = starts.get(id)?.data.turn
+      if (activeTurn !== undefined && activeTurn !== event.data.turn) return
+    }
     observe(session, event)
     if (event.type === 'turn/end') { routes.delete(id); starts.delete(id); applied.delete(id) }
   })
