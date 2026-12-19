@@ -56,7 +56,14 @@ test('Harness settings endpoint resolves the session workspace and reports only 
     })
     expect(await read('', { action: 'catalog' })).toEqual({ result: { ok: true, value: { policies: [] } } })
     expect(await read('', { action: 'save' })).toMatchObject({ result: { ok: false, error: { code: 'BREEDER_SESSION' } } })
+    const choose = { action: 'choose', key: projectSettings(cwd, cwd, { action: 'read' }).key,
+      task: 'docs', goal: 'economy', fingerprint: '' }
+    expect(await read('active', choose)).toMatchObject({ result: { value: { preview: { task: 'docs' } } } })
+    expect(await read('other')).toMatchObject({ result: { value: { preference: {} } } })
+    expect(await read('active', { ...choose, fingerprint: 'unknown' })).toMatchObject({ result: { ok: false } })
+    expect(await read('active', { ...choose, task: 'other' })).toMatchObject({ result: { ok: false } })
     const result = await read('active')
+    expect(result.result).toMatchObject({ value: { preference: { task: 'docs', goal: 'economy' } } })
     expect(result).toMatchObject({ result: { ok: true, value: {
       last: { source: 'project', strategy: 'full', model: 'fixture' },
     } } })

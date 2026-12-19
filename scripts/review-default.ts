@@ -30,6 +30,7 @@ export function reviewDefault(data: Validation, approval: string) {
   const candidate = { ...baseline }
   const elapsedMs = { baseline: 0, candidate: 0 }
   let timed = true
+  let peakTokens = 0
   for (const pair of validation) {
     if (seen.has(pair.taskHash)) throw Error('Discovery and validation overlap')
     for (const arm of ['baseline', 'candidate'] as const) {
@@ -44,12 +45,15 @@ export function reviewDefault(data: Validation, approval: string) {
       else if (!Number.isFinite(run.elapsedMs) || run.elapsedMs <= 0) throw Error('Invalid duration')
       else elapsedMs[arm] += run.elapsedMs
     }
+    peakTokens = Math.max(peakTokens, pair.candidate.tokens)
     if (pair.baseline.passed && !pair.candidate.passed) throw Error('Regression on ' + pair.taskHash)
   }
+  const reference = digest(JSON.stringify(validation.map(({ taskHash, baseline }) =>
+    [taskHash, baseline.passed, baseline.tokens]).sort()))
   return packageDefault({
     schema, release: version, model, task, execution, strategy, definition, compatibility,
     evidence: { approved: true, online, independent, report, pairedTasks: validation.length, baseline, candidate,
-      holdout: { discovery, validation: heldOut, regressions: 0, elapsedMs: timed ? elapsedMs : undefined } },
+      holdout: { discovery, validation: heldOut, regressions: 0, reference, peakTokens, elapsedMs: timed ? elapsedMs : undefined } },
   })
 }
 

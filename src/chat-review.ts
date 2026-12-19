@@ -3,11 +3,13 @@ import { randomUUID } from 'node:crypto'
 import { accountCompletion, type HarnessLlm } from './account-host'
 
 export function reviewRoute(task: string) {
-  if (/검토|검증|제약|금지|제외|반드시|조건|코드|계산|분석|비교|이내|이상|이하|유지|말고|하지 말|\b(?:review|verify|must|except|without|preserve|code|calculate|compare|analyze|only|not|never)\b/i.test(task))
+  if (/验证|必须|保留|代码|检查|不得|不要|不能|जाँच|सत्याप|कोड|बिना|ज़रूर|नहीं|\b(?:verifica|código|sin|excepto|conserva|vérifie|code|sans|sauf|conserve|pas|no|doit|debe)\b/iu.test(task) ||
+      /검토|검증|제약|금지|제외|반드시|조건|코드|계산|분석|비교|이내|이상|이하|유지|말고|하지 말|\b(?:review|verify|must|except|without|preserve|code|calculate|compare|analyze|only|not|never)\b/i.test(task))
     return { review: true, reason: '검증 또는 제약 조건 포함' }
   if (task.length > 300 || /[\r\n`0-9{}]/.test(task))
     return { review: true, reason: '장문·여러 줄·수치 또는 구조화된 입력' }
-  if (/^(?:shorten|rephrase|rewrite|translate|summarize|proofread)\b|요약|번역|줄여|다듬|윤문|맞춤법/i.test(task))
+  if (/^(?:翻译|总结|概括|改写|润色|traduce |resume |reescribe |traduis |traduisez |résume[rz]? |reformule[rz]? )|(?:अनुवाद|सारांश) करें/iu.test(task) ||
+      /^(?:shorten|rephrase|rewrite|translate|summarize|proofread)\b|요약|번역|줄여|다듬|윤문|맞춤법/i.test(task))
     return { review: false, reason: '짧은 문장 변환' }
   return { review: true, reason: '단순 변환으로 판단하기 어려움' }
 }

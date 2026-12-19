@@ -5,7 +5,7 @@ import { projectKey } from './project-state'
 import { comparisonHistory, reviewKey } from './review-history'
 import type { ManagerHost } from './manager-host'
 import { strategies } from './strategy'
-import { defaults } from './default-policy'
+import { defaults, candidatesFor, defaultFor, goals, type Preference } from './default-policy'
 
 type Peer = { id: string; principal: { kind: string } }
 type Session = { header?: { cwd?: string } }
@@ -34,23 +34,29 @@ function policies(catalog: typeof defaults) {
   }))
 }
 
-export function projectSettings(root: string, cwd: string, payload: Record<string, unknown>, last?: PromptStatus, catalog = defaults, session?: string) {
+export function projectSettings(root: string, cwd: string, payload: Record<string, unknown>, last?: PromptStatus, catalog = defaults, session?: string, preference: Preference = {}) {
   if (!isAbsolute(cwd)) throw Error('Missing workspace')
   const key = projectKey(cwd)
   if (payload.action !== 'read' && payload.key !== key) throw Error('Invalid settings')
   const pref = payload.action === 'read' ? settings(root, key) : changeDefaults(root, key, payload)
   const model = last?.cwd === cwd ? last.model : undefined
-  const state = selection(root, cwd, undefined, model)
-  const { strategy, source, reason, task, scope } = planInstruction(root, state, session, model, undefined, catalog)
+  const selected = process.env.BREEDER_TASK_TYPE || preference.task
+  const state = selection(root, cwd, selected, model)
+  const options = model ? candidatesFor(model, selected, catalog) : []
+  const winners = model && options.length > 1 ? goals.map(goal => defaultFor(model, selected, catalog, { goal })?.strategy) : []
+  const { strategy, source, reason, task, scope } = planInstruction(root, state, session, model, selected, catalog, preference)
   return {
     key, project: basename(cwd) || cwd, ...defaultPreferences(root, pref),
+    preference, fixedTask: !!process.env.BREEDER_TASK_TYPE,
+    options: options.map(({ strategy, fingerprint }) => ({ strategy, fingerprint })),
+    sameWinner: winners.length > 1 && new Set(winners).size === 1,
     preview: { model, strategy, source, reason, task, scope: scope ?? (state.key === key ? 'scopeProject' : 'scopeTask') },
     policies: policies(catalog),
     last: last?.cwd === cwd ? { model: last.model, source: last.source, strategy: last.strategy } : undefined,
   }
 }
 
-export function registerSettings(scope: SettingsScope, root: string, recent: Map<string, PromptStatus>, history = comparisonHistory(), manager?: ManagerHost, catalog = defaults) {
+export function registerSettings(scope: SettingsScope, root: string, recent: Map<string, PromptStatus>, history = comparisonHistory(), manager?: ManagerHost, catalog = defaults, choices = new Map<string, Preference>()) {
   const sessions = scope.get('sessions')
   const connection = scope.get('connection')
   // Harness authenticates the transport and passes its peer directly to this channel.
@@ -84,8 +90,26 @@ export function registerSettings(scope: SettingsScope, root: string, recent: Map
         return { ok: true, value }
       }
       const rating = payload.action === 'rate'
-      const project = projectSettings(root, cwd, rating ? { action: 'read' } : payload, recent.get(id), catalog, id)
       const key = reviewKey(id, cwd)
+      const choosing = payload.action === 'choose'
+      let preference = choices.get(key) ?? {}
+      if (choosing) {
+        if (payload.key !== projectKey(cwd)) throw Error('Project changed')
+        const { task, fingerprint } = payload
+        const goal = goals.find(g => g === payload.goal)
+        if (!goal || typeof task !== 'string' || !['', 'bugfix', 'feature', 'refactor', 'docs'].includes(task) ||
+            typeof fingerprint !== 'string' || (task && process.env.BREEDER_TASK_TYPE)) throw Error('Invalid selection')
+        preference = { goal, task: task || undefined, fingerprint: fingerprint || undefined }
+      }
+      if (payload.action === 'restore') preference = {}
+      const project = projectSettings(root, cwd, rating || choosing ? { action: 'read' } : payload, recent.get(id), catalog, id, preference)
+      if (choosing && preference.fingerprint && !project.options.some(p => p.fingerprint === preference.fingerprint))
+        throw Error('Invalid instruction')
+      if (choosing || payload.action === 'restore') {
+        choices.delete(key)
+        if (choosing) choices.set(key, preference)
+        if (choices.size > 100) choices.delete(choices.keys().next().value!)
+      }
       if (rating) {
         if (payload.key !== project.key) throw Error('Project changed')
         history.rate(key, payload.code, payload.previous, payload.rating)

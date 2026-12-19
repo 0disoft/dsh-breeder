@@ -6,7 +6,8 @@ import { apply as applyTrial, strategies } from './index'
 export { strategies, parentIds } from './index'
 import { modelKey } from './library'
 import { registerSettings, type SettingsScope, type PromptStatus } from './harness-settings'
-import { defaults } from './default-policy'
+import { reviewKey } from './review-history'
+import { defaults, type Preference } from './default-policy'
 import { settings } from './management'
 import { classify, planInstruction, observeTurns, selection, type Decision } from './turns'
 import { storage, projectKey, type State } from './project-state'
@@ -39,8 +40,9 @@ export function apply(ctx: Context & Parameters<typeof applyTrial>[0], trial?: P
 }
 
 export function registerProject(ctx: Context & Pick<Parameters<typeof applyTrial>[0], 'on'>, root: string, catalog: typeof defaults, history = comparisonHistory(), manager = managerHost()) {
+  const choices = new Map<string, Preference>()
   const recent = new Map<string, PromptStatus>()
-  ctx.inject?.(['connection', 'sessions'], scope => registerSettings(scope, root, recent, history, manager, catalog))
+  ctx.inject?.(['connection', 'sessions'], scope => registerSettings(scope, root, recent, history, manager, catalog, choices))
   const routes = new Map<string, string>()
   const starts = new Map<string, Parameters<typeof observe>[1]>()
   const queues = new Map<string, (string | undefined)[]>()
@@ -49,13 +51,19 @@ export function registerProject(ctx: Context & Pick<Parameters<typeof applyTrial
   const observe = observeTurns(root, routes, pinned, applied)
   ctx.on('session/event', (session, event) => {
     const { id } = session
-    if (event.type === 'turn/start') starts.set(id, event)
+    if (event.type === 'turn/start') {
+      starts.set(id, event)
+      const cwd = session.header?.cwd
+      const task = cwd && choices.get(reviewKey(id, cwd))?.task
+      if (task) routes.set(id, task)
+    }
     if (event.type === 'agent/inbox/spliced') {
       const data = event.data as { target?: string; start?: number; removedCount?: number; outcome?: string;
         inserted?: { source?: { kind?: string }; content?: { text?: string }[] }[] }
-      const cwd = (session as { header?: { cwd?: string } }).header?.cwd
+      const cwd = session.header?.cwd
       if (data.target !== 'next-turn' || !cwd || !isAbsolute(cwd) || process.env.BREEDER_TASK_TYPE) return
       try {
+        if (choices.get(reviewKey(id, cwd))?.task) return
         const key = projectKey(cwd)
         if (!settings(root, key).routing) { queues.delete(id); return }
         const queue = queues.get(id) ?? []
@@ -81,18 +89,20 @@ export function registerProject(ctx: Context & Pick<Parameters<typeof applyTrial
       const cwd = session?.header?.cwd
       if (!cwd || !isAbsolute(cwd)) return ''
       try {
+        const preference = choices.get(reviewKey(session.id, cwd))
+        const task = routes.get(session.id) ?? preference?.task
         const model = modelKey(modelSelection?.model, modelSelection?.provider)
         const start = starts.get(session.id)
         if (model && start && !applied.has(session.id)) {
-          const resolved = selection(root,cwd,routes.get(session.id),model)
+          const resolved = selection(root,cwd,task,model)
           if (resolved.key !== pinned.get(session.id)?.key) observe(session,{...start,data:{...start.data,model}})
         }
-        const state = pinned.get(session.id) ?? selection(root, cwd, routes.get(session.id),model)
+        const state = pinned.get(session.id) ?? selection(root, cwd, task,model)
         const prior = applied.get(session.id)
         if (prior && prior.model !== model) return ''
         if (prior) return strategies[prior.strategy]
         const { choice, strategy, source } = planInstruction(root, state, pinned.has(session.id) ? session.id : undefined,
-          model, routes.get(session.id), catalog)
+          model, task, catalog, preference)
         if (pinned.has(session.id)) applied.set(session.id, choice)
         recent.delete(session.id)
         recent.set(session.id, { cwd, model, source, strategy })

@@ -5,6 +5,21 @@ window.__ModuleLoader__.load({
     const h = React.createElement
     const dictionaries = {
       "en": {
+        "sessionOnly": "This conversation only",
+        "taskChoice": "Task type",
+        "automatic": "Automatic",
+        "quality": "Quality",
+        "balanced": "Balanced",
+        "economy": "Economy",
+        "objective": "Optimization goal",
+        "pickStrategy": "Instruction",
+        "bugfix": "Bug fix",
+        "feature": "Feature",
+        "refactor": "Refactoring",
+        "docs": "Documentation",
+        "sameWinner": "All goals recommend the same instruction.",
+        "manualChoice": "Selected for this conversation",
+        "general": "General",
         "verifiedModel": "Validated model",
         "samples": "Independent tasks",
         "winsDelta": "Successful tasks (baseline → candidate)",
@@ -89,6 +104,21 @@ window.__ModuleLoader__.load({
         "method": "Review method"
       },
       "ko": {
+        "sessionOnly": "이 대화에서만",
+        "taskChoice": "작업 유형",
+        "automatic": "자동",
+        "quality": "품질",
+        "balanced": "균형",
+        "economy": "절약",
+        "objective": "최적화 목표",
+        "pickStrategy": "지침",
+        "bugfix": "버그 수정",
+        "feature": "기능 추가",
+        "refactor": "리팩터링",
+        "docs": "문서화",
+        "sameWinner": "모든 목표가 동일한 지침을 추천합니다.",
+        "manualChoice": "이 대화에서 선택됨",
+        "general": "일반",
         "verifiedModel": "검증된 모델",
         "samples": "독립 검증 과제 수",
         "winsDelta": "성공한 과제 (기준 → 후보)",
@@ -173,6 +203,21 @@ window.__ModuleLoader__.load({
         "method": "리뷰 방법"
       },
       "zh-Hans": {
+        "sessionOnly": "仅此对话",
+        "taskChoice": "任务类型",
+        "automatic": "自动",
+        "quality": "质量",
+        "balanced": "均衡",
+        "economy": "经济",
+        "objective": "优化目标",
+        "pickStrategy": "指令",
+        "bugfix": "错误修复",
+        "feature": "功能",
+        "refactor": "重构",
+        "docs": "文档",
+        "sameWinner": "所有目标都推荐相同的指令。",
+        "manualChoice": "已为此对话选择",
+        "general": "通用",
         "verifiedModel": "已验证模型",
         "samples": "独立任务",
         "winsDelta": "成功任务数（基线 → 候选）",
@@ -257,6 +302,21 @@ window.__ModuleLoader__.load({
         "method": "审查方法"
       },
       "hi": {
+        "sessionOnly": "केवल इस बातचीत में",
+        "taskChoice": "कार्य प्रकार",
+        "automatic": "स्वचालित",
+        "quality": "गुणवत्ता",
+        "balanced": "संतुलित",
+        "economy": "किफ़ायती",
+        "objective": "अनुकूलन लक्ष्य",
+        "pickStrategy": "निर्देश",
+        "bugfix": "बग फ़िक्स",
+        "feature": "सुविधा",
+        "refactor": "रीफ़ैक्टरिंग",
+        "docs": "दस्तावेज़ीकरण",
+        "sameWinner": "सभी लक्ष्य एक ही निर्देश की सिफारिश करते हैं।",
+        "manualChoice": "इस बातचीत के लिए चयनित",
+        "general": "सामान्य",
         "verifiedModel": "सत्यापित मॉडल",
         "samples": "स्वतंत्र कार्य",
         "winsDelta": "सफल कार्य (आधार → उम्मीदवार)",
@@ -341,6 +401,21 @@ window.__ModuleLoader__.load({
         "method": "समीक्षा विधि"
       },
       "es": {
+        "sessionOnly": "Solo esta conversación",
+        "taskChoice": "Tipo de tarea",
+        "automatic": "Automático",
+        "quality": "Calidad",
+        "balanced": "Equilibrado",
+        "economy": "Economía",
+        "objective": "Objetivo de optimización",
+        "pickStrategy": "Instrucción",
+        "bugfix": "Corrección de errores",
+        "feature": "Función",
+        "refactor": "Refactorización",
+        "docs": "Documentación",
+        "sameWinner": "Todos los objetivos recomiendan la misma instrucción.",
+        "manualChoice": "Seleccionado para esta conversación",
+        "general": "General",
         "verifiedModel": "Modelo validado",
         "samples": "Tareas independientes",
         "winsDelta": "Tareas exitosas (base → candidato)",
@@ -425,6 +500,21 @@ window.__ModuleLoader__.load({
         "method": "Método de revisión"
       },
       "fr": {
+        "sessionOnly": "Cette conversation uniquement",
+        "taskChoice": "Type de tâche",
+        "automatic": "Automatique",
+        "quality": "Qualité",
+        "balanced": "Équilibré",
+        "economy": "Économie",
+        "objective": "Objectif d'optimisation",
+        "pickStrategy": "Instruction",
+        "bugfix": "Correction de bug",
+        "feature": "Fonctionnalité",
+        "refactor": "Refactorisation",
+        "docs": "Documentation",
+        "sameWinner": "Tous les objectifs recommandent la même instruction.",
+        "manualChoice": "Sélectionné pour cette conversation",
+        "general": "Général",
         "verifiedModel": "Modèle validé",
         "samples": "Tâches indépendantes",
         "winsDelta": "Tâches réussies (référence → candidat)",
@@ -620,6 +710,18 @@ window.__ModuleLoader__.load({
       function change(action, enabled) {
         return request({ action, key: state.key, previousShared: state.shared, previousOverride: state.override, enabled })
       }
+      const pref = state?.preference ?? {}
+      const options = state?.options ?? []
+      const manual = options.find(item => item.fingerprint === pref.fingerprint)
+      function chooser(label, field, value, entries) {
+        return h('p', null, h('label', null, t(label), ' ', h('select', {
+          value, disabled: busy,
+          onChange: event => request({
+            action: 'choose', key: state.key, task: state.fixedTask ? '' : pref.task ?? '',
+            goal: pref.goal ?? 'balanced', fingerprint: '', [field]: event.target.value,
+          }),
+        }, entries.map(([id, name]) => h('option', { key: id, value: id }, name)))))
+      }
       const preview = state?.preview
       const last = state?.last
       return h('section', { 'aria-busy': busy },
@@ -636,10 +738,19 @@ window.__ModuleLoader__.load({
             onChange: event => change('override', event.target.value === 'null' ? null : event.target.value === 'true'),
           }, h('option', { value: 'null' }, t('inherit')),
           h('option', { value: 'true' }, t('yes')), h('option', { value: 'false' }, t('no'))))),
-          h('button', { type: 'button', disabled: busy || (state.shared && state.override === null),
+          h('button', { type: 'button', disabled: busy || (state.shared && state.override === null && !pref.task && !pref.fingerprint && (!pref.goal || pref.goal === 'balanced')),
             onClick: () => { if (window.confirm(t('restoreHint'))) change('restore') },
           }, t('restore')),
           h('p', null, t(!state.enabled ? 'off' : state.policies.length ? 'compatible' : 'empty')),
+          h('h3', null, t('sessionOnly')),
+          !state.fixedTask && chooser('taskChoice', 'task', pref.task ?? '',
+            ['', 'bugfix', 'feature', 'refactor', 'docs'].map(id => [id, t(id || 'automatic')])),
+          options.length > 1 && h(React.Fragment, null,
+            chooser('pickStrategy', 'fingerprint', manual?.fingerprint ?? '',
+              [['', t('automatic')], ...options.map(p => [p.fingerprint, p.strategy])]),
+            !manual && chooser('objective', 'goal', pref.goal ?? 'balanced',
+              ['quality', 'balanced', 'economy'].map(id => [id, t(id)])),
+            !manual && state.sameWinner && h('p', null, t('sameWinner'))),
           h('h3', null, t('preview')),
           h('p', null, [preview.model ?? t('unknownModel'), preview.task ?? t('unknownTask'),
             t(preview.scope) || preview.scope].join(' · ')),

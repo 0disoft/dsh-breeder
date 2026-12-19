@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, existsSync, readFileSync, mkdirSync } from 'node:f
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { name, version } from '../package.json'
-import { releaseCatalog } from '../src/default-policy'
+import { comparable, releaseCatalog } from '../src/default-policy'
 import { executable } from './desktop'
 
 function run(cwd: string, ...args: string[]) {
@@ -14,7 +14,8 @@ if (readFileSync(join(root,'VERSION'),'utf8').trim() !== version) throw Error('V
 const catalog = JSON.parse(readFileSync(join(root, 'src/default-catalog.json'), 'utf8'))
 if (!Array.isArray(catalog)) throw Error('Expected a default catalog array')
 const approved = releaseCatalog(catalog)
-if (approved.length !== catalog.length || new Set(approved.map(p => p.model + ' ' + p.task)).size !== approved.length)
+if (approved.length !== catalog.length || approved.some(item =>
+    !comparable(approved.filter(p => p.model === item.model && p.task === item.task))))
   throw Error('Unverified or ambiguous built-in instructions')
 console.log('Verified built-in instructions:', approved.length)
 mkdirSync(join(root,'.cache'),{recursive:true})

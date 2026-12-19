@@ -200,3 +200,24 @@ test('reject regressions even with a net gain, repeated or leaked tasks and mism
     expect(() => reviewDefault(data, digest(JSON.stringify(data)))).toThrow()
   }
 })
+
+test('goals compete only on identical holdout and baseline observations', () => {
+  function candidate(strategy: 'boundary' | 'contract' | 'reproduce', tokens: number[], wins: number, mismatch = false) {
+    const data = validationReport()
+    data.strategy = strategy
+    data.definition = digest(strategyDefinition(strategy))
+    data.validation.forEach(({ candidate }, i) => Object.assign(candidate, { strategy, tokens: tokens[i], passed: i < wins }))
+    if (mismatch) data.validation[0].baseline.tokens++
+    return reviewDefault(data, digest(JSON.stringify(data)))
+  }
+  const quality = candidate('boundary', [90,90,90,90,90], 5)
+  const balanced = candidate('contract', [120,60,60,60,60], 5)
+  const economy = candidate('reproduce', [50,50,50,50,50], 4)
+  const items = releaseCatalog([quality, economy, balanced])
+  expect(items).toHaveLength(3)
+  expect(defaultFor(review.model, undefined, items)).toEqual(balanced)
+  expect(defaultFor(review.model, undefined, items, { goal: 'quality' })).toEqual(quality)
+  expect(defaultFor(review.model, undefined, items, { goal: 'economy' })).toEqual(economy)
+  expect(defaultFor(review.model, undefined, items, { goal: 'economy', fingerprint: quality.fingerprint })).toEqual(quality)
+  expect(defaultFor(review.model, undefined, [quality, candidate('contract', [60,60,60,60,60], 5, true)])).toBeUndefined()
+})

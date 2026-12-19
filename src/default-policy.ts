@@ -18,7 +18,7 @@ export type DefaultReview = {
     approved: true
     independent: true
     online: true
-    holdout?: { discovery: string; validation: string; regressions: 0; elapsedMs?: { baseline: number; candidate: number } }
+    holdout?: { discovery: string; validation: string; regressions: 0; reference?: string; peakTokens?: number; elapsedMs?: { baseline: number; candidate: number } }
     report: string
     pairedTasks: number
     baseline: Summary
@@ -54,6 +54,12 @@ export function packageDefault(review: DefaultReview) {
   const summary = ({ passed, tokens, costUsd }: Summary) => ({ passed, tokens, costUsd })
   const holdout = evidence.holdout
   if (holdout) {
+    if (holdout.reference !== undefined || holdout.peakTokens !== undefined) {
+      if (typeof holdout.reference !== 'string' || !/^[a-f0-9]{64}$/.test(holdout.reference) ||
+          typeof holdout.peakTokens !== 'number' || !Number.isSafeInteger(holdout.peakTokens) ||
+          holdout.peakTokens < candidate.tokens / pairedTasks || holdout.peakTokens > candidate.tokens)
+        throw Error('Invalid comparison evidence')
+    }
     if (![holdout.discovery, holdout.validation].every(hash => typeof hash === 'string' && /^[a-f0-9]{64}$/.test(hash)) ||
         holdout.discovery === holdout.validation || holdout.regressions !== 0 ||
         (holdout.elapsedMs !== undefined && ![holdout.elapsedMs.baseline, holdout.elapsedMs.candidate]
@@ -62,6 +68,7 @@ export function packageDefault(review: DefaultReview) {
   const policy = { schema, release, model, task, execution, strategy, definition, compatibility: versions,
     evidence: { approved, independent, online, report, pairedTasks, baseline: summary(baseline), candidate: summary(candidate),
       ...(holdout ? { holdout: { discovery: holdout.discovery, validation: holdout.validation, regressions: holdout.regressions,
+        ...(holdout.reference ? { reference: holdout.reference, peakTokens: holdout.peakTokens } : {}),
         ...(holdout.elapsedMs ? { elapsedMs: { baseline: holdout.elapsedMs.baseline, candidate: holdout.elapsedMs.candidate } } : {}) } } : {}) } }
   return { ...policy, fingerprint: digest(JSON.stringify(policy)) }
 }
@@ -93,10 +100,39 @@ export function releaseCatalog(entries: unknown[]) {
 
 export const defaults = releaseCatalog(bundled)
 
-export function defaultFor(model: string, task?: string, catalog: readonly Package[] = defaults) {
-  if (task && !workTypes.includes(task)) return
+export const goals = ['quality', 'balanced', 'economy'] as const
+export type Preference = { task?: string; goal?: typeof goals[number]; fingerprint?: string }
+
+export function comparable(items: readonly Package[]) {
+  if (items.length < 2) return true
+  const first = items[0]
+  const base = first.evidence
+  if (!base.holdout?.reference || new Set(items.map(p => p.strategy)).size !== items.length) return false
+  return items.every(({ model, task, evidence: e }) => model === first.model && task === first.task &&
+    e.holdout?.reference === base.holdout?.reference && e.holdout?.validation === base.holdout?.validation &&
+    e.pairedTasks === base.pairedTasks && e.baseline.passed === base.baseline.passed &&
+    e.baseline.tokens === base.baseline.tokens && e.holdout?.regressions === 0)
+}
+
+export function candidatesFor(model: string, task?: string, catalog: readonly Package[] = defaults): Package[] {
+  if (task && !workTypes.includes(task)) return []
   for (const scope of new Set([task, task?.split(':')[0], 'general'])) {
     const matches = catalog.filter(item => item.model === model && item.task === scope)
-    if (matches.length) return matches.length === 1 ? matches[0] : undefined
+    if (matches.length) return comparable(matches) ? matches : []
   }
+  return []
+}
+
+export function defaultFor(model: string, task?: string, catalog: readonly Package[] = defaults, pref: Preference = {}) {
+  const items = candidatesFor(model, task, catalog)
+  const explicit = items.find(item => item.fingerprint === pref.fingerprint)
+  if (explicit) return explicit
+  return items.sort((a, b) => {
+    const wins = b.evidence.candidate.passed - a.evidence.candidate.passed
+    const tokens = a.evidence.candidate.tokens - b.evidence.candidate.tokens
+    const peak = (a.evidence.holdout?.peakTokens ?? 0) - (b.evidence.holdout?.peakTokens ?? 0)
+    const rank = pref.goal === 'economy' ? tokens || wins :
+      pref.goal === 'quality' ? wins || peak || tokens : wins || tokens
+    return rank || a.fingerprint.localeCompare(b.fingerprint)
+  })[0]
 }

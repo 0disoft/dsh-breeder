@@ -1,5 +1,5 @@
 import { modelKey, policyFor } from './library'
-import { defaultFor, defaults } from './default-policy'
+import { defaultFor, defaults, type Preference } from './default-policy'
 import { assignment } from './live'
 import { randomUUID } from 'node:crypto'
 import { isAbsolute } from 'node:path'
@@ -8,24 +8,25 @@ import { defaultPreferences, enabled, settings, routingSettings, appendOutcome, 
 import { strategies, type Usage } from './index'
 
 export function classify(text: string) {
+  if (/不要|禁止|仅|不许|只需|मत|नहीं|केवल|\b(?:no|sin|ne|pas|sans|seulement|not)\b/iu.test(text)) return
   if (text.length > 4000 || /[?？`]|하지\s*마|하지\s*말|말고|금지|없이|않고|하지\s*않|only|don't|do not|never/i.test(text)) return
   if (/\b(?:review|analy[sz]e|diagnose)\b/i.test(text) && !/\b(?:and|then)\s+(?:fix|implement|add|refactor)\b/i.test(text)) return
   const request = text.trim().replace(/\s+/g, ' ')
   if (/분석|검토|설명|진단|explain/i.test(request) &&
       !/(?:분석|검토|설명|진단)(?:하(?:고|여)|한 뒤|해서| 후).{0,80}(?:수정|고쳐|해결|추가|구현|리팩터링|작성)(?:해|해줘|해 줘|해 주세요|해주세요)?[.!]*$/i.test(request)) return
   const matches = [
-    ['bugfix', /(?:버그|오류|에러|결함).{0,30}(?:수정|고쳐|해결)|\bfix /i],
-    ['feature', /기능.{0,20}(?:추가|구현)|\b(?:implement|add) /i],
-    ['refactor', /리팩터링|리팩토링|\brefactor /i],
-    ['docs', /(?:문서|readme).{0,20}(?:작성|수정|갱신|퇴고)|\b(?:write|update) (?:the )?(?:docs|readme)/i],
+    ['bugfix', /修复|修正|(?:बग|त्रुटि).{0,25}ठीक|\b(?:corrige[rz]?|corrija|arregla[r]?|répare[rz]?) .{0,25}(?:bug|error|erreur)|(?:버그|오류|에러|결함).{0,30}(?:수정|고쳐|해결)|\bfix /i],
+    ['feature', /(?:新增|添加|实现).{0,18}功能|(?:सुविधा|फ़ीचर).{0,20}(?:जोड़|लागू)|(?:añade|agrega|implementa|ajoute[rz]?|implémente[rz]?) .{0,25}(?:función|funcionalidad|fonctionnalité)|기능.{0,20}(?:추가|구현)|\b(?:implement|add) /i],
+    ['refactor', /重构|रीफैक्टर|रिफैक्टर|refactoriz|refactoris|리팩터링|리팩토링|\brefactor /i],
+    ['docs', /(?:更新|编写|修改).{0,15}(?:文档|readme)|(?:दस्तावेज़?|readme).{0,20}(?:लिख|अपडेट)|(?:actualiza|escribe|mets? à jour|mettez à jour|rédige[rz]?).{0,25}(?:documentación|documentation|readme)|(?:문서|readme).{0,20}(?:작성|수정|갱신|퇴고)|\b(?:write|update) (?:the )?(?:docs|readme)/i],
   ] as const
   const hits = matches.filter(([, pattern]) => pattern.test(request))
   if (hits.length !== 1) return
   const traits = [
-    ['scope', /최소 변경|변경 범위|한 파일|single file|minimal change/i],
-    ['regression', /회귀|기존 동작|regression|preserve behavior/i],
-    ['validation', /입력 검증|유효성|input validation|validate input/i],
-    ['compat', /호환|compatib/i],
+    ['scope', /单个文件|एक फ़ाइल|un solo archivo|un seul fichier|최소 변경|변경 범위|한 파일|single file|minimal change/i],
+    ['regression', /回归|प्रतिगमन|regresión|régression|회귀|기존 동작|regression|preserve behavior/i],
+    ['validation', /输入验证|इनपुट सत्यापन|validación de entrada|validation des entrées|입력 검증|유효성|input validation|validate input/i],
+    ['compat', /兼容|संगतता|호환|compatib/i],
   ] as const
   const matched = traits.filter(([,pattern]) => pattern.test(request))
   return hits[0][0] + (matched.length === 1 ? ':' + matched[0][0] : '')
@@ -55,7 +56,7 @@ type Turn = { consentId?: string; row: Outcome; key: string; turn?: number; mess
 export type Decision = ReturnType<typeof assignment> | {mode:'policy' | 'default'; id:string; model:string; strategy:ReturnType<typeof active>}
 
 export function planInstruction(root: string, state: State, session: string | undefined, model?: string,
-  task?: string, catalog = defaults) {
+  task?: string, catalog = defaults, preference: Preference = {}) {
   const taskType = process.env.BREEDER_TASK_TYPE || task
   function result(reason: string, choice?: Decision, scope?: string) {
     const strategy = choice?.strategy ?? active(state)
@@ -75,9 +76,9 @@ export function planInstruction(root: string, state: State, session: string | un
   const prefs = pref ?? settings(root, state.key)
   if (!defaultPreferences(root, prefs).enabled) return result('off')
   if (!catalog.length) return result('empty')
-  const item = defaultFor(model, taskType, catalog)
+  const item = defaultFor(model, taskType, catalog, preference)
   if (!item) return result('unmatched')
-  return result('match', { mode: 'default', id: item.fingerprint, model, strategy: item.strategy }, item.task)
+  return result(item.fingerprint === preference.fingerprint ? 'manualChoice' : 'match', { mode: 'default', id: item.fingerprint, model, strategy: item.strategy }, item.task)
 }
 
 export function resolveDecision(...args: Parameters<typeof planInstruction>): Decision {
