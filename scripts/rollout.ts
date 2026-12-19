@@ -201,7 +201,7 @@ export async function rollout(root:string,key:string,legacy:Workflow,action:stri
     const candidate=compare||parseInt(fingerprint([id,task.id]).slice(0,8),16)%100<state.percent
     const selected=candidate?flow:legacy
     const model=config.worker
-    const plan={key,id,route,candidate,account:config.account,compare,baseline:compare?compile(legacy):undefined,image:config.image,percent:state.percent,model,reviewer:config.reviewer,flow:candidate?graphHash:compile(legacy),projectSource:release?.plan.source,task:fingerprint(task),cost:config.cost,requests:config.requests}
+    const plan={key,id,deployment:state.deployment,route,candidate,account:config.account,compare,baseline:compare?compile(legacy):undefined,image:config.image,percent:state.percent,model,reviewer:config.reviewer,flow:candidate?graphHash:compile(legacy),projectSource:release?.plan.source,task:fingerprint(task),cost:config.cost,requests:config.requests}
     const signature=fingerprint(plan)
     if (!confirmation) return {plan,signature}
     if (signature!==confirmation || consent!=='--approve-sources') throw Error('Confirm task and sources')

@@ -114,6 +114,8 @@ test('project revalidation, staged activation, comparison, rollback and model dr
     const previewRun=await rollout(root,key,legacy,'run','',undefined,undefined,inside)
     if(typeof previewRun==='string'||!('signature' in previewRun)) throw Error('Missing task approval')
     expect(previewRun).toMatchObject({plan:{candidate:true,percent:5}})
+    const previewCompare=await rollout(root,key,legacy,'compare','',undefined,undefined,inside)
+    if(typeof previewCompare==='string'||!('signature' in previewCompare)) throw Error('Missing comparison approval')
     const originalStop=await rollout(root,key,legacy,'stop','')
     if(typeof originalStop==='string'||!('signature' in originalStop)) throw Error('Missing initial stop approval')
     await rollout(root,key,legacy,'rollback','')
@@ -125,6 +127,13 @@ test('project revalidation, staged activation, comparison, rollback and model dr
     expect(mock.mock.calls.length).toBe(calls)
     expect(await deploy()).toEqual({percent:5})
     await expect(rollout(root,key,legacy,'stop','',originalStop.signature)).rejects.toThrow('Review deployment again')
+    const redeployed=readFileSync(deployment,'utf8')
+    for(const [action,signature] of [['run',previewRun.signature],['compare',previewCompare.signature]] as const) {
+      await expect(rollout(root,key,legacy,action,'',signature,'--approve-sources',inside))
+        .rejects.toThrow('Confirm task and sources')
+    }
+    expect(mock.mock.calls.length).toBe(calls)
+    expect(readFileSync(deployment,'utf8')).toBe(redeployed)
     promptTokens=15
     let i=0
     for(let j=0;j<5;j++){
