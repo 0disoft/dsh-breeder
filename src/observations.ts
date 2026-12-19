@@ -80,8 +80,15 @@ export function importCases(root: string, key: string, source: (Legacy | Scenari
   const file = join(dir, key + '.jsonl')
   const before = caseList(root, key)
   const merged = [...before]
-  compile([...before, ...rows])
+  const tasks = compile([...before, ...rows])
   for (const row of rows) {
+    if (row.schema === 3 && (row.grader === 'equals@1' || row.grader === 'preserves@1')) {
+      const task = tasks.find(item => item.id === row.task)!
+      const other = row.grader === 'equals@1' ? 'preserves@1' : 'equals@1'
+      const conflict = [task.example, ...task.checks].some(([input, expected, grader = 'equals@1']) =>
+        grader === other && isDeepStrictEqual(input, row.input) && !isDeepStrictEqual(expected, row.expected))
+      if (conflict) throw Error('Conflicting expectation for ' + row.task)
+    }
     if (row.schema === 4) {
       const prior = merged.find(r => r.task === row.task)
       if (prior && JSON.stringify(prior) !== JSON.stringify(row)) throw Error('Conflicting virtual project')

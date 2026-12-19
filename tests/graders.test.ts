@@ -51,6 +51,28 @@ test('only a solve exception passes throws, not initialization, syntax, timeout 
   }
 })
 
+test('case import rejects conflicting exact and preservation checks without dropping matching checks', () => {
+  const root = mkdtempSync(join(tmpdir(), 'breeder-exact-'))
+  try {
+    const preserve: Case = { schema:3, split:'holdout', kind:'repair', task:'pages',
+      grader:'preserves@1', input:13, expected:1 }
+    expect(() => importCases(root, 'p', [preserve])).toThrow('Conflicting expectation for pages')
+    expect(() => importCases(root, 'p', [{...preserve, input:25, expected:2}])).toThrow('Conflicting')
+    const saved = {...preserve, input:36, expected:3}
+    const conflict = {task:'pages', input:36, expected:4}
+    for (const rows of [[saved, conflict], [conflict, saved]]) {
+      expect(() => importCases(root, 'p', rows)).toThrow('Conflicting')
+    }
+    expect(projectCases(root, 'p')).toEqual([])
+    importCases(root, 'p', [saved], importCases(root, 'p', [saved]).approval)
+    expect(() => importCases(root, 'p', [conflict])).toThrow('Conflicting')
+    const matching = {...conflict, expected:3}
+    importCases(root, 'p', [matching], importCases(root, 'p', [matching]).approval)
+    expect(projectCases(root, 'p')[0].checks.filter(([input]) => input === 36))
+      .toEqual([[36,3,'preserves@1'],[36,3]])
+  } finally { rmSync(root, {recursive:true}) }
+})
+
 test('case approval keeps distinct graders and rejects conflicting expectations and bad policies', () => {
   const root = mkdtempSync(join(tmpdir(),'breeder-graders-'))
   try {
