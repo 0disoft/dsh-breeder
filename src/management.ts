@@ -154,9 +154,10 @@ export function routingSettings(root: string, key: string, scope?: RouteScope) {
   return needsEvidence ? preferences(root,key) : pref
 }
 
-export function recordConfirmation(root: string, key: string, id: string, status: Status, category?: string) {
+export function recordConfirmation(root: string, key: string, id: string, status: Status, category?: string,
+  lookup: (root: string, key: string, id: string) => Preferences = preferences) {
   locked(root,key,log => {
-    confirmOutcome(preferences(root,key),id,status,category)
+    confirmOutcome(lookup(root,key,id),id,status,category)
     appendFileSync(log, JSON.stringify({ confirm:id, status, category }) + '\n', { mode: 0o600 })
   })
 }

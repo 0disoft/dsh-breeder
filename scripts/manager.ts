@@ -242,7 +242,7 @@ async function api(data: Record<string, any>) {
     if (data.revision !== state.revision) throw Error('전략이 변경됐습니다. 새로고침하세요.')
     appendOutcome(root, key, value => addOutcome(value, state, model, data.passed))
   } else if (action === 'confirm') {
-    recordConfirmation(root, key, id, data.status, data.category)
+    recordConfirmation(root, key, id, data.status, data.category, outcomes.lookup)
   } else if (action === 'export') {
     const pref = preferences(root,key)
     for (const test of pref.comparisons ?? []) delete test.secret

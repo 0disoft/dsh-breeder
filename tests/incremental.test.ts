@@ -57,6 +57,33 @@ test('incremental outcome index agrees with replay across confirmation, compacti
   } finally { index.close(); rmSync(root,{recursive:true,force:true}) }
 })
 
+test('indexed confirmation reads one current turn and respects external confirmations and removal', () => {
+  const root = mkdtempSync(join(tmpdir(),'breeder-confirm-'))
+  const index = outcomeIndex()
+  try {
+    for (const key of ['p','other']) {
+      updatePreferences(root,key,pref => {
+        pref.mode = 'observe'
+        for (const id of ['one','two','three']) pref.outcomes.push({
+          id, model:'worker', revision:0, at:1, strategy:'baseline', source:'session', status:'unknown',
+        })
+      })
+    }
+    index.load(root,'p')
+    recordConfirmation(root,'p','one','success')
+    const confirm = (key:string, id:string) => recordConfirmation(root,key,id,'failure','기타',index.lookup)
+    expect(() => confirm('p','one')).toThrow()
+    expect(index.lookup(root,'p','two').outcomes).toMatchObject([{id:'two'}])
+    confirm('p','two')
+    expect(index.load(root,'p').pref).toEqual(preferences(root,'p'))
+    updatePreferences(root,'p',pref => { pref.outcomes = [] })
+    expect(() => confirm('p','three')).toThrow()
+    confirm('other','three')
+    expect(preferences(root,'other').outcomes[2]).toMatchObject({passed:false,category:'기타'})
+    expect(preferences(root,'p').outcomes).toEqual([])
+  } finally { index.close(); rmSync(root,{recursive:true}) }
+})
+
 test('catalog skips unchanged reports and removes obsolete scopes', () => {
   const root = mkdtempSync(join(tmpdir(),'breeder-reports-'))
   const index = catalog(root,join(root,'legacy'))

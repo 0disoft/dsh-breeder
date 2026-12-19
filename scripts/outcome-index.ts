@@ -8,13 +8,13 @@ export function outcomeIndex() {
   const db = new Database(':memory:')
   db.exec('CREATE TABLE turns(id TEXT UNIQUE, model TEXT, body TEXT); CREATE INDEX models ON turns(model)')
   let identity = '', offset = 0, modified = 0
-  function load(root: string, key: string, model?: string) {
+  function sync(root: string, key: string) {
     const pref = settings(root,key)
     const file = join(root,'manager',key + '.jsonl')
     if (!existsSync(file)) {
       db.exec('DELETE FROM turns')
       identity = ''
-      return { pref, models: [] as string[], selected: model || '' }
+      return pref
     }
     const fd = openSync(file,'r')
     try {
@@ -42,11 +42,25 @@ export function outcomeIndex() {
         modified = stat.mtimeMs
       }
     } finally { closeSync(fd) }
+    return pref
+  }
+
+  function lookup(root: string, key: string, id: string) {
+    const pref = sync(root,key)
+    if (!identity) return pref
+    const row = db.query('SELECT body FROM turns WHERE id=?').get(id) as {body:string} | null
+    pref.outcomes = row ? [JSON.parse(row.body)] : []
+    return pref
+  }
+
+  function load(root: string, key: string, model?: string) {
+    const pref = sync(root,key)
+    if (!identity) return { pref, models: [] as string[], selected: model || '' }
     const models = (db.query('SELECT model FROM turns GROUP BY model ORDER BY MAX(rowid) DESC').all() as {model:string}[]).map(r => r.model)
     const selected = model || models[0] || ''
     const rows = db.query('SELECT body FROM turns WHERE model=? ORDER BY rowid').all(selected) as {body:string}[]
     pref.outcomes = rows.map(row => JSON.parse(row.body))
     return { pref, models, selected }
   }
-  return { load, close: () => db.close() }
+  return { load, lookup, close: () => db.close() }
 }
