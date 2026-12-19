@@ -230,7 +230,9 @@ function renderInvestment({investment,trend}) {
   output.textContent = parts.join(' · ')
 }
 for (const id of ['input-price','output-price']) {
-  $(id).addEventListener('input', () => { if (state?.trend) renderInvestment(state) })
+  $(id).addEventListener('input', () => {
+    if (liveView?.selected === $('trackedModel').value.trim()) renderInvestment(liveView)
+  })
 }
 function renderTrend(result) {
   renderInvestment(result)
