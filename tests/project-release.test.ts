@@ -31,10 +31,11 @@ test('project revalidation, staged activation, comparison, rollback and model dr
   const legacy=single('boundary')
   const config={model:'deepseek-flash',cost:1,requests:40}
   const fresh=Array.from({length:8},(_,i)=>task(i+3))
-  let model='flash-fixture'
+  let model='deepseek-flash'
   let promptTokens=10
   const previous=process.env.DEEPSEEK_API_KEY
   const mock=spyOn(globalThis,'fetch').mockImplementation(Object.assign(async(_url:Parameters<typeof fetch>[0],init?:Parameters<typeof fetch>[1])=>{
+    if(String(_url)==='https://api.deepseek.com/models') return Response.json({data:[{id:'deepseek-flash',name:'DeepSeek-V4.1-Flash',badge:{text:'1214'}}]})
     const {messages}=JSON.parse(String(init?.body))
     const {files}=JSON.parse(messages[1].content)
     const content=JSON.stringify({[Object.keys(files)[0]]:messages[0].content.includes('boundary values')?'bad':'done'})

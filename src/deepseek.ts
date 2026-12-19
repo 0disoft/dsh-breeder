@@ -1,3 +1,4 @@
+import {flashRoute,verifyFlash} from './flash-model'
 import { nativeEndpoint } from './experiment-plan'
 import type { Spending } from './spending'
 import { strategies } from './index'
@@ -5,12 +6,13 @@ import { TrialFailure, type TrialDriver } from './benchmark'
 import type { Propose } from './evolve'
 
 export function deepSeek(model: string, key: string | undefined, timeoutMs: number, send = fetch, spending?: Spending, endpoint = nativeEndpoint) {
-  if (!key || !/^[a-zA-Z0-9._:/-]{1,160}$/.test(model) || model === 'offline-replay') {
+  if (!key || !flashRoute(model) || endpoint !== nativeEndpoint) {
     throw new Error('Missing role API key or invalid model ID')
   }
   let resolved: string | undefined
 
   async function complete(system: string, content: string, role: 'worker' | 'optimizer' | 'judge' = 'worker') {
+    await verifyFlash(model,key!,send,AbortSignal.timeout(Math.min(timeoutMs,10000)))
     const settle = spending?.reserve(Buffer.byteLength(system) + Buffer.byteLength(content) + 256, 256, role)
     const response = await send(endpoint, {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(timeoutMs),
@@ -37,7 +39,7 @@ export function deepSeek(model: string, key: string | undefined, timeoutMs: numb
       throw new TrialFailure('request')
     }
     const body = await response.json()
-    if (typeof body.model !== 'string' || !body.model || (resolved && resolved !== body.model)) {
+    if (typeof body.model !== 'string' || !flashRoute(body.model) || (resolved && resolved !== body.model)) {
       throw new TrialFailure('model')
     }
     resolved = body.model

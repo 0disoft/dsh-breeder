@@ -1,3 +1,4 @@
+import {flashRoute,verifyFlash} from './flash-model'
 import {randomUUID} from 'node:crypto'
 import {accountRequest} from './account-client'
 import {ModelChange} from './model-version'
@@ -12,12 +13,15 @@ export type Model = {provider:'deepseek'|'openai'|'deepseek-account'; model:stri
 export function client(config:Model, spending:Spending, send=fetch,optimizer:boolean|'probes'=false,hard=false,journal?:(event:object)=>void):Solve {
   const {provider,model} = config
   const account=provider==='deepseek-account'
-  if (!['deepseek','openai','deepseek-account'].includes(provider) || !/^[a-zA-Z0-9._-]{1,100}$/.test(model)) throw Error('Invalid provider or model')
   let resolved:string|undefined
   return async (task,instruction,_index,partial)=>{
-    const key = account?undefined:process.env[provider==='deepseek'?'DEEPSEEK_API_KEY':'OPENAI_API_KEY']
-    if (!account && !key) throw Error('Missing provider key')
-    const url = provider==='deepseek'?'https://api.deepseek.com/chat/completions':'https://api.openai.com/v1/chat/completions'
+    if ((!account && provider !== 'deepseek') || !flashRoute(model)) throw new ModelChange('DeepSeek V4.1 Flash 1214 only')
+    const key = process.env.DEEPSEEK_API_KEY
+    if (!account) {
+      if (!key) throw Error('Missing provider key')
+      await verifyFlash(model,key,send,AbortSignal.timeout(Math.max(1,Math.ceil(Math.min(10000,activeBudget.getStore()?.remaining() ?? Infinity)))))
+    }
+    const url = 'https://api.deepseek.com/chat/completions'
     const messages = [{role:'system',content:optimizer?'Design a coding workflow based on the failure statistics. Return JSON with prompts (1 to 4 short independent solver instructions) and review (boolean). Optional routes array, one per prompt, with start (solve, inspect, specify or hypothesize) and steps (up to two distinct values from review, repair, finalize). Repair only runs on a failed probe. Routes with review may set when to failure (failed public example) or evidence (also check additional signals).': 'Repair solve(x) or the requested document. JS/TS files share scope. Return only a JSON object mapping all original filenames to full source strings. '+instruction},
       {role:'user',content:JSON.stringify(task)}]
     if(optimizer==='probes') messages[0].content=instruction
@@ -25,7 +29,7 @@ export function client(config:Model, spending:Spending, send=fetch,optimizer:boo
     if(hard && partial) messages[0].content+=' Keep rule and solve in their respective files. No modules.'
     if(hard && !partial && optimizer!=='probes') messages[0].content+=optimizer?' Prefer one concise prompt and at most one review stage. No tools.':
       ' Return JSON with exactly keys rule.js and solution.js, both complete JS strings, no modules. Keep functions in their own files.'
-    const body = JSON.stringify({model,messages,...(hard && provider==='deepseek'?{thinking:{type:'disabled'}}:{}),response_format:{type:'json_object'},...(provider==='deepseek'?{max_tokens:2048}:{max_completion_tokens:2048})})
+    const body = JSON.stringify({model,messages,...(hard && provider==='deepseek'?{thinking:{type:'disabled'}}:{}),response_format:{type:'json_object'},max_tokens:2048})
     const budget=activeBudget.getStore()
     const charge=budget?.reserve(Buffer.byteLength(body)+512,2048,config)
     const settle = spending.reserve(Buffer.byteLength(body)+512,2048,hard && optimizer?'optimizer':'worker')
@@ -51,7 +55,7 @@ export function client(config:Model, spending:Spending, send=fetch,optimizer:boo
     if ((hard || spending.ledger.worker?.unknown) && ![usage.inputTokens,usage.outputTokens].every(n=>Number.isSafeInteger(n)&&n>=0)) throw Error('Unpriced response')
     journal?.({callId,index:_index,status:'settled',model:result.model,usage})
     charge?.(usage.inputTokens,usage.outputTokens)
-    if (!result.model || (resolved && resolved!==result.model)) throw new ModelChange('Model changed')
+    if (!flashRoute(result.model) || (resolved && resolved!==result.model)) throw new ModelChange('응답 모델 변경')
     resolved=result.model
     let invalidPatch=false
     let files:Record<string,string> = {}

@@ -1,3 +1,4 @@
+import {flashRoute} from '../src/flash-model'
 import {repeats,hardCaps} from '../src/run-contract'
 import {mkdirSync,writeFileSync,appendFileSync,existsSync} from 'node:fs'
 import {discovery,screen,holdout,adaptiveDiscovery,adaptiveScreen} from '../src/hard-suite'
@@ -25,7 +26,7 @@ export async function verify(tasks:Task[]){
 
 export function hardEngine(dir:string,model:Model,spend:Spending,offline=false,simulate=false,progress?:Progress,selection?:Selection,finish?:(stage:'discovery'|'screen')=>void,options:{rounds?:number;resume?:boolean;recover?:ReturnType<typeof import('./recovery').recovery>}={}) {
   const account=model.provider==='deepseek-account'
-  if(!offline && !(account ? /flash/i.test(model.model) && !/pro/i.test(model.model) :
+  if(!offline && !(account ? flashRoute(model.model) :
     model.provider==='deepseek' && model.model===flash.model)) throw Error('Flash 전용 진단입니다.')
   if(offline) model={...model,model:"fixture"}
   mkdirSync(dir,{recursive:true,mode:0o700})

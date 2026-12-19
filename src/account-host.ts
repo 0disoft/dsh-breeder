@@ -1,3 +1,4 @@
+import {verifiedFlash,type CatalogModel} from './flash-model'
 import {randomUUID} from 'node:crypto'
 import {createInterface} from 'node:readline'
 import type {ChildProcess} from 'node:child_process'
@@ -6,7 +7,7 @@ type Chunk={type:string;text?:string;reason?:{kind:string};usage?:{
   inputTokens:number; outputTokens:number; cacheReadTokens?:number; cacheWriteTokens?:number
 }}
 export type HarnessLlm={
-  listModels(provider:string):Promise<{id:string}[]>
+  listModels(provider:string):Promise<CatalogModel[]>
   prepareCall(config:{provider:string;model:string;maxTokens:number},signal:AbortSignal):Promise<{
     config:{provider:string;model:string}
     stream(options:object):AsyncIterable<Chunk>
@@ -24,7 +25,7 @@ export async function accountModels(llm: HarnessLlm, signal: AbortSignal) {
   try {
     const models = await Promise.race([llm.listModels(provider), cancelled])
     signal.throwIfAborted()
-    return models
+    return models.filter(verifiedFlash)
   } finally {
     if (onAbort) signal.removeEventListener('abort', onAbort)
   }
@@ -34,6 +35,7 @@ export type AccountCall={model:string;system:string;user:string}
 export async function accountCompletion(llm:HarnessLlm,sessionId:string,request:AccountCall,signal:AbortSignal) {
   const {model,system,user}=request
   if(!model || typeof system!=='string'||typeof user!=='string') throw Error('Invalid request')
+  if (!(await accountModels(llm,signal)).some(row=>row.id===model)) throw Error('DeepSeek V4.1 Flash 1214 only')
   const call=await llm.prepareCall({provider,model,maxTokens:2048},signal)
   if(call.config.provider!==provider || call.config.model!==model) throw Error('Unexpected route')
   const messages=[{id:randomUUID(),role:'user',source:{kind:'dsh-breeder'},content:[{type:'text',text:user}]}]

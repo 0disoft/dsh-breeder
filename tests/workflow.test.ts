@@ -208,15 +208,15 @@ test('replayed calls and new responses must resolve to the same model',async()=>
 
 import {client} from '../src/arena'
 test('a request hitting its task deadline does not stop the next arm',async()=>{
-  const old=process.env.OPENAI_API_KEY
-  process.env.OPENAI_API_KEY='local-test'
+  const old=process.env.DEEPSEEK_API_KEY
+  process.env.DEEPSEEK_API_KEY='local-test'
   try {
     const spend=new Spending({requests:1})
     const wait=Object.assign(async (_url:unknown,init?:RequestInit)=>new Promise<Response>((_,reject)=>{
       const signal=init!.signal!
       signal.addEventListener('abort',()=>reject(signal.reason),{once:true})
     }),{preconnect:fetch.preconnect})
-    const slow=client({provider:'openai',model:'test',inputPrice:1,outputPrice:1},spend,wait)
+    const slow=client({provider:'deepseek',model:'deepseek-v4.1-flash-1214',inputPrice:1,outputPrice:1},spend,wait)
     const arm={model:'test',flow:single('full'),cost:()=>0}
     const result=await arena([projects[0]],[
       {...arm,id:'A',solve:slow},
@@ -225,8 +225,8 @@ test('a request hitting its task deadline does not stop the next arm',async()=>{
     expect(result.rows.map(r=>r.exhausted)).toEqual([true,false])
     expect(spend.requests).toBe(1)
   } finally {
-    if(old===undefined) delete process.env.OPENAI_API_KEY
-    else process.env.OPENAI_API_KEY=old
+    if(old===undefined) delete process.env.DEEPSEEK_API_KEY
+    else process.env.DEEPSEEK_API_KEY=old
   }
 })
 
@@ -270,7 +270,7 @@ test('offline competition keeps separate answers for tasks with identical prompt
 },60000)
 
 test('optional controls require four worker solves per repetition and task',async()=>{
-  const model={provider:'openai' as const,model:'test',inputPrice:1,outputPrice:1}
+  const model={provider:'deepseek' as const,model:'deepseek-v4.1-flash-1214',inputPrice:1,outputPrice:1}
   const plan=(requests:number,controls:boolean)=>compete('.','e'.repeat(64),single('baseline'),
     {worker:model,frontier:model,controls,requests,cost:1,candidates:2})
   const base=await plan(10000,false)

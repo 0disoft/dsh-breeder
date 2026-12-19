@@ -1,3 +1,4 @@
+import {pinnedFlash} from './flash-model'
 import { reviewBudget } from './review-budget'
 import { comparisonHistory, reviewKey } from './review-history'
 import { randomUUID } from 'node:crypto'
@@ -19,7 +20,6 @@ type Plan = { compare: boolean; review: boolean; cwd: string; model: string; tas
 type Result = { kind: 'success' | 'error'; text: string }
 const fail = (text: string): Result => ({ kind: 'error', text })
 const usage = '/breeder review [--single | --auto | --compare] <요청문> · /breeder review cancel'
-const flash = /^deepseek[-_]v?4[._-]1[-_]flash[-_]1214$/i
 
 export function reviewCommands(getLlm?: () => HarnessLlm | undefined, history = comparisonHistory()) {
   const plans = new Map<string, Plan>()
@@ -58,7 +58,7 @@ export function reviewCommands(getLlm?: () => HarnessLlm | undefined, history = 
       if (!/^confirm(?:\s|$)/.test(input)) {
         forget(id)
         const models = await accountModels(llm, signal)
-        const model = models.find(row => flash.test(row.id))?.id
+        const model = (models.find(row => pinnedFlash(row.id)) ?? models[0])?.id
         if (!model) return fail(t('계정에서 DeepSeek V4.1 Flash 1214를 확인하지 못해 중단했어요.'))
         const token = randomUUID().slice(0, 8)
         const timer = setTimeout(() => forget(id), 120000)

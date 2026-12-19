@@ -1,3 +1,4 @@
+import {flashRoute} from './flash-model'
 import { goals, type Goal } from './objective'
 import { requestPlan, type Settings } from './evolve'
 import { Spending } from './spending'
@@ -11,14 +12,8 @@ export const nativeEndpoint = 'https://api.deepseek.com/chat/completions'
 
 // Endpoints and credentials come from the server environment only, never from the browser.
 export function roleConfig(role: 'worker' | 'optimizer' | 'judge', model: string, env = process.env) {
-  if (typeof model !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,159}$/.test(model) || model === 'offline-replay') throw Error('모델 ID를 확인하세요.')
-  const prefix = 'BREEDER_' + role.toUpperCase()
-  const base = env[prefix + '_BASE_URL']
-  if (!base) return { model, endpoint: nativeEndpoint, credential: 'DEEPSEEK_API_KEY' }
-  const url = new URL(base)
-  if (url.username || url.password || url.search || url.hash || (url.protocol !== 'https:' &&
-      !(url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)))) throw Error('API 주소는 HTTPS 또는 로컬 주소여야 합니다.')
-  return { model, endpoint: url.href.replace(/\/+$/, '') + '/chat/completions', credential: prefix + '_API_KEY' }
+  if (!flashRoute(model) || env['BREEDER_' + role.toUpperCase() + '_BASE_URL']) throw Error('DeepSeek V4.1 Flash 1214 only')
+  return { model, endpoint: nativeEndpoint, credential: 'DEEPSEEK_API_KEY' }
 }
 
 export function experimentPlan(input: Input, current?: Settings['current'], projectSpec?: Settings['projectSpec'], state?: State | null) {

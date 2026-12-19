@@ -5,11 +5,11 @@ import {accountModels,accountCompletion,attachAccount,type HarnessLlm} from '../
 import {compete} from '../scripts/competition'
 import {single} from '../src/workflow'
 
-const model={provider:'deepseek-account' as const,model:'fixture',inputPrice:0,outputPrice:0}
+const model={provider:'deepseek-account' as const,model:'deepseek-v4.1-flash-1214',inputPrice:0,outputPrice:0}
 const llm:HarnessLlm={
   async listModels(provider){
     expect(provider).toBe('deepseek-account')
-    return [{id:'fixture'}]
+    return [{id:'deepseek-v4-pro'},{id:'deepseek-flash'},{id:'deepseek-v4.1-flash-1214'}]
   },
   async prepareCall(config){
     expect(config.provider).toBe('deepseek-account')
@@ -29,7 +29,7 @@ test('account model discovery and completion cross a private manager pipe withou
     import {Spending} from './src/spending'
     import assert from 'node:assert/strict'
     const models=await accountRequest('models',AbortSignal.timeout(2000))
-    assert.deepEqual(models,['fixture'])
+    assert.deepEqual(models,['deepseek-v4.1-flash-1214'])
     const meter=new Spending({requests:2})
     const solve=client({provider:'deepseek-account',model:models[0],inputPrice:0,outputPrice:0},meter)
     const results=await Promise.all([0,1].map(i=>solve({prompt:'test',files:{'a.txt':'old'},example:['a.txt','ok']},'',i)))
@@ -59,7 +59,7 @@ test('model discovery respects timeout even when the host never responds', async
 })
 
 test('cancelled account calls cannot return partial output',async()=>{
-  await expect(accountCompletion(llm,'session',{model:'fixture',system:'',user:''},AbortSignal.abort())).rejects.toThrow()
+  await expect(accountCompletion(llm,'session',{model:'deepseek-v4.1-flash-1214',system:'',user:''},AbortSignal.abort())).rejects.toThrow()
 })
 
 test('closing the harness pipe rejects pending and subsequent requests without sending again',async()=>{

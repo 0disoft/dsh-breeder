@@ -25,7 +25,7 @@ test('only discovery fixtures with matching task, strategy and presentation are 
 })
 
 test('role pricing, unknown usage and harness batch reservations share a single cap', () => {
-  const { spending } = experimentPlan({model:'w', 'input-price':'1','output-price':'2', 'judge-input-price':'3',
+  const { spending } = experimentPlan({model:'deepseek-flash', 'input-price':'1','output-price':'2', 'judge-input-price':'3',
     'judge-output-price':'4','max-requests':'10','max-tokens':'1000'})
   spending.reserve(10,20,'judge')({inputTokens:5,outputTokens:10})
   expect(spending.ledger.judge?.usd).toBeCloseTo(55/1e6,8)
@@ -37,12 +37,12 @@ test('role pricing, unknown usage and harness batch reservations share a single 
   expect(spending.requests).toBe(5)
   expect(spending.tokens).toBe(95)
   expect(spending.ledger.harness).toMatchObject({requests:3, unknown:0, input:30,output:20})
-  expect(() => experimentPlan({model:'w','judge-input-price':'3'})).toThrow()
+  expect(() => experimentPlan({model:'deepseek-flash','judge-input-price':'3'})).toThrow()
 })
 
 test('ambiguous provider failures do not allow retries', async () => {
   const send = (async () => new Response('',{status:503})) as unknown as typeof fetch
-  const client = deepSeek('fake','fixture',1000,send)
+  const client = deepSeek('deepseek-v4.1-flash-1214','fixture',1000,send)
   await expect(client.judge({})).rejects.toMatchObject({retryable:false})
 })
 

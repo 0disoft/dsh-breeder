@@ -33,23 +33,15 @@
 <form id="wfConfig" hidden>
 <div id="wfAccount" hidden><div class="row">
 <label>계정 작업 모델<select id="accountWorker"></select></label>
-<label>계정 비교 모델<select id="accountFrontier"></select></label>
 <button type="button" id="accountRefresh">계정 모델 불러오기</button>
 </div><p id="accountState"></p></div>
 <div class="split"><section><h2>작업 모델</h2><div class="row">
-<label>공급자<select name="workerProvider"><option>deepseek</option><option >openai</option></select></label>
-<label>모델 ID<input name="workerModel" required pattern="[a-zA-Z0-9._\-]+"></label>
+<label>모델 ID<input readonly value="DeepSeek V4.1 Flash 1214"></label>
 <label>입력 USD/100만<input type="number" step="any" min="0.000001" name="workerInput" required></label>
 <label>출력 USD/100만<input type="number" step="any" min="0.000001" name="workerOutput" required></label>
-</div></section><section><h2>비교 모델</h2><div class="row">
-<label>공급자<select name="frontierProvider"><option>deepseek</option><option selected>openai</option></select></label>
-<label>모델 ID<input name="frontierModel" required pattern="[a-zA-Z0-9._\-]+"></label>
-<label>입력 USD/100만<input type="number" step="any" min="0.000001" name="frontierInput" required></label>
-<label>출력 USD/100만<input type="number" step="any" min="0.000001" name="frontierOutput" required></label>
 </div></section></div>
 <div class="row"><label>동시 실험군<input name="parallel" type="number" value="1" min="1" max="4"></label>
-<label>검토 모델<select name="review"><option value="">작업 모델</option><option value="frontier">비교 모델</option></select></label>
-<label>제안 모델<select name="optimizer"><option value="">규칙만</option><option value="worker">작업 모델</option><option value="frontier">비교 모델</option></select></label>
+<label>제안 모델<select name="optimizer"><option value="">규칙만</option><option value="worker">작업 모델</option></select></label>
 <label>Docker 이미지<input name="image" placeholder="이름@sha256:…"></label>
 <label><input type="checkbox" name="shareDraft">탐색에서 동일한 첫 풀이 공유</label>
 <label><input type="checkbox" name="checkpoint">재개용 응답 파일 로컬 저장</label>
@@ -126,13 +118,12 @@
 <button id="saveFailure">로컬 재현 후 등록 검토</button></section>
 <section id="draftPanel" hidden><h2>실패에서 검증 사례 만들기</h2>
 <div class="row"><label>확인한 실패<select id="draftReason"></select></label><label>검증 과제<select id="draftTask"></select></label></div>
-<div id="aiDraft"><div class="row"><label>DeepSeek 모델 ID<input id="draftModel"></label><label>AI에 보낼 예외 상황 (선택)<input id="draftNote" maxlength="300" placeholder="민감한 정보 제외"></label><button id="generateDraft">유료 초안 요청 검토</button></div></div>
+<div id="aiDraft"><div class="row"><label>DeepSeek 모델 ID<input id="draftModel" readonly value="deepseek-flash"></label><label>AI에 보낼 예외 상황 (선택)<input id="draftNote" maxlength="300" placeholder="민감한 정보 제외"></label><button id="generateDraft">유료 초안 요청 검토</button></div></div>
 <div class="row"><label>입력 (JSON)<input id="draftInput"></label><label>기대값 (JSON)<input id="draftExpected"></label><button id="addDraft">사례 검토 후 등록</button></div></section>
 </div>
 <div class="tab" id="settings" hidden><section id="paidModel" hidden><h2>모델과 예산</h2><div class="row">
-<label>작업 모델<input id="model" placeholder="모델 ID"></label>
-<label>전략 제안 모델<input id="optimizer" placeholder="기본: 작업 모델"></label>
-<label>평가 모델<input id="judge" placeholder="기본: 사용 안 함"></label>
+<label>작업 모델<input id="model" readonly value="deepseek-flash"></label>
+<label>평가 모델<select id="judge"><option value="">—</option><option value="deepseek-flash">DeepSeek V4.1 Flash 1214</option></select></label>
 <label>토큰 상한<input type="number" min="1" id="max-tokens"></label>
 <label>비용 상한(USD)<input type="number" step="any" id="max-cost"></label>
 <label>제안 입력 USD/100만 토큰<input type="number" step="any" id="optimizer-input-price"></label>

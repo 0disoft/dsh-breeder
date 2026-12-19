@@ -37,10 +37,10 @@ test('rejects malformed expressions, extra files, excessive nesting and undefine
 
 test('API driver requests an expression and stores only grading evidence', async () => {
   let prompt = ''
-  const client = deepSeek('fixture', 'fake', 1000, (async (_url: unknown, init: RequestInit) => {
+  const client = deepSeek('deepseek-v4.1-flash-1214', 'fake', 1000, (async (_url: unknown, init: RequestInit) => {
     prompt = JSON.parse(String(init.body)).messages[0].content
     const content = JSON.stringify(patch(repairAnswers.pages))
-    return Response.json({ model: 'fixture', choices: [{ message: { content } }] })
+    return Response.json({ model: 'deepseek-v4.1-flash-1214', choices: [{ message: { content } }] })
   }) as typeof fetch)
   const run = await runTrials([tasks[0]], { strategies: ['baseline'], seed: 42, repeats: 1, maxRuns: 1, timeoutMs: 1000 }, client.execute)
   expect(prompt).toContain('replacement expression')

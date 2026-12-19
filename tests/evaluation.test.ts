@@ -90,10 +90,10 @@ test('one proposal retry counts against its own search cap', async () => {
 test('auth, balance and permanent request failures stop immediately without echoing provider payloads', async () => {
   for (const [status, kind] of [[401, 'auth'], [402, 'balance'], [422, 'request']] as const) {
     let calls = 0
-    const client = deepSeek('fixture', 'fake', 1000, (async () => {
+    const client = deepSeek('deepseek-v4.1-flash-1214', 'fake', 1000, Object.assign(async () => {
       calls++
       return new Response('private', { status })
-    }) as typeof fetch)
+    }, {preconnect:fetch.preconnect}))
     const run = await runTrials(discovery, runConfig, client.execute)
     expect(calls).toBe(1)
     expect(run.records[0].failure).toBe(kind)
@@ -104,11 +104,11 @@ test('auth, balance and permanent request failures stop immediately without echo
 
 test('429 retries once and the adapter decodes an anonymous answer without leaking test data', async () => {
   let calls = 0
-  const client = deepSeek('fixture', 'fake', 1000, (async (_url: unknown, init: RequestInit) => {
+  const client = deepSeek('deepseek-v4.1-flash-1214', 'fake', 1000, (async (_url: unknown, init: RequestInit) => {
     if (++calls === 1) return new Response(null, { status: 429, headers: { 'Retry-After': '0' } })
     const input = JSON.parse(JSON.parse(String(init.body)).messages[1].content)
     const [id] = input.variants.find(([, text]: string[]) => text === discovery[0].descriptions.strict)
-    return Response.json({ model: 'fixture', choices: [{ message: { content: JSON.stringify({ 'solution.ts': id }) } }] })
+    return Response.json({ model: 'deepseek-v4.1-flash-1214', choices: [{ message: { content: JSON.stringify({ 'solution.ts': id }) } }] })
   }) as typeof fetch)
   const rows: string[] = []
   const run = await runTrials([discovery[0]], runConfig, client.execute, row => rows.push(row.status))

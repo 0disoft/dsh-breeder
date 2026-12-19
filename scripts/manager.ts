@@ -1,3 +1,4 @@
+import {flashRoute} from '../src/flash-model'
 import {reproduce} from './reproduce'
 import {grade} from './harness-runner'
 import {accountRequest,linked} from '../src/account-client'
@@ -154,7 +155,7 @@ async function api(data: Record<string, any>) {
     const { task, kind, grader, note } = data
     const base = harnessTasks.find(item => item.id === task)
     if (demo || !base || !graders.includes(grader) || grader === 'fileScope@1' || grader === 'maxToolCalls@1' ||
-        typeof note !== 'string' || !note.trim() || note.length > 300 || !model || !/^[a-zA-Z0-9._-]{1,80}$/.test(model)) {
+        typeof note !== 'string' || !note.trim() || note.length > 300 || !flashRoute(model)) {
       throw Error('실제 환경에서 모델 ID와 300자 이내의 설명을 입력하세요.')
     }
     const request = { model, prompt: base.prompt, grader, note }

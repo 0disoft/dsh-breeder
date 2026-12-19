@@ -32,6 +32,7 @@ test('worker and optimizer share the Hard v1 request cap',async()=>{
     const model={provider:'deepseek' as const,model:api.model,inputPrice:0.3,outputPrice:1.2}
     const spend=new Spending({requests:1})
     const send=Object.assign(async (_url:Parameters<typeof fetch>[0],init?:RequestInit)=>{
+    if(String(_url)==='https://api.deepseek.com/models') return Response.json({data:[{id:'deepseek-flash',name:'DeepSeek-V4.1-Flash',badge:{text:'1214'}}]})
       const body=JSON.parse(String(init?.body))
       expect(body.thinking.type).toBe('disabled')
       expect(body.messages[0].content).toContain('rule.js')

@@ -63,7 +63,7 @@ test('cancelling stalled discovery releases the session and ignores late model r
     await new Promise<void>(resolve => setImmediate(resolve))
     expect((await send('review --stats')).text).toContain('완료된 비교가 없어요')
     expect(await send(confirm)).toMatchObject({kind:'success',text:expect.stringContaining('second answer')})
-    expect(attempts).toBe(2)
+    expect(attempts).toBe(3)
   } finally { commands.dispose() }
 })
 

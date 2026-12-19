@@ -94,9 +94,9 @@ test('draft provider receives only public prompt, grader and note, rejects extra
   const send = (async (_url: string, options: RequestInit) => {
     const body = JSON.parse(String(options.body))
     expect(JSON.parse(body.messages[1].content)).toEqual({prompt:'Reject negatives',grader:'throws@1',note:'negative'})
-    return Response.json({ model:'fake', choices:[{message:{content}}] })
+    return Response.json({ model:'deepseek-v4.1-flash-1214', choices:[{message:{content}}] })
   }) as unknown as typeof fetch
-  const client = deepSeek('fake','fixture',1000,send)
+  const client = deepSeek('deepseek-v4.1-flash-1214','fixture',1000,send)
   const draft = () => client.draft('Reject negatives','throws@1','negative')
   expect(await draft()).toEqual({input:-2,expected:true})
   content = '{"input":-2,"expected":true,"approval":"bad"}'

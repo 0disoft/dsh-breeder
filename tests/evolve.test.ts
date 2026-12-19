@@ -137,10 +137,10 @@ test('API adapter accepts strict JSON, records measured usage, rejects extra fie
   const fake = async (_url: unknown, init?: RequestInit) => {
     expect(init?.redirect).toBe('error')
     sent.push(String(init?.body))
-    return Response.json({ model: 'fixture', choices: [{ message: { content: JSON.stringify(replies.shift()) } }],
+    return Response.json({ model: 'deepseek-v4.1-flash-1214', choices: [{ message: { content: JSON.stringify(replies.shift()) } }],
       usage: { prompt_tokens: 12, completion_tokens: 5 } })
   }
-  const api = deepSeek('fixture', 'private-key', 1000, fake as typeof fetch)
+  const api = deepSeek('deepseek-v4.1-flash-1214', 'private-key', 1000, fake as typeof fetch)
   const feedback: Feedback = { current: 'combined', failures: { empty: 2 }, choices: [] }
   expect((await api.propose(feedback)).id).toBe('full')
   expect((await api.propose(feedback)).id).toBeNull()
@@ -148,7 +148,7 @@ test('API adapter accepts strict JSON, records measured usage, rejects extra fie
   expect(result).toMatchObject({ patch: { 'solution.ts': 'strict' }, usage: { inputTokens: 12, outputTokens: 5 } })
   expect(sent.join('')).not.toContain('private-key')
   expect(sent[2]).toContain('Check input types')
-  expect(() => deepSeek('fixture', undefined, 1000)).toThrow()
+  expect(() => deepSeek('deepseek-v4.1-flash-1214', undefined, 1000)).toThrow()
 })
 
 test('same winner is a search tie without suppressing a recommendation', async () => {

@@ -1,3 +1,4 @@
+import {flashRoute} from '../src/flash-model'
 import {runPlan,runUsage,stageUsage} from '../src/run-contract'
 import {validateSavings,savingsDecision,type Savings} from '../src/savings'
 import {expanded} from '../src/expanded-suite'
@@ -31,6 +32,7 @@ export async function compete(root:string,key:string,legacy:Workflow,config?:Con
   if(config) {
     for(const role of [config.worker,config.frontier,config.reviewer,config.optimizer]){
       if(role && (role.provider==='deepseek-account')!==account) throw Error('공급자와 실행 모드가 일치하지 않아요.')
+      if(role && (role.provider!==(account?'deepseek-account':'deepseek') || !flashRoute(role.model) || role.model!==config.worker.model)) throw Error('DeepSeek V4.1 Flash 1214 only')
     }
     if(account && (config.caps?.usd!==undefined || config.cost!==undefined)) throw Error('계정 모드는 요청·토큰 상한을 사용하세요.')
   }

@@ -12,9 +12,9 @@ test('per-turn reservation rejects unauthorized and over-budget requests before 
   let calls = 0
   const mock = async () => {
     calls++
-    return Response.json({usage:{prompt_tokens:30,completion_tokens:10}})
+    return Response.json({model:'deepseek-v4.1-flash-1214',usage:{prompt_tokens:30,completion_tokens:10}})
   }
-  const relay = harnessRelay('test','secret',meter,mock as unknown as typeof fetch)
+  const relay = harnessRelay('deepseek-v4.1-flash-1214','secret',meter,mock as unknown as typeof fetch)
   const request = (turn:number,token:string) => fetch(relay.url,{method:'POST',headers:{Authorization:'Bearer ' + token},body:JSON.stringify({turn,messages:[]})})
   try {
     expect((await request(1,'wrong')).status).toBe(403)
@@ -27,7 +27,7 @@ test('per-turn reservation rejects unauthorized and over-budget requests before 
 
 test('goal selection requires real measurements, repeats and pricing', () => {
   expect(() => experimentPlan({goal:'speed'})).toThrow()
-  expect(() => experimentPlan({model:'a',goal:'cost'})).toThrow()
+  expect(() => experimentPlan({model:'deepseek-flash',goal:'cost'})).toThrow()
   expect(() => experimentPlan({goal:'stability'})).toThrow()
   const a = {strategy:'full' as const,passed:12,passAll:1,firstPass:1,regression:0,p95:60,tokensPerPass:100,usdPerPass:0.02}
   const b = {...a,passAll:0.5,p95:100,usdPerPass:0.04}

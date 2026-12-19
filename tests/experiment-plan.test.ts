@@ -12,25 +12,29 @@ import { suiteFor } from '../src/suite'
 import { Spending } from '../src/spending'
 
 test('shared plan defaults to one worker, budgets one optional advisory and rejects offline mixing', () => {
-  const single = experimentPlan({ model: 'worker' })
+  const single = experimentPlan({ model: 'deepseek-flash' })
   expect(single.roles!.optimizer).toBe(single.roles!.worker)
-  const split = experimentPlan({ model: 'worker', optimizer: 'planner', judge: 'reviewer' })
+  const split = experimentPlan({ model: 'deepseek-flash', optimizer: 'deepseek-flash', judge: 'deepseek-flash' })
   expect(split.limit).toBe(single.limit + 1)
-  expect(split.roles!.optimizer.model).toBe('planner')
+  expect(split.roles!.optimizer.model).toBe('deepseek-flash')
   expect(split.signature).not.toBe(single.signature)
   expect(experimentPlan({}).limit).toBe(0)
-  expect(() => experimentPlan({ judge: 'reviewer' })).toThrow()
-  expect(() => experimentPlan({ model: 'w', 'max-cost': '1' })).toThrow()
+  expect(() => experimentPlan({ judge: 'deepseek-flash' })).toThrow()
+  expect(() => experimentPlan({ model: 'deepseek-flash', 'max-cost': '1' })).toThrow()
   expect(() => experimentPlan({ 'validation-repeats': '11' })).toThrow()
 })
 
-test('custom provider has separate credential and no native thinking option', async () => {
-  const role = roleConfig('judge', 'vendor/reviewer', { BREEDER_JUDGE_BASE_URL: 'https://example.org/v1/' })
-  expect(role.credential).toBe('BREEDER_JUDGE_API_KEY')
-  expect(() => roleConfig('judge', 'j', { BREEDER_JUDGE_BASE_URL: 'http://example.org' })).toThrow()
+test('only native Flash roles are allowed and advisory calls honor the budget', async () => {
+  const id = 'deepseek-v4.1-flash-1214'
+  for (const name of ['worker','optimizer','judge'] as const) {
+    expect(() => roleConfig(name, 'deepseek-v4-pro')).toThrow('1214')
+    expect(() => roleConfig(name, id, { ['BREEDER_'+name.toUpperCase()+'_BASE_URL']: 'https://example.org/v1/' })).toThrow('1214')
+  }
+  const role = roleConfig('judge',id)
+  expect(role.credential).toBe('DEEPSEEK_API_KEY')
   const send = async (url: unknown, init: RequestInit) => {
-    expect(url).toBe('https://example.org/v1/chat/completions')
-    expect(JSON.parse(String(init.body)).thinking).toBeUndefined()
+    expect(url).toBe('https://api.deepseek.com/chat/completions')
+    expect(JSON.parse(String(init.body)).thinking).toEqual({type:'disabled'})
     return Response.json({ model: role.model, choices: [{ message: { content: JSON.stringify({ verdict: 'uncertain' }) } }] })
   }
   const meter = new Spending({ requests: 1 })

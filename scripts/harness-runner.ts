@@ -1,5 +1,5 @@
 import { harnessRelay } from './harness-relay'
-import type { Spending } from '../src/spending'
+import { Spending } from '../src/spending'
 import { execFile } from 'node:child_process'
 import { join } from 'node:path'
 import { requireDesktop, hostScript } from './desktop'
@@ -46,11 +46,11 @@ export async function runHarness(tasks: Task[], ids: string[], model?: string, c
       const start = Date.now()
       const key = process.env.DEEPSEEK_API_KEY
       if (model && !key) throw Error('Missing API key')
-      const relay = model && spending ? harnessRelay(model,key!,spending) : undefined
+      const relay = model ? harnessRelay(model,key!,spending ?? new Spending({requests:8})) : undefined
       const job = { lab: true, relay:relay?.url, strategy: id, files: task.files, example: task.example,
         task: JSON.stringify({ prompt: task.prompt, files: names, example: task.example,
           instructions: instruction + ' Up to 8 turns. Return one JSON object per turn: {"op":"read","file":"<filename>"}, {"op":"test"}, {"op":"write","file":"<filename>","source":"full file"} or {"op":"done"}.' }),
-        ...(model ? { model, approved: true, key: relay?.token ?? key } : { actions: [
+        ...(model ? { model, approved: true, key: relay!.token } : { actions: [
           ...names.map(file => ({ op: 'read', file })), { op: 'test' },
           ...names.filter(file => task.answer[file] !== task.files[file]).map(file => ({ op: 'write', file, source: task.answer[file] })), { op: 'test' }, { op: 'done' },
         ] }) }

@@ -1,3 +1,4 @@
+import {flashRoute} from '../src/flash-model'
 import { projectCases } from '../src/observations'
 import { storage, projectKey } from '../src/project-state'
 import { checkIsolation, runHarness } from './harness-runner'
@@ -24,7 +25,7 @@ const tasks = values.project ? projectCases(storage(!!values['demo-cases']), pro
 if (values.project && !tasks.length) throw Error('No approved cases for this project and task type')
 if (!tasks.length) throw Error('Unknown task: ' + harnessTasks.map(t => t.id).join(', '))
 if (model !== undefined) {
-  if (!/^[a-zA-Z0-9._-]{1,80}$/.test(model)) throw Error('Invalid model')
+  if (!flashRoute(model)) throw Error('DeepSeek V4.1 Flash 1214 only')
   console.log('DeepSeek API 최대 ' + 16 * tasks.length + '회, 응답당 1024토큰 이하')
   if (values.project && !values['approve-sources']) throw Error('프로젝트 파일 전송에는 --approve-sources가 필요합니다.')
   if (!values['approve-paid'] || !process.env.DEEPSEEK_API_KEY) throw Error('Requires --approve-paid and DEEPSEEK_API_KEY')

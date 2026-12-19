@@ -11,19 +11,16 @@ export function workflowPanel({ $, api, bind, toast, download, t, reviewRestore,
   async function loadModels(){
     const view=generation
     $('wfRace').disabled=true
+    $('accountWorker').replaceChildren()
+    $('wfFlash').replaceChildren()
     $('accountState').textContent=t('계정 모델 확인 중')
     try{
       const models=await api('accountModels')
       if(view!==generation) return
       if(!models.length) throw Error(t('사용 가능한 모델이 없어요. 하네스 로그인 상태를 확인하세요.'))
-      for(const id of ['accountWorker','accountFrontier']){
-        const picker=$(id)
-        const last=picker.value
-        picker.replaceChildren(...models.map(model=>new Option(model,model)))
-        if(models.includes(last)) picker.value=last
-        else picker.selectedIndex=id==='accountWorker'?0:Math.min(1,models.length-1)
+      for(const id of ['accountWorker','wfFlash']) {
+        $(id).replaceChildren(...models.map(model=>new Option('DeepSeek V4.1 Flash 1214',model)))
       }
-      $('wfFlash').replaceChildren(...models.filter(m=>/flash/i.test(m)&&!/pro/i.test(m)).map(m=>new Option(m,m)))
       $('accountState').textContent=t('DeepSeek 계정 연결 · 모델 ')+models.length+t('개')
       $('wfRace').disabled=false
     }catch(error){
@@ -511,14 +508,14 @@ export function workflowPanel({ $, api, bind, toast, download, t, reviewRestore,
     if (!form.reportValidity()) return
     const fields = Object.fromEntries(new FormData(form))
     const savings=fields.release==='savings'?{margin:+fields.margin,required:fields.requiredTasks.split(',').map(s=>s.trim()).filter(Boolean)}:undefined
-    const role = name => account
-      ? {provider:'deepseek-account',model:$(name==='worker'?'accountWorker':'accountFrontier').value,inputPrice:0,outputPrice:0}
-      : ({provider:fields[name+'Provider'],model:fields[name+'Model'],inputPrice:+fields[name+'Input'],outputPrice:+fields[name+'Output']})
+    const model=account
+      ? {provider:'deepseek-account',model:$('accountWorker').value,inputPrice:0,outputPrice:0}
+      : {provider:'deepseek',model:'deepseek-flash',inputPrice:+fields.workerInput,outputPrice:+fields.workerOutput}
     const seed = fields.seedKey || fields.seedId ? {key:fields.seedKey.trim(),id:fields.seedId.trim()} : undefined
     return execute('race',{selection,suite:suite.value,resume:$('wfResume').value||undefined,config:{
       account:account||undefined,controls:!!fields.controls,caps:fields.calls||fields.tokens||fields.usd||fields.ms?{calls:+fields.calls||12,tokens:+fields.tokens||undefined,usd:+fields.usd||undefined,ms:+fields.ms||undefined}:undefined,
-      reviewer:fields.review?role(fields.review):undefined,optimizer:fields.optimizer?role(fields.optimizer):undefined,
-      parallel:+fields.parallel,image:fields.image.trim()||undefined,shareDraft:fields.shareDraft?true:undefined,checkpoint:!!fields.checkpoint,worker:role('worker'),frontier:role('frontier'),requests:+fields.requests,cost:account?undefined:+fields.cost,candidates:+fields.candidates,seed,savings,final:!!savings||!!fields.final}})
+      optimizer:fields.optimizer?model:undefined,
+      parallel:+fields.parallel,image:fields.image.trim()||undefined,shareDraft:fields.shareDraft?true:undefined,checkpoint:!!fields.checkpoint,worker:model,frontier:model,requests:+fields.requests,cost:account?undefined:+fields.cost,candidates:+fields.candidates,seed,savings,final:!!savings||!!fields.final}})
   })
   async function file(id) {
     const item = $(id).files[0]
