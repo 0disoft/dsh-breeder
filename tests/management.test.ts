@@ -22,6 +22,21 @@ test('deployment results separate experiments, versions, task types and unconfir
   expect(groups.find(g=>g.experiment)).toMatchObject({experiment:'exp',total:1,direct:false})
 })
 
+test('group turns across sessions while keeping experiments and routed traffic separate', () => {
+  const row = { revision:2, deployment:'d', taskType:'docs', strategy:'full', hash:'v',
+    model:'m', at:0, source:'confirmed' as const, passed:true }
+  const sessions = Array.from({length:5}, (_,i) => ({...row,group:String(i),passed:i !== 0}))
+  const {groups} = outcomeGroups([
+    ...sessions.map(turn => ({...turn,comparison:'a'})),
+    ...sessions.map(turn => ({...turn,routed:'a'})),
+    {...row,comparison:'b',group:'other'},
+  ],'m')
+  expect(groups).toHaveLength(3)
+  expect(groups.find(g => g.experiment === 'a')).toMatchObject({confirmed:5,passed:4})
+  expect(groups.find(g => g.experiment === 'b')).toMatchObject({confirmed:1,passed:1})
+  expect(groups.find(g => !g.experiment)).toMatchObject({confirmed:5,passed:4,direct:false})
+})
+
 test('route explicit requests only and preserve ambiguous or analysis-only intent', () => {
   expect(classify('로그인 오류 수정해줘')).toBe('bugfix')
   expect(classify('버그 원인만 분석해 줘')).toBeUndefined()

@@ -205,13 +205,13 @@ export function outcomeGroups(rows: Outcome[], model: string) {
   let excluded = 0
   for (const row of rows) {
     if (row.model !== model) continue
-    const { taskType, strategy, hash, revision, deployment, comparison, policy, routed, group } = row
+    const { taskType, strategy, hash, revision, deployment, comparison, policy, routed } = row
     if (!model || model.startsWith('(') || !taskType || !strategy || !hash || !deployment ||
         !Number.isSafeInteger(revision) || !['session','confirmed'].includes(row.source ?? '')) {
       excluded++
       continue
     }
-    const key = JSON.stringify([taskType,strategy,hash,revision,deployment,comparison,policy,routed,group])
+    const key = JSON.stringify([taskType,strategy,hash,revision,deployment,comparison,policy,routed])
     const entry: Group = groups.get(key) ?? {
       model, taskType, strategy, hash, revision, deployment, experiment: comparison,
       direct: !comparison && !policy && !routed,
