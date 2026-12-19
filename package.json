@@ -1,6 +1,6 @@
 {
   "name": "dsh-breeder",
-  "version": "3.24.0",
+  "version": "3.24.1",
   "description": "Evolve and optimize AI workflows through experimentation and comparison.",
   "icon": "./icon.png",
   "repository": {"type":"git","url":"git+https://github.com/0disoft/dsh-breeder.git"},

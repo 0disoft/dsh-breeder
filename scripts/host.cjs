@@ -96,7 +96,19 @@ async function probe(replay) {
     }
     if (projectProbe) {
       await ctx.plugin(load('dsh-commands').default,{})
+      const routes = new Set()
+      const registerServer = () => ctx.provide('webServer', {
+        register(route) {
+          routes.add(route.path)
+          return () => routes.delete(route.path)
+        },
+      })
+      await ctx.plugin(load('dsh-client-connection'), {})
+      if (replay.strategy === 'baseline') registerServer()
       await ctx.plugin(require('..'))
+      if (replay.strategy !== 'baseline') registerServer()
+      await new Promise(resolve => setImmediate(resolve))
+      assert.ok(routes.has('/dsh-breeder'), 'Breeder settings route unavailable')
     }
     ctx.llm.registerAdapter(['offline'], model)
     if (replay) {
