@@ -13,6 +13,23 @@ export type HarnessLlm={
   }>
 }
 const provider='deepseek-account'
+// Harness listModels has no signal parameter. Stop waiting even if the host never replies.
+export async function accountModels(llm: HarnessLlm, signal: AbortSignal) {
+  signal.throwIfAborted()
+  let onAbort: (() => void) | undefined
+  const cancelled = new Promise<never>((_, reject) => {
+    onAbort = () => reject(signal.reason)
+    signal.addEventListener('abort', onAbort, { once: true })
+  })
+  try {
+    const models = await Promise.race([llm.listModels(provider), cancelled])
+    signal.throwIfAborted()
+    return models
+  } finally {
+    if (onAbort) signal.removeEventListener('abort', onAbort)
+  }
+}
+
 export type AccountCall={model:string;system:string;user:string}
 export async function accountCompletion(llm:HarnessLlm,sessionId:string,request:AccountCall,signal:AbortSignal) {
   const {model,system,user}=request
@@ -57,7 +74,7 @@ export function attachAccount(child:ChildProcess,llm:HarnessLlm,sessionId:string
     try {
       const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(61000)])
       if(op==='models') {
-        const models=await llm.listModels(provider)
+        const models=await accountModels(llm,signal)
         reply({value:models.map(m=>m.id)})
       } else if(op==='complete') reply({value:await accountCompletion(llm,sessionId,message.request,signal)})
     } catch {

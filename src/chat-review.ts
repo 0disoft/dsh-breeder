@@ -1,7 +1,7 @@
 import { reviewBudget } from './review-budget'
 import { comparisonHistory, reviewKey } from './review-history'
 import { randomUUID } from 'node:crypto'
-import { accountCompletion, type HarnessLlm } from './account-host'
+import { accountCompletion, accountModels, type HarnessLlm } from './account-host'
 
 export function reviewRoute(task: string) {
   if (/验证|必须|保留|代码|检查|不得|不要|不能|जाँच|सत्याप|कोड|बिना|ज़रूर|नहीं|\b(?:verifica|código|sin|excepto|conserva|vérifie|code|sans|sauf|conserve|pas|no|doit|debe)\b/iu.test(task) ||
@@ -57,8 +57,7 @@ export function reviewCommands(getLlm?: () => HarnessLlm | undefined, history = 
       if (!llm) return fail(t('DeepSeek 계정 연결을 확인하세요.'))
       if (!/^confirm(?:\s|$)/.test(input)) {
         forget(id)
-        const models = await llm.listModels('deepseek-account')
-        signal.throwIfAborted()
+        const models = await accountModels(llm, signal)
         const model = models.find(row => flash.test(row.id))?.id
         if (!model) return fail(t('계정에서 DeepSeek V4.1 Flash 1214를 확인하지 못해 중단했어요.'))
         const token = randomUUID().slice(0, 8)

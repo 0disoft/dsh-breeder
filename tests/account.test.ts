@@ -1,7 +1,7 @@
 import {test,expect} from 'bun:test'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
-import {accountCompletion,attachAccount,type HarnessLlm} from '../src/account-host'
+import {accountModels,accountCompletion,attachAccount,type HarnessLlm} from '../src/account-host'
 import {compete} from '../scripts/competition'
 import {single} from '../src/workflow'
 
@@ -49,6 +49,15 @@ test('account plans neither invoke providers nor accept API role fallback',async
   expect(plan).toMatchObject({plan:{config,custom:false}})
   await expect(compete('.','f'.repeat(64),single('baseline'),{...config,reviewer:{...model,provider:'openai'}})).rejects.toThrow('공급자')
 })
+test('model discovery respects timeout even when the host never responds', async () => {
+  const host: HarnessLlm = { ...llm, listModels: () => new Promise(() => {}) }
+  const controller = new AbortController()
+  const pending = accountModels(host,controller.signal)
+  const timeout = new DOMException('Expired','TimeoutError')
+  controller.abort(timeout)
+  await expect(pending).rejects.toBe(timeout)
+})
+
 test('cancelled account calls cannot return partial output',async()=>{
   await expect(accountCompletion(llm,'session',{model:'fixture',system:'',user:''},AbortSignal.abort())).rejects.toThrow()
 })

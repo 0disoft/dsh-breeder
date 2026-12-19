@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { comparisonHistory } from '../src/review-history'
 import { managerHost } from '../src/manager-host'
-import { reviewRoute } from '../src/chat-review'
+import { reviewCommands, reviewRoute } from '../src/chat-review'
 import type { HarnessLlm } from '../src/account-host'
 import { registerWorkflow, type Commands } from '../src/workflow-command'
 
@@ -35,6 +35,37 @@ function fixture(review: string, available = model) {
   }
   return { calls, send, preview, dispose }
 }
+
+test('cancelling stalled discovery releases the session and ignores late model replies', async () => {
+  const first = Promise.withResolvers<{id:string}[]>()
+  let attempts = 0
+  const commands = reviewCommands(() => ({
+    listModels: async () => ++attempts === 1 ? first.promise : [{id:model}],
+    async prepareCall(config) {
+      return { config, async *stream() {
+        yield { type:'text-delta', text:'second answer' }
+        yield { type:'usage', usage:{ inputTokens:2, outputTokens:3 } }
+        yield { type:'finish', reason:{ kind:'stop' } }
+      } }
+    },
+  }))
+  const send = (action:string) => commands.handle(action, process.cwd(), 'one')
+  try {
+    const pending = send('review first')
+    expect(attempts).toBe(1)
+    await send('review cancel')
+    expect(await pending).toMatchObject({ kind:'error', text:expect.stringContaining('취소') })
+    const next = await send('review --single second')
+    expect(next.kind).toBe('success')
+    const confirm = next.text.match(/review confirm [a-f0-9]{8}/)?.[0]
+    if (!confirm) throw Error('Missing approval after cancellation')
+    first.resolve([{id:model}])
+    await new Promise<void>(resolve => setImmediate(resolve))
+    expect((await send('review --stats')).text).toContain('완료된 비교가 없어요')
+    expect(await send(confirm)).toMatchObject({kind:'success',text:expect.stringContaining('second answer')})
+    expect(attempts).toBe(2)
+  } finally { commands.dispose() }
+})
 
 test('doctor works without a workspace and does not call the model', async () => {
   const f = fixture('')
