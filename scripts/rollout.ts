@@ -1,6 +1,6 @@
 import {applyPolicy,projectRelease} from './project-release'
 import {checkEvidence,graphOf,qualifiesForRelease} from '../src/experiment'
-import {recommend,type Observation} from '../src/workflow-routing'
+import {assessDeployment} from '../src/workflow-routing'
 import {savingsDecision} from '../src/savings'
 import {armIds,baselines,candidate as candidateArm,rolloutArms} from '../src/competition-arms'
 import {trackModel,ModelChange} from '../src/model-version'
@@ -230,18 +230,20 @@ export async function rollout(root:string,key:string,legacy:Workflow,action:stri
         const observation = consentId && observationConsent(key) === consentId
           ? {taskType:route?.inferred ?? classify(taskInput.prompt),model:seen.worker && model.provider+'@'+seen.worker,graphHash}
           : {}
-        const samples:Observation[]=[...(state.samples??[]),{...state.last,...observation,tokens:spending.tokens+(reviewSpend?.tokens??0)}].slice(-10)
+        const latest = {...state.last, ...observation, tokens:spending.tokens+(reviewSpend?.tokens??0)}
+        const {samples, advice, stop} = assessDeployment(state.samples ?? [], latest, !!config.account, !!release)
         state.samples=samples
-        state.advice=recommend(samples,!!config.account)
+        state.advice=advice
         state.history.push(result.passed)
-        if(release && state.advice.length){
-          save({...state,percent:0,recheck:{id,reason:state.advice.join(' · '),at:Date.now()}})
-          return {route,id,projectSource:state.projectSource,candidate,percent:0,recheck:true,spending,...result}
-        }
-        if (samples.slice(-5).filter(sample=>!sample.passed).length>=2) state.percent=0
-        if(!state.percent) {
+        if (stop) {
+          const recheck = {id, reason:stop.reason, at:Date.now()}
+          if (stop.kind === 'advice') {
+            save({...state,percent:0,recheck})
+            return {route,id,projectSource:state.projectSource,candidate,percent:0,recheck:true,spending,...result}
+          }
+          state.percent=0
           const fallback=!release && state.previous?.id!==id?state.previous:undefined
-          save({...fallback??state,recheck:{id,reason:'최근 5회 중 2회 실패',at:Date.now()}})
+          save({...fallback??state,recheck})
           return {route,id,projectSource:state.projectSource,candidate,percent:fallback?.percent??0,recheck:true,spending,reviewSpend,...result}
         }
         save(state)
