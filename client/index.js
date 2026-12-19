@@ -5,6 +5,25 @@ window.__ModuleLoader__.load({
     const h = React.createElement
     const dictionaries = {
       "en": {
+        "shared": "Automatically apply built-in instructions across projects",
+        "override": "This project",
+        "inherit": "Use shared setting",
+        "yes": "On",
+        "no": "Off",
+        "restore": "Restore recommended settings",
+        "restoreHint": "Reset automatic instructions to on for all inheriting projects and remove this project override. Keep approvals and experiment consent.",
+        "preview": "Preview using the last model",
+        "unknownModel": "Model unknown until the first turn",
+        "unknownTask": "Task not yet known",
+        "scopeProject": "Project scope",
+        "scopeTask": "Task scope",
+        "rollback": "Previous rollback preserved",
+        "goal": "Custom goal takes priority",
+        "unmatched": "No compatible instruction",
+        "stale": "Settings changed. Refresh before saving.",
+        "experiment": "Live experiment takes priority",
+        "approved": "Approved strategy takes priority",
+        "match": "Matching built-in instruction",
         "nextTurn": "Next turn",
         "noCalls": "No extra model calls for automatic instructions.",
         "off": "Built-in instructions disabled",
@@ -63,6 +82,25 @@ window.__ModuleLoader__.load({
         "method": "Review method"
       },
       "ko": {
+        "shared": "공통 설정 · 내장 지침 자동 적용",
+        "override": "이 프로젝트",
+        "inherit": "공통 설정 따르기",
+        "yes": "켜짐",
+        "no": "꺼짐",
+        "restore": "권장 설정 복원",
+        "restoreHint": "공통 자동 적용을 켜고 이 프로젝트는 공통 설정을 따르게 합니다. 승인과 실험 동의는 유지됩니다.",
+        "preview": "최근 모델 기준 미리보기",
+        "unknownModel": "첫 대화 후 모델을 확인할 수 있어요.",
+        "unknownTask": "작업 유형 미정",
+        "scopeProject": "프로젝트 범위",
+        "scopeTask": "작업 범위",
+        "rollback": "이전 롤백 보존됨",
+        "goal": "사용자 지정 목표 우선",
+        "unmatched": "호환되는 지침 없음",
+        "stale": "설정이 변경되었습니다. 저장하기 전에 새로 고침하세요.",
+        "experiment": "실시간 실험 우선",
+        "approved": "승인된 전략 우선",
+        "match": "일치하는 기본 제공 지침",
         "nextTurn": "다음 대화 설정",
         "noCalls": "자동 지침은 모델을 추가로 호출하지 않아요.",
         "off": "내장 지침 비활성화됨",
@@ -121,6 +159,25 @@ window.__ModuleLoader__.load({
         "method": "리뷰 방법"
       },
       "zh-Hans": {
+        "shared": "在所有项目中自动应用内置指令",
+        "override": "此项目",
+        "inherit": "使用共享设置",
+        "yes": "开启",
+        "no": "关闭",
+        "restore": "恢复推荐设置",
+        "restoreHint": "将所有继承项目中的自动指令重置为开启，并移除此项目的覆盖设置。保留审批和实验同意。",
+        "preview": "使用上一个模型预览",
+        "unknownModel": "在首次对话回合前模型未知",
+        "unknownTask": "任务尚不可知",
+        "scopeProject": "项目范围",
+        "scopeTask": "任务范围",
+        "rollback": "已保留之前的回滚",
+        "goal": "自定义目标优先",
+        "unmatched": "没有兼容的指令",
+        "stale": "设置已更改。保存前请刷新。",
+        "experiment": "实时实验优先",
+        "approved": "已批准的策略优先",
+        "match": "匹配的内置指令",
         "nextTurn": "下一轮",
         "noCalls": "自动指令不会额外调用模型。",
         "off": "内置指令已禁用",
@@ -179,6 +236,25 @@ window.__ModuleLoader__.load({
         "method": "审查方法"
       },
       "hi": {
+        "shared": "सभी प्रोजेक्टों में अंतर्निहित निर्देश स्वतः लागू करें",
+        "override": "यह प्रोजेक्ट",
+        "inherit": "साझा सेटिंग का उपयोग करें",
+        "yes": "चालू",
+        "no": "बंद",
+        "restore": "अनुशंसित सेटिंग्स पुनर्स्थापित करें",
+        "restoreHint": "सभी इनहेरिट करने वाले प्रोजेक्टों के लिए स्वचालित निर्देशों को चालू पर रीसेट करें और इस प्रोजेक्ट का ओवरराइड हटाएँ। स्वीकृतियाँ और प्रयोग की सहमति बनाए रखें।",
+        "preview": "अंतिम मॉडल से पूर्वावलोकन करें",
+        "unknownModel": "पहले टर्न तक मॉडल अज्ञात",
+        "unknownTask": "कार्य अभी अज्ञात है",
+        "scopeProject": "प्रोजेक्ट दायरा",
+        "scopeTask": "कार्य दायरा",
+        "rollback": "पिछला रोलबैक सुरक्षित रखा गया",
+        "goal": "कस्टम लक्ष्य प्राथमिकता पर",
+        "unmatched": "कोई संगत निर्देश नहीं",
+        "stale": "सेटिंग्स बदल गई हैं। सहेजने से पहले रीफ़्रेश करें।",
+        "experiment": "लाइव प्रयोग प्राथमिकता पर",
+        "approved": "स्वीकृत रणनीति प्राथमिकता पर",
+        "match": "मिलता-जुलता अंतर्निहित निर्देश",
         "nextTurn": "अगला टर्न",
         "noCalls": "स्वचालित निर्देशों के लिए कोई अतिरिक्त मॉडल कॉल नहीं।",
         "off": "अंतर्निहित निर्देश अक्षम",
@@ -237,6 +313,25 @@ window.__ModuleLoader__.load({
         "method": "समीक्षा विधि"
       },
       "es": {
+        "shared": "Aplicar automáticamente las instrucciones integradas en todos los proyectos",
+        "override": "Este proyecto",
+        "inherit": "Usar configuración compartida",
+        "yes": "Activado",
+        "no": "Desactivado",
+        "restore": "Restaurar la configuración recomendada",
+        "restoreHint": "Restablecer las instrucciones automáticas a activado para todos los proyectos que las heredan y eliminar esta anulación del proyecto. Mantener las aprobaciones y el consentimiento de experimentos.",
+        "preview": "Vista previa con el último modelo",
+        "unknownModel": "Modelo desconocido hasta el primer turno",
+        "unknownTask": "Tarea aún desconocida",
+        "scopeProject": "Ámbito del proyecto",
+        "scopeTask": "Ámbito de la tarea",
+        "rollback": "Reversión anterior conservada",
+        "goal": "El objetivo personalizado tiene prioridad",
+        "unmatched": "Ninguna instrucción compatible",
+        "stale": "La configuración cambió. Actualiza antes de guardar.",
+        "experiment": "El experimento en vivo tiene prioridad",
+        "approved": "La estrategia aprobada tiene prioridad",
+        "match": "Instrucción integrada coincidente",
         "nextTurn": "Siguiente turno",
         "noCalls": "No hay llamadas adicionales al modelo para instrucciones automáticas.",
         "off": "Instrucciones integradas deshabilitadas",
@@ -295,6 +390,25 @@ window.__ModuleLoader__.load({
         "method": "Método de revisión"
       },
       "fr": {
+        "shared": "Appliquer automatiquement les instructions intégrées à tous les projets",
+        "override": "Ce projet",
+        "inherit": "Utiliser le paramètre partagé",
+        "yes": "Activé",
+        "no": "Désactivé",
+        "restore": "Restaurer les paramètres recommandés",
+        "restoreHint": "Rétablir les instructions automatiques sur activé pour tous les projets héritiers et supprimer cette dérogation du projet. Conserver les approbations et le consentement aux expérimentations.",
+        "preview": "Aperçu avec le dernier modèle",
+        "unknownModel": "Modèle inconnu jusqu'au premier tour",
+        "unknownTask": "Tâche encore inconnue",
+        "scopeProject": "Portée du projet",
+        "scopeTask": "Portée de la tâche",
+        "rollback": "Restauration précédente conservée",
+        "goal": "L'objectif personnalisé est prioritaire",
+        "unmatched": "Aucune instruction compatible",
+        "stale": "Les paramètres ont changé. Actualisez avant d'enregistrer.",
+        "experiment": "L'expérimentation en direct est prioritaire",
+        "approved": "La stratégie approuvée est prioritaire",
+        "match": "Instruction intégrée correspondante",
         "nextTurn": "Tour suivant",
         "noCalls": "Aucun appel supplémentaire au modèle pour les instructions automatiques.",
         "off": "Instructions intégrées désactivées",
@@ -433,7 +547,7 @@ window.__ModuleLoader__.load({
           if (!result.ok) {
             const code = result.error?.code
             setState(null)
-            setError(t(code === 'BREEDER_FORBIDDEN' ? 'forbidden' : code === 'BREEDER_SESSION' ? 'missing' : 'error'))
+            setError(t(code === 'BREEDER_FORBIDDEN' ? 'forbidden' : code === 'BREEDER_SESSION' ? 'missing' : code === 'BREEDER_STALE' ? 'stale' : 'error'))
             return
           }
           setState(result.value)
@@ -450,6 +564,10 @@ window.__ModuleLoader__.load({
         request()
         return () => { generation.current++ }
       }, [sessionId, connection])
+      function change(action, enabled) {
+        return request({ action, key: state.key, previousShared: state.shared, previousOverride: state.override, enabled })
+      }
+      const preview = state?.preview
       const last = state?.last
       return h('section', { 'aria-busy': busy },
         h('h2', null, state?.project ?? 'Breeder'),
@@ -458,9 +576,21 @@ window.__ModuleLoader__.load({
         state && sessionId && h(React.Fragment, null,
           h('h3', null, t('nextTurn')),
           h('label', null, h('input', {
-            type: 'checkbox', checked: state.enabled, disabled: busy, onChange: () => request({ action: 'save', key: state.key, previous: state.enabled, enabled: !state.enabled }),
-          }), ' ' + t('enable')),
+            type: 'checkbox', checked: state.shared, disabled: busy, onChange: () => change('shared', !state.shared),
+          }), ' ' + t('shared')),
+          h('p', null, h('label', null, t('override') + ' ', h('select', {
+            value: String(state.override), disabled: busy,
+            onChange: event => change('override', event.target.value === 'null' ? null : event.target.value === 'true'),
+          }, h('option', { value: 'null' }, t('inherit')),
+          h('option', { value: 'true' }, t('yes')), h('option', { value: 'false' }, t('no'))))),
+          h('button', { type: 'button', disabled: busy || (state.shared && state.override === null),
+            onClick: () => { if (window.confirm(t('restoreHint'))) change('restore') },
+          }, t('restore')),
           h('p', null, t(!state.enabled ? 'off' : state.policies.length ? 'compatible' : 'empty')),
+          h('h3', null, t('preview')),
+          h('p', null, [preview.model ?? t('unknownModel'), preview.task ?? t('unknownTask'),
+            t(preview.scope) || preview.scope].join(' · ')),
+          preview.model && h('p', null, [t(preview.source), preview.strategy, t(preview.reason)].join(' · ')),
           h('p', null, t('noCalls')),
           h('h3', null, t('recent')),
           h('p', null, last ? [last.model, t(last.source), last.strategy].filter(Boolean).join(' · ')

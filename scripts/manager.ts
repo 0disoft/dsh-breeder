@@ -20,7 +20,7 @@ import { join, isAbsolute } from 'node:path'
 import { version } from '../package.json'
 import { digest, active, deployment, projectKey, readState, storage } from '../src/project-state'
 import { approve, review, rollback, rollbackPlan } from '../src/project'
-import { recheckReasons, preferences, updatePreferences, trend, addOutcome, recordConfirmation, appendOutcome, enabled } from '../src/management'
+import { defaultPreferences, recheckReasons, preferences, updatePreferences, trend, addOutcome, recordConfirmation, appendOutcome, enabled } from '../src/management'
 import { strategies } from '../src/index'
 import { outcomeIndex } from './outcome-index'
 import { catalog, runDir } from './catalog'
@@ -126,7 +126,7 @@ async function api(data: Record<string, any>) {
     const changes = pref.mode === 'suggest' ? recheckReasons(pref,state,selected,summary,caseDigest(root,key)) : []
     const records=pref.outcomes.filter(r=>r.model===selected && r.source==='confirmed' && r.status==='failure' && r.id)
       .slice(-100).reverse().map(({id,category,at})=>({id,category,at}))
-    return { defaultsEnabled: pref.defaultsEnabled ?? true, defaultCount: defaults.length, records, changes, candidate, library, latest, categories, reasons, live: live && { id: live.id, control: live.control, candidate: live.candidate,
+    return { defaultsKey: key, defaultsEnabled: defaultPreferences(root, pref).enabled, defaultsOverride: pref.defaultsEnabled ?? null, defaultCount: defaults.length, records, changes, candidate, library, latest, categories, reasons, live: live && { id: live.id, control: live.control, candidate: live.candidate,
         mode: live.mode, percent: live.percent, stopReason: live.stopReason, ...summarize(pref,live),
         health: live.mode === 'route' ? monitor(pref,live) : undefined }, version, routing: pref.routing === true, desktop: !!executable, ...index.page(key, demo, data.offset), revision: state.revision, strategy,
       prompt: strategy ? strategies[strategy] : '승인 지시문이 바뀌었습니다. 이전 전략을 복구하세요.',
@@ -201,7 +201,12 @@ async function api(data: Record<string, any>) {
   } else if (action === 'settings') {
     if (data.mode === 'scheduled' && (!demo || ![1,6,24].includes(data.hours))) throw Error('예약은 연습 모드에서만 가능합니다.')
     const pref = updatePreferences(root, key, value => {
-      if (!demo && !type && typeof data.defaultsEnabled === 'boolean') value.defaultsEnabled = data.defaultsEnabled
+      if (!demo && !type && typeof data.defaultsEnabled === 'boolean') {
+        if ('previousOverride' in data && (data.previousOverride !== (value.defaultsEnabled ?? null) ||
+            data.previousEnabled !== defaultPreferences(root, value).enabled || data.previousKey !== key))
+          throw Error('Stale settings')
+        value.defaultsEnabled = data.defaultsEnabled
+      }
       if (!demo && !type && typeof data.routing === 'boolean') value.routing = data.routing
       value.mode = data.mode
       value.retention = data.retention

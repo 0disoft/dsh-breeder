@@ -1,5 +1,6 @@
 import { basename, isAbsolute } from 'node:path'
-import { settings, updatePreferences } from './management'
+import { planInstruction, selection } from './turns'
+import { settings, defaultPreferences, changeDefaults } from './management'
 import { projectKey } from './project-state'
 import { comparisonHistory, reviewKey } from './review-history'
 import type { ManagerHost } from './manager-host'
@@ -28,18 +29,17 @@ function policies(catalog: typeof defaults) {
   return catalog.map(({ release, model, task, strategy }) => ({ release, model, task, strategy }))
 }
 
-export function projectSettings(root: string, cwd: string, payload: Record<string, unknown>, last?: PromptStatus, catalog = defaults) {
+export function projectSettings(root: string, cwd: string, payload: Record<string, unknown>, last?: PromptStatus, catalog = defaults, session?: string) {
   if (!isAbsolute(cwd)) throw Error('Missing workspace')
   const key = projectKey(cwd)
-  const read = payload.action === 'read'
-  if (!read && (payload.action !== 'save' || payload.key !== key ||
-      typeof payload.enabled !== 'boolean' || typeof payload.previous !== 'boolean')) throw Error('Invalid settings')
-  const pref = read ? settings(root, key) : updatePreferences(root, key, value => {
-    if ((value.defaultsEnabled ?? true) !== payload.previous) throw Error('Stale settings')
-    value.defaultsEnabled = payload.enabled === true
-  })
+  if (payload.action !== 'read' && payload.key !== key) throw Error('Invalid settings')
+  const pref = payload.action === 'read' ? settings(root, key) : changeDefaults(root, key, payload)
+  const model = last?.cwd === cwd ? last.model : undefined
+  const state = selection(root, cwd, undefined, model)
+  const { strategy, source, reason, task, scope } = planInstruction(root, state, session, model, undefined, catalog)
   return {
-    key, project: basename(cwd) || cwd, enabled: pref.defaultsEnabled ?? true,
+    key, project: basename(cwd) || cwd, ...defaultPreferences(root, pref),
+    preview: { model, strategy, source, reason, task, scope: scope ?? (state.key === key ? 'scopeProject' : 'scopeTask') },
     policies: policies(catalog),
     last: last?.cwd === cwd ? { model: last.model, source: last.source, strategy: last.strategy } : undefined,
   }
@@ -79,7 +79,7 @@ export function registerSettings(scope: SettingsScope, root: string, recent: Map
         return { ok: true, value }
       }
       const rating = payload.action === 'rate'
-      const project = projectSettings(root, cwd, rating ? { action: 'read' } : payload, recent.get(id), catalog)
+      const project = projectSettings(root, cwd, rating ? { action: 'read' } : payload, recent.get(id), catalog, id)
       const key = reviewKey(id, cwd)
       if (rating) {
         if (payload.key !== project.key) throw Error('Project changed')
@@ -87,7 +87,10 @@ export function registerSettings(scope: SettingsScope, root: string, recent: Map
       }
       const value = { ...project, comparisons: history.snapshot(key) }
       return { ok: true, value }
-    } catch {
+    } catch (error) {
+      if (error instanceof Error && error.message === 'Stale settings') {
+        return { ok: false, error: { code: 'BREEDER_STALE', message: 'Refresh settings', details: {} } }
+      }
       return { ok: false, error: { code: 'BREEDER_SETTINGS', message: 'Check the project session and refresh.', details: {} } }
     }
   }))

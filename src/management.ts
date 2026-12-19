@@ -22,6 +22,48 @@ export function settings(root: string, key: string): Preferences {
   return readPreferences(root,key,false)
 }
 
+const sharedKey = 'shared-defaults'
+
+export function defaultPreferences(root: string, pref: Preferences) {
+  const shared = settings(root, sharedKey).defaultsEnabled ?? true
+  const override = pref.defaultsEnabled ?? null
+  return { shared, override, enabled: override ?? shared }
+}
+
+export function changeDefaults(root: string, key: string, data: Record<string, unknown>) {
+  return locked(root, sharedKey, () => locked(root, key, () => {
+    const pref = preferences(root, key)
+    const current = defaultPreferences(root, pref)
+    const shared = settings(root, sharedKey)
+    if (data.action === 'save') {
+      if (typeof data.enabled !== 'boolean') throw Error('Invalid settings')
+      if (data.previous !== current.enabled) throw Error('Stale settings')
+      pref.defaultsEnabled = data.enabled
+    } else {
+      if (data.previousShared !== current.shared || data.previousOverride !== current.override)
+        throw Error('Stale settings')
+      if (data.action === 'shared' && typeof data.enabled === 'boolean') {
+        shared.defaultsEnabled = data.enabled
+      } else if (data.action === 'override' && (data.enabled === null || typeof data.enabled === 'boolean')) {
+        if (data.enabled === null) delete pref.defaultsEnabled
+        else pref.defaultsEnabled = data.enabled
+      } else if (data.action === 'restore') {
+        delete shared.defaultsEnabled
+        delete pref.defaultsEnabled
+      } else throw Error('Invalid settings')
+    }
+    const sharedChanged = (shared.defaultsEnabled ?? true) !== current.shared
+    if (sharedChanged) savePreferences(root, sharedKey, shared)
+    try {
+      if ((pref.defaultsEnabled ?? null) !== current.override) savePreferences(root, key, pref)
+    } catch (error) {
+      if (sharedChanged) savePreferences(root, sharedKey, { ...shared, defaultsEnabled: current.shared })
+      throw error
+    }
+    return pref
+  }))
+}
+
 export function preferences(root: string, key: string): Preferences {
   return readPreferences(root,key,true)
 }

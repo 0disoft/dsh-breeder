@@ -9,7 +9,8 @@ import { preferences, updatePreferences } from '../src/management'
 import { strategyDefinition, strategies } from '../src/strategy'
 import { versions } from '../src/versions'
 import { caseDigest } from '../src/library'
-import { resolveDecision } from '../src/turns'
+import { projectSettings } from '../src/harness-settings'
+import { planInstruction, resolveDecision } from '../src/turns'
 
 const review: DefaultReview = {
   schema: 1, release: '3.10.0', model: 'host@worker', task: 'general', execution: 'system-prompt',
@@ -98,5 +99,53 @@ test('explicit project choices, rollback and live comparisons take precedence', 
         percent: 50, secret: 'test', control: 'reproduce', candidate: 'contract' }]
     })
     expect(decide()?.mode).toBe('compare')
+    const before = preferences(root, key)
+    const plan = planInstruction(root, state, 'one', model, undefined, catalog)
+    expect(plan).toMatchObject({ source: 'compare', reason: 'experiment', strategy: decide()?.strategy })
+    expect(preferences(root, key)).toEqual(before)
   } finally { rmSync(root, { recursive: true }) }
+})
+
+test('project preview follows shared preferences, preserves explicit choices and rejects stale restores', () => {
+  const root = mkdtempSync(join(tmpdir(), 'breeder-shared-'))
+  const other = mkdtempSync(join(tmpdir(), 'breeder-other-'))
+  try {
+    const read = (cwd: string) => projectSettings(root, cwd, { action: 'read' },
+      { cwd, model: review.model, source: 'baseline', strategy: 'baseline' }, catalog, 'one')
+    const change = (before: ReturnType<typeof read>, action: string, enabled?: boolean | null) =>
+      projectSettings(root, root, { action, key: before.key, previousShared: before.shared,
+        previousOverride: before.override, enabled })
+    const initial = read(root)
+    expect(initial.preview).toMatchObject({ strategy: 'boundary', source: 'default', reason: 'match' })
+    expect(initial.preview.task).toBeUndefined()
+    expect(initial.override).toBeNull()
+    change(initial, 'shared', false)
+    expect(read(other).preview.reason).toBe('off')
+    expect(() => change(initial, 'restore')).toThrow('Stale')
+    expect(() => change(read(other), 'override', true)).toThrow('Invalid')
+    updatePreferences(root, initial.key, pref => {
+      pref.auto = true
+      pref.mode = 'observe'
+      pref.defaultsEnabled = true
+    })
+    const explicit = read(root)
+    expect(explicit.enabled).toBe(true)
+    const consent = preferences(root, initial.key).consentId
+    expect(consent).toBeTruthy()
+    change(explicit, 'override', null)
+    expect(read(root).enabled).toBe(false)
+    const inherited = read(root)
+    change(inherited, 'override', false)
+    expect(() => change(inherited, 'override', true)).toThrow('Stale')
+    change(read(root), 'restore')
+    expect(read(root)).toMatchObject({ shared: true, override: null, preview: initial.preview })
+    expect(read(other).enabled).toBe(true)
+    expect(preferences(root, initial.key)).toMatchObject({ auto: true, mode: 'observe', consentId: consent })
+    const rolledBack = { ...readState(root, initial.key), revision: 2 }
+    expect(planInstruction(root, rolledBack, 'one', review.model, undefined, catalog))
+      .toMatchObject({ strategy: 'baseline', reason: 'rollback' })
+  } finally {
+    rmSync(root, { recursive: true })
+    rmSync(other, { recursive: true })
+  }
 })

@@ -4,7 +4,7 @@ import { assignment } from './live'
 import { randomUUID } from 'node:crypto'
 import { isAbsolute } from 'node:path'
 import { active, deployment, type State, digest, projectKey, readState, workTypes } from './project-state'
-import { enabled, settings, routingSettings, appendOutcome, type Outcome } from './management'
+import { defaultPreferences, enabled, settings, routingSettings, appendOutcome, type Outcome } from './management'
 import { strategies, type Usage } from './index'
 
 export function classify(text: string) {
@@ -54,20 +54,34 @@ type Turn = { consentId?: string; row: Outcome; key: string; turn?: number; mess
 
 export type Decision = ReturnType<typeof assignment> | {mode:'policy' | 'default'; id:string; model:string; strategy:ReturnType<typeof active>}
 
-export function resolveDecision(root: string, state: State, session: string | undefined, model?: string,
-  task?: string, catalog = defaults): Decision {
-  if (!model) return
+export function planInstruction(root: string, state: State, session: string | undefined, model?: string,
+  task?: string, catalog = defaults) {
+  const taskType = process.env.BREEDER_TASK_TYPE || task
+  function result(reason: string, choice?: Decision, scope?: string) {
+    const strategy = choice?.strategy ?? active(state)
+    const source = choice?.mode ?? (state.stack.length ? 'project' : 'baseline')
+    return { choice, strategy, source, reason, task: taskType, scope }
+  }
+  if (!model) return result('unknownModel')
   const pref = session !== undefined ? routingSettings(root, state.key) : undefined
+  // Assignment deterministically computes a bucket. Recording remains in observeTurns.
   const live = pref && session !== undefined ? assignment(pref, state, session, model, root) : undefined
-  if (live) return live
+  if (live) return result('experiment', live)
   const policy = policyFor(root, state, model)
-  if (policy) return { mode: 'policy', id: policy.evidence, model, strategy: policy.id }
-  // An explicit rollback to baseline must also survive plugin updates.
-  if (state.revision || state.stack.length || process.env.BREEDER_GOAL || !catalog.length) return
-  const enabled = (pref ?? settings(root, state.key)).defaultsEnabled
-  if (enabled !== undefined && enabled !== true) return
-  const item = defaultFor(model, process.env.BREEDER_TASK_TYPE || task, catalog)
-  if (item) return { mode: 'default', id: item.fingerprint, model, strategy: item.strategy }
+  if (policy) return result('approved', { mode: 'policy', id: policy.evidence, model, strategy: policy.id })
+  if (state.stack.length) return result('approved')
+  if (state.revision) return result('rollback')
+  if (process.env.BREEDER_GOAL) return result('goal')
+  const prefs = pref ?? settings(root, state.key)
+  if (!defaultPreferences(root, prefs).enabled) return result('off')
+  if (!catalog.length) return result('empty')
+  const item = defaultFor(model, taskType, catalog)
+  if (!item) return result('unmatched')
+  return result('match', { mode: 'default', id: item.fingerprint, model, strategy: item.strategy }, item.task)
+}
+
+export function resolveDecision(...args: Parameters<typeof planInstruction>): Decision {
+  return planInstruction(...args).choice
 }
 
 export function observeTurns(root: string, routes = new Map<string, string>(), pinned = new Map<string, State>(), applied = new Map<string, Decision>()) {

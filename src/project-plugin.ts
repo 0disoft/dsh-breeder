@@ -8,8 +8,8 @@ import { modelKey } from './library'
 import { registerSettings, type SettingsScope, type PromptStatus } from './harness-settings'
 import { defaults } from './default-policy'
 import { settings } from './management'
-import { classify, resolveDecision, observeTurns, selection, type Decision } from './turns'
-import { active, storage, projectKey, type State } from './project-state'
+import { classify, planInstruction, observeTurns, selection, type Decision } from './turns'
+import { storage, projectKey, type State } from './project-state'
 
 export const name = 'dsh-breeder-project'
 export const inject = ['systemPrompt']
@@ -91,11 +91,9 @@ export function registerProject(ctx: Context & Pick<Parameters<typeof applyTrial
         const prior = applied.get(session.id)
         if (prior && prior.model !== model) return ''
         if (prior) return strategies[prior.strategy]
-        const choice = resolveDecision(root, state, pinned.has(session.id) ? session.id : undefined,
+        const { choice, strategy, source } = planInstruction(root, state, pinned.has(session.id) ? session.id : undefined,
           model, routes.get(session.id), catalog)
         if (pinned.has(session.id)) applied.set(session.id, choice)
-        const strategy = choice?.strategy ?? active(state)
-        const source = choice?.mode ?? (state.stack.length ? 'project' : 'baseline')
         recent.delete(session.id)
         recent.set(session.id, { cwd, model, source, strategy })
         if (recent.size > 100) recent.delete(recent.keys().next().value!)
