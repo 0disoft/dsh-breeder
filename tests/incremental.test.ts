@@ -2,9 +2,34 @@ import { test, expect } from 'bun:test'
 import { mkdtempSync, rmSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { appendOutcome, settings, preferences, recordConfirmation, updatePreferences } from '../src/management'
+import { appendOutcome, routingSettings, settings, preferences, recordConfirmation, updatePreferences } from '../src/management'
 import { outcomeIndex } from '../scripts/outcome-index'
 import { catalog } from '../scripts/catalog'
+
+test('only matching routes load outcome history, including confirmations after selection', () => {
+  const root = mkdtempSync(join(tmpdir(),'breeder-route-'))
+  const scope = {model:'worker', deployment:'active'}
+  try {
+    updatePreferences(root,'p',pref => {
+      pref.auto = true
+      pref.mode = 'observe'
+      pref.comparisons = [{...scope, id:'route', mode:'route', percent:50, control:'baseline', candidate:'full'}]
+      pref.outcomes.push({id:'one', ...scope, revision:1, at:1, strategy:'full', source:'session', status:'unknown'})
+    })
+    expect(routingSettings(root,'p',scope).outcomes).toHaveLength(1)
+    const other = {...scope, model:'other'}
+    expect(routingSettings(root,'p',other).outcomes).toEqual([])
+    expect(routingSettings(root,'p',{...scope, deployment:'new'}).outcomes).toEqual([])
+    appendOutcome(root,'p',pref => {
+      expect(pref.outcomes).toEqual([])
+      pref.outcomes.push({id:'two', ...other, revision:1, at:2, strategy:'baseline', source:'session'})
+    },other)
+    recordConfirmation(root,'p','one','success')
+    appendOutcome(root,'p',pref => {
+      expect(pref.outcomes).toMatchObject([{id:'one',passed:true},{id:'two'}])
+    },scope)
+  } finally { rmSync(root,{recursive:true}) }
+})
 
 test('incremental outcome index agrees with replay across confirmation, compaction and clear', () => {
   const root = mkdtempSync(join(tmpdir(),'breeder-index-'))

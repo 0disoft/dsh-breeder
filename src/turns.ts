@@ -64,7 +64,7 @@ export function planInstruction(root: string, state: State, session: string | un
     return { choice, strategy, source, reason, task: taskType, scope }
   }
   if (!model) return result('unknownModel')
-  const pref = session !== undefined ? routingSettings(root, state.key) : undefined
+  const pref = session !== undefined ? routingSettings(root, state.key, { model, deployment: deployment(state) }) : undefined
   // Assignment deterministically computes a bucket. Recording remains in observeTurns.
   const live = pref && session !== undefined ? assignment(pref, state, session, model, root) : undefined
   if (live) return result('experiment', live)
@@ -174,7 +174,7 @@ export function observeTurns(root: string, routes = new Map<string, string>(), p
             row.hash = digest(strategies[choice.strategy])
           }
           value.outcomes.push(row)
-        })
+        }, { model: row.model, deployment: deployment(current) })
       }
     } catch {
       // A missing project, concurrent write or malformed event must not interrupt the agent.

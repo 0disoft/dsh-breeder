@@ -133,9 +133,11 @@ function locked<T>(root: string, key: string, action: (log: string) => T) {
   finally { unlinkSync(lock) }
 }
 
-export function appendOutcome(root: string, key: string, change: (value: Preferences) => void) {
+type RouteScope = Pick<Comparison, 'model' | 'deployment'>
+
+export function appendOutcome(root: string, key: string, change: (value: Preferences) => void, scope?: RouteScope) {
   locked(root,key,log => {
-    const value = routingSettings(root,key)
+    const value = routingSettings(root,key,scope)
     const count = value.outcomes.length
     change(value)
     if (value.outcomes.length === count + 1) {
@@ -144,10 +146,12 @@ export function appendOutcome(root: string, key: string, change: (value: Prefere
   })
 }
 
-export function routingSettings(root: string, key: string) {
+export function routingSettings(root: string, key: string, scope?: RouteScope) {
   const pref = settings(root,key)
   // Routed decisions must still verify the complete evidence, including late confirmations.
-  return pref.comparisons?.some(test => test.mode === 'route') ? preferences(root,key) : pref
+  const needsEvidence = pref.comparisons?.some(test => test.mode === 'route' &&
+    (!scope || (test.model === scope.model && test.deployment === scope.deployment)))
+  return needsEvidence ? preferences(root,key) : pref
 }
 
 export function recordConfirmation(root: string, key: string, id: string, status: Status, category?: string) {
