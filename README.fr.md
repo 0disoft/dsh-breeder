@@ -12,7 +12,7 @@ Utilisez Bun et une version de bureau DeepSeek Harness compatible. Depuis la rac
 
 Le plugin nécessite une session de projet ouverte. Exécutez `/breeder` pour ouvrir le gestionnaire. `/breeder demo` rejoue des données intégrées hors ligne et ne constitue pas une mesure réelle de performance. Vous pouvez également exécuter `bun run ui` pour une interface autonome.
 
-Les fonctionnalités expérimentales et les politiques d'approbation se gèrent avec les commandes `/breeder` dans la conversation. Ouvrez **Settings → Breeder** pour voir la dernière instruction système de la session en cours, les instructions par défaut intégrées (actuellement vides dans cette version) et les notes de comparaison de révision. Les modifications des valeurs par défaut intégrées automatiques s'appliquent à partir du tour de conversation suivant. La dernière instruction est conservée en mémoire pendant jusqu'à 100 sessions et est perdue au redémarrage.
+Les fonctionnalités expérimentales et les politiques d'approbation se gèrent avec les commandes `/breeder` dans la conversation. Ouvrez **Settings → Breeder** pour voir la dernière instruction système de la session en cours, les instructions par défaut intégrées et les notes de comparaison de révision. Les modifications des valeurs par défaut intégrées automatiques s'appliquent à partir du tour de conversation suivant. La dernière instruction est conservée en mémoire pendant jusqu'à 100 sessions et est perdue au redémarrage.
 
 ## Commandes de révision de texte
 

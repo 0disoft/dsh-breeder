@@ -12,7 +12,7 @@ Use Bun and a compatible DeepSeek Harness desktop build. From the repository roo
 
 The plugin needs an open project session. Run `/breeder` to open the manager. `/breeder demo` replays bundled data offline and is not a real performance measurement. You can also run `bun run ui` for a standalone interface.
 
-Experimental features and approval policies are managed with `/breeder` commands in the conversation. Open **Settings → Breeder** to see the last system instruction for the current session, bundled default instructions (currently empty in this version) and review comparison ratings. Changes to automatic built-in defaults apply from the next conversation turn. The last instruction is kept in memory for up to 100 sessions and is lost on restart.
+Experimental features and approval policies are managed with `/breeder` commands in the conversation. Open **Settings → Breeder** to see the last system instruction for the current session, bundled default instructions and review comparison ratings. Changes to automatic built-in defaults apply from the next conversation turn. The last instruction is kept in memory for up to 100 sessions and is lost on restart.
 
 ## Text review commands
 

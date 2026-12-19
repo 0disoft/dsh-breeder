@@ -1,1 +1,47 @@
-[]
+[
+  {
+    "schema": 1,
+    "release": "3.25.0",
+    "model": "deepseek-v4.1-flash-1214",
+    "task": "general",
+    "execution": "system-prompt",
+    "strategy": "doc:baseline:~planning3",
+    "definition": "854955d1b5ff4b6d93ed60631f6944aaccc19baf7d94a2d24c4c338f5a014039",
+    "compatibility": {
+      "schema": 3,
+      "policy": 4,
+      "tasks": 3,
+      "strategies": 3,
+      "deployment": 1
+    },
+    "evidence": {
+      "approved": true,
+      "independent": true,
+      "online": true,
+      "report": "ebda29952ae656cf5a629c7073c0bf91a62d4aeb4f08d5b9c3091415252a691a",
+      "pairedTasks": 18,
+      "baseline": {
+        "passed": 18,
+        "tokens": 9245,
+        "costUsd": null
+      },
+      "candidate": {
+        "passed": 18,
+        "tokens": 7424,
+        "costUsd": null
+      },
+      "holdout": {
+        "discovery": "d1a1c3c5b8091481b796ac25fe77c77f60022eafd10efbe9f76ca79476301c04",
+        "validation": "20271fc846636dcc6cf8a03f833885998b1fad74d5f301529a42351f2507f682",
+        "regressions": 0,
+        "reference": "20b4f4836bde21977ca97b13605f90981ab841641577bcb2f4fa9f8305042c40",
+        "peakTokens": 539,
+        "elapsedMs": {
+          "baseline": 28451,
+          "candidate": 25476
+        }
+      }
+    },
+    "fingerprint": "e6250a35c6c8fb48c5a8bcce20b143d06a343f3e2505be58a1eb288eece76573"
+  }
+]

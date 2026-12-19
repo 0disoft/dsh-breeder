@@ -1,0 +1,351 @@
+{
+  "schema": 1,
+  "model": "deepseek-v4.1-flash-1214",
+  "task": "general",
+  "execution": "system-prompt",
+  "strategy": "doc:baseline:~planning4",
+  "definition": "badb82f4629369e20cb1e24ef74f8c09eb8151c13f3db0faf6a421a761100448",
+  "compatibility": {
+    "schema": 3,
+    "policy": 4,
+    "tasks": 3,
+    "strategies": 3,
+    "deployment": 1
+  },
+  "online": true,
+  "independent": true,
+  "discovery": [
+    "f5d50ad106296f90e8a4a4ffab86f29e7f405a5126227b0239727a4266ff077b",
+    "08dcd52f37282253f0545cea0bfd207a63f4f4efaf8bef999aac5a5920628813",
+    "d7f1443e8c41a20ab4be0357d5fd49fc0be598c2331cc77fd18d0959f02c94f2",
+    "2441fe2da4cbc9a95651256cb1d3cbed7989896f798bebd61ad4f31c1b8cae30",
+    "d12f23e3e2cb3d862f11c12639f7daba2545669bf1f66da16770a71dbb7a605d",
+    "5ae41181da0d844e4e9251156943f26e3198eca77f2329339d4b2ab2eadf4604",
+    "1f09fd4ea476b21cd524062436de1e59197956d0395befac4bdcad8f39afccdc",
+    "040a5f360cef6e989f70ee0d1068dc83da7dcf650755289785e61861c896df8a",
+    "6d1b6ce35471aaad99861fb2b0a01d359ab37ecf69561dda7668cd93e691a342",
+    "35a0fc87d23093ad2248c6b26cbfa1d4d9047a3431ce0d30884e9a6a1cb3b2c1",
+    "408715619eeabe07d91dc02170ed8092d5cdfa613aba334fe7fe04bd620f679b",
+    "ff7a03b853592c765541ac5ee032117a049034cc778883be854162455c33e201",
+    "26c370e52d62a5f39be56a8ed518336007b1ee5e3e7607668c716b74d2bf5514",
+    "0ebc64ebd0e24391608e0148ce96c59402118c84b008b34be7fd67c55577268c",
+    "2f8997b82c6978d6cdb55ac77da00782f5b8457806d4e5aecd8da9c2f928f6c0",
+    "91e05b48d5decbfe4494f713e881d6f57258aff3979204b990645657ab71ffed",
+    "479b8e28ce921c682014cfaa3b9f93d8eb737cfe540e6e922504c3ef550552f9",
+    "42d1653278ba843a56edd0ed06cfeb06f99a63d0837bc66b2496568554a900e1",
+    "10d3582c6c2a7c200690977ff9e0a239e0811646f77e5632fab824e53e5973b0",
+    "13a194d976a893176adce0efbafa3b9d27e4d7f4b9fc575ec7aa1855cb7f7690",
+    "12b1278b573666b843ac7726e112611d1f48f5e80e527e5d42ca5a7eef18be9f",
+    "cf9202e829b86707f7fe42a2c93204d990965f41db7de626c83f2848763da851",
+    "56edc1da4c94ad787af6d4c6e80d7464f42674b46a318df8d0620e2b26275cd0",
+    "4e2669356d7f740ebb6203fac8500589cb8af966d4cbd38adbee55fee37be784"
+  ],
+  "validation": [
+    {
+      "taskHash": "ac453f2238a5aecf56234d33776783c48c4274a96fe7add91abdefa02c078d9b",
+      "baseline": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "baseline",
+        "passed": true,
+        "tokens": 418,
+        "elapsedMs": 1352
+      },
+      "candidate": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "doc:baseline:~planning4",
+        "passed": true,
+        "tokens": 408,
+        "elapsedMs": 1353
+      }
+    },
+    {
+      "taskHash": "2a1c9f6e09c70784c862dedb8590436b769863373dc5060cc195413606c83705",
+      "baseline": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "baseline",
+        "passed": true,
+        "tokens": 537,
+        "elapsedMs": 1601
+      },
+      "candidate": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "doc:baseline:~planning4",
+        "passed": true,
+        "tokens": 511,
+        "elapsedMs": 1455
+      }
+    },
+    {
+      "taskHash": "b7026e5e32d7a3c4f663184cd8b01dff70ed1d4315320d1149c3a6be67fc61d7",
+      "baseline": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "baseline",
+        "passed": true,
+        "tokens": 428,
+        "elapsedMs": 1328
+      },
+      "candidate": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "doc:baseline:~planning4",
+        "passed": true,
+        "tokens": 440,
+        "elapsedMs": 1340
+      }
+    },
+    {
+      "taskHash": "ab00a7770e71ee8eb2987566dfe8c1b9741dc5b7651e62a4982048e3811c5eef",
+      "baseline": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "baseline",
+        "passed": true,
+        "tokens": 521,
+        "elapsedMs": 1430
+      },
+      "candidate": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "doc:baseline:~planning4",
+        "passed": true,
+        "tokens": 549,
+        "elapsedMs": 1517
+      }
+    },
+    {
+      "taskHash": "5109ccd51c3e6790bc7a41bbd012564a9466d51726da76f268bcd9a67af85175",
+      "baseline": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "baseline",
+        "passed": true,
+        "tokens": 589,
+        "elapsedMs": 1618
+      },
+      "candidate": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "doc:baseline:~planning4",
+        "passed": true,
+        "tokens": 640,
+        "elapsedMs": 2136
+      }
+    },
+    {
+      "taskHash": "07d62e51d5db3ddd828732d217e4def0d7fdc9c07e8fac5624a18eb677db93dc",
+      "baseline": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "baseline",
+        "passed": true,
+        "tokens": 599,
+        "elapsedMs": 1604
+      },
+      "candidate": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "doc:baseline:~planning4",
+        "passed": true,
+        "tokens": 669,
+        "elapsedMs": 1702
+      }
+    },
+    {
+      "taskHash": "81d2d14d0f9f3cfbbf9d9290979affdfb83cf668f7f78b48105116006550975a",
+      "baseline": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "baseline",
+        "passed": true,
+        "tokens": 466,
+        "elapsedMs": 1458
+      },
+      "candidate": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "doc:baseline:~planning4",
+        "passed": true,
+        "tokens": 487,
+        "elapsedMs": 1386
+      }
+    },
+    {
+      "taskHash": "c58edcc5d727443b7e0622570b82f0294b5a4023f6d27e914364811917e6d4fd",
+      "baseline": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "baseline",
+        "passed": true,
+        "tokens": 496,
+        "elapsedMs": 1436
+      },
+      "candidate": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "doc:baseline:~planning4",
+        "passed": true,
+        "tokens": 421,
+        "elapsedMs": 1649
+      }
+    },
+    {
+      "taskHash": "6c4108363a631325a1dd32bb45146a2c4c042abc0d841a7acdcf69ea32f61061",
+      "baseline": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "baseline",
+        "passed": true,
+        "tokens": 423,
+        "elapsedMs": 1542
+      },
+      "candidate": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "doc:baseline:~planning4",
+        "passed": true,
+        "tokens": 471,
+        "elapsedMs": 1391
+      }
+    },
+    {
+      "taskHash": "6f13484da5a67096ef0f1832d4ec47eab1ee55fc378f9a7d54fd2da5be83802c",
+      "baseline": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "baseline",
+        "passed": true,
+        "tokens": 359,
+        "elapsedMs": 1267
+      },
+      "candidate": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "doc:baseline:~planning4",
+        "passed": true,
+        "tokens": 371,
+        "elapsedMs": 1176
+      }
+    },
+    {
+      "taskHash": "b1aea0d1c021c5fba1aab1a4e99e64a3ee1062f77aab69f16beeaf26deddaf17",
+      "baseline": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "baseline",
+        "passed": true,
+        "tokens": 828,
+        "elapsedMs": 2281
+      },
+      "candidate": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "doc:baseline:~planning4",
+        "passed": true,
+        "tokens": 738,
+        "elapsedMs": 1896
+      }
+    },
+    {
+      "taskHash": "9d3d609da65ae0934c647597b0496ce91a52f8f648f6812295061f73db3491fc",
+      "baseline": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "baseline",
+        "passed": true,
+        "tokens": 522,
+        "elapsedMs": 1847
+      },
+      "candidate": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "doc:baseline:~planning4",
+        "passed": true,
+        "tokens": 607,
+        "elapsedMs": 1729
+      }
+    },
+    {
+      "taskHash": "ca4f66a9a819030a3947ad5e695022ca2eb1edf494d4cb40d1a34373af4cd399",
+      "baseline": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "baseline",
+        "passed": true,
+        "tokens": 448,
+        "elapsedMs": 1786
+      },
+      "candidate": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "doc:baseline:~planning4",
+        "passed": true,
+        "tokens": 411,
+        "elapsedMs": 1584
+      }
+    },
+    {
+      "taskHash": "ff3c880ce44c403467c69206c1293d45aa8b7087a41cd27179a739e38dfc8cb3",
+      "baseline": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "baseline",
+        "passed": true,
+        "tokens": 419,
+        "elapsedMs": 1492
+      },
+      "candidate": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "doc:baseline:~planning4",
+        "passed": true,
+        "tokens": 403,
+        "elapsedMs": 1445
+      }
+    },
+    {
+      "taskHash": "98cba70451c5e1a32a1458ab30cdcdd0ac810a5ce51e45dccddc590b6a83f47d",
+      "baseline": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "baseline",
+        "passed": true,
+        "tokens": 441,
+        "elapsedMs": 1465
+      },
+      "candidate": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "doc:baseline:~planning4",
+        "passed": true,
+        "tokens": 447,
+        "elapsedMs": 1367
+      }
+    },
+    {
+      "taskHash": "c8998278ccb88be363e9d8712df9520f7f5c3abd6e4045339e466ae960f9f0b0",
+      "baseline": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "baseline",
+        "passed": true,
+        "tokens": 690,
+        "elapsedMs": 1887
+      },
+      "candidate": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "doc:baseline:~planning4",
+        "passed": true,
+        "tokens": 504,
+        "elapsedMs": 1417
+      }
+    },
+    {
+      "taskHash": "b64270be4432645304f70564825021ad3e7f5540f1b46dbc17c23c987294a9c1",
+      "baseline": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "baseline",
+        "passed": true,
+        "tokens": 625,
+        "elapsedMs": 1714
+      },
+      "candidate": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "doc:baseline:~planning4",
+        "passed": true,
+        "tokens": 593,
+        "elapsedMs": 1673
+      }
+    },
+    {
+      "taskHash": "848553380b5a4650961ffdd5cbe69a4ea2fbe133eb24ec59e9831ba24d2182a5",
+      "baseline": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "baseline",
+        "passed": true,
+        "tokens": 436,
+        "elapsedMs": 1343
+      },
+      "candidate": {
+        "model": "deepseek-v4.1-flash-1214",
+        "strategy": "doc:baseline:~planning4",
+        "passed": true,
+        "tokens": 339,
+        "elapsedMs": 1159
+      }
+    }
+  ]
+}

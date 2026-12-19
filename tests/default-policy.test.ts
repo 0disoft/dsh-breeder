@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { reviewDefault, type Validation } from '../scripts/review-default'
-import { releaseCatalog, defaultFor, loadDefaults, packageDefault, type DefaultReview } from '../src/default-policy'
+import { defaults, goals, releaseCatalog, defaultFor, loadDefaults, packageDefault, type DefaultReview } from '../src/default-policy'
 import { registerProject } from '../src/project-plugin'
 import { deployment, digest, projectKey, readState } from '../src/project-state'
 import { preferences, updatePreferences } from '../src/management'
@@ -273,4 +273,31 @@ test('release selection keeps only verified goal winners and rejects mixed evalu
   expect(()=>selectDefaults([approved('boundary',90,5,'deepseek-flash')])).toThrow('1214')
   expect(()=>selectDefaults([{...quality,fingerprint:'invalid'}])).toThrow()
   expect(()=>selectDefaults([])).toThrow()
+})
+
+test('installed Flash defaults apply on the first project turn, with no experiment or extra calls', () => {
+  const root = mkdtempSync(join(tmpdir(),'breeder-flash-'))
+  try {
+    const session = {id:'first',header:{cwd:root}}
+    type Host = Parameters<typeof registerProject>[0]
+    let render!: Parameters<Host['systemPrompt']['section']>[0]['text']
+    registerProject({on(){},systemPrompt:{section(s){render=s.text}}},root,defaults)
+    for (const provider of ['deepseek-account','deepseek']) {
+      for (const model of ['deepseek-flash','deepseek-v4.1-flash-1214']) {
+        const key = provider+'@'+model
+        const prompt = render({session,modelSelection:{provider,model}})
+        expect(prompt).toBe('Preserve existing behavior; make the smallest change and emit minimal output.')
+        for (const goal of goals) {
+          const state = projectSettings(root,root,{action:'read'},{cwd:root,model:key,source:'default',strategy:'doc:baseline:~planning3'},defaults,session.id,{goal})
+          expect(state.preview).toMatchObject({strategy:'doc:baseline:~planning3',source:'default'})
+          expect(state.sameWinner).toBe(true)
+          expect(state.policies[0].pairedTasks).toBe(18)
+        }
+      }
+    }
+    expect(render({session,modelSelection:{provider:'other',model:'deepseek-flash'}})).toBe('')
+    expect(render({session,modelSelection:{provider:'deepseek-account',model:'deepseek-v4.1-flash-1017'}})).toBe('')
+    updatePreferences(root,projectKey(root),p=>{p.defaultsEnabled=false})
+    expect(render({session,modelSelection:{provider:'deepseek-account',model:'deepseek-flash'}})).toBe('')
+  } finally {rmSync(root,{recursive:true})}
 })

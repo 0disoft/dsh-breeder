@@ -1,0 +1,141 @@
+{
+  "model": "deepseek-v4.1-flash-1214",
+  "inputUsdPerMillion": 0.3,
+  "outputUsdPerMillion": 1.2,
+  "calls": 451,
+  "estimatedUsd": 0.0979818,
+  "screen": {
+    "tasks": 18,
+    "repeats": 2,
+    "scores": {
+      "baseline": {
+        "passedBoth": 16,
+        "passedCalls": 33,
+        "tokens": 9026,
+        "ms": 26441
+      },
+      "s-00010": {
+        "passedBoth": 16,
+        "passedCalls": 34,
+        "tokens": 7684,
+        "ms": 25783
+      },
+      "reproduce": {
+        "passedBoth": 15,
+        "passedCalls": 33,
+        "tokens": 10123,
+        "ms": 31581
+      },
+      "s-02000": {
+        "passedBoth": 15,
+        "passedCalls": 32,
+        "tokens": 9653,
+        "ms": 28040
+      },
+      "boundary": {
+        "passedBoth": 16,
+        "passedCalls": 33,
+        "tokens": 9947,
+        "ms": 29537
+      },
+      "contract": {
+        "passedBoth": 17,
+        "passedCalls": 34,
+        "tokens": 12572,
+        "ms": 34492
+      }
+    }
+  },
+  "final": {
+    "tasks": 18,
+    "repeats": 2,
+    "scores": {
+      "s-00030": {
+        "passedBoth": 18,
+        "passedCalls": 36,
+        "tokens": 7424,
+        "ms": 25476
+      },
+      "s-00050": {
+        "passedBoth": 17,
+        "passedCalls": 35,
+        "tokens": 10011,
+        "ms": 28463
+      },
+      "s-00040": {
+        "passedBoth": 18,
+        "passedCalls": 36,
+        "tokens": 9009,
+        "ms": 27375
+      },
+      "baseline": {
+        "passedBoth": 18,
+        "passedCalls": 36,
+        "tokens": 9245,
+        "ms": 28451
+      },
+      "contract": {
+        "passedBoth": 17,
+        "passedCalls": 35,
+        "tokens": 12984,
+        "ms": 34315
+      }
+    },
+    "instructions": {
+      "s-00030": "Preserve existing behavior; make the smallest change and emit minimal output.",
+      "s-00040": "Preserve existing behavior, keep changes small, and verify edge cases before answering.",
+      "s-00050": "Preserve existing behavior, check input types, rounding, and edge cases, and keep output minimal."
+    },
+    "documents": {
+      "s-00030": "doc:baseline:~planning3",
+      "s-00040": "doc:baseline:~planning4"
+    }
+  },
+  "goals": {
+    "quality": "doc:baseline:~planning3",
+    "balanced": "doc:baseline:~planning3",
+    "economy": "doc:baseline:~planning3"
+  },
+  "discovery": [
+    {
+      "id": "reproduce",
+      "w": 6,
+      "t": 1168
+    },
+    {
+      "id": "s-02000",
+      "w": 6,
+      "t": 1339
+    },
+    {
+      "id": "contract",
+      "w": 6,
+      "t": 1520
+    },
+    {
+      "id": "boundary",
+      "w": 6,
+      "t": 1539
+    },
+    {
+      "id": "s-00010",
+      "w": 5,
+      "t": 1058
+    },
+    {
+      "id": "s-00020",
+      "w": 5,
+      "t": 1325
+    },
+    {
+      "id": "s-00001",
+      "w": 5,
+      "t": 1339
+    },
+    {
+      "id": "s-20000",
+      "w": 4,
+      "t": 1665
+    }
+  ]
+}

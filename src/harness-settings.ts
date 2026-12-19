@@ -43,7 +43,7 @@ export function projectSettings(root: string, cwd: string, payload: Record<strin
   const selected = process.env.BREEDER_TASK_TYPE || preference.task
   const state = selection(root, cwd, selected, model)
   const options = model ? candidatesFor(model, selected, catalog) : []
-  const winners = model && options.length > 1 ? goals.map(goal => defaultFor(model, selected, catalog, { goal })?.strategy) : []
+  const winners = model && options.length > 0 ? goals.map(goal => defaultFor(model, selected, catalog, { goal })?.strategy) : []
   const { strategy, source, reason, task, scope } = planInstruction(root, state, session, model, selected, catalog, preference)
   return {
     key, project: basename(cwd) || cwd, ...defaultPreferences(root, pref),

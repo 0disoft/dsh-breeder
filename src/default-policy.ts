@@ -1,7 +1,8 @@
+import {flashRoute} from './flash-model'
 import bundled from './default-catalog.json'
 import { modelKey } from './library'
 import { digest, workTypes } from './project-state'
-import { documentFor, strategyDefinition, strategyIds } from './strategy'
+import { documentFor, strategyDefinition, strategyIds, releaseDocuments } from './strategy'
 import { versions } from './versions'
 
 type Summary = { passed: number; tokens: number; costUsd: number | null }
@@ -11,7 +12,7 @@ export type DefaultReview = {
   model: string
   task: string
   execution: 'system-prompt'
-  strategy: typeof strategyIds[number]
+  strategy: typeof strategyIds[number] | keyof typeof releaseDocuments
   definition: string
   compatibility: typeof versions
   evidence: {
@@ -40,7 +41,7 @@ export function packageDefault(review: DefaultReview) {
   if (schema !== 1 || typeof release !== 'string' || !/^\d+\.\d+\.\d+$/.test(release) ||
       key !== model || parts.at(-1) === 'offline-replay' || (task !== 'general' && !workTypes.includes(task)) ||
       execution !== 'system-prompt' || JSON.stringify(compatibility) !== JSON.stringify(versions) ||
-      !strategyIds.includes(strategy) || documentFor(strategy).steps.length !== 1 ||
+      !(Object.hasOwn(releaseDocuments,strategy) || strategyIds.some(id=>id===strategy)) || documentFor(strategy).steps.length !== 1 ||
       definition !== digest(strategyDefinition(strategy))) throw Error('Incompatible default instruction')
 
   const { approved, independent, online, report, pairedTasks, baseline, candidate } = evidence
@@ -116,8 +117,13 @@ export function comparable(items: readonly Package[]) {
 
 export function candidatesFor(model: string, task?: string, catalog: readonly Package[] = defaults): Package[] {
   if (task && !workTypes.includes(task)) return []
+  // A bundled instruction only adds text. Live experiments verify the alias before each call.
+  const parts = model.split('@')
+  const native = parts.length === 1 || (parts.length === 2 && ['deepseek','deepseek-account'].includes(parts[0]))
+  const shared = native && flashRoute(parts.at(-1)!) ? 'deepseek-v4.1-flash-1214' : undefined
   for (const scope of new Set([task, task?.split(':')[0], 'general'])) {
-    const matches = catalog.filter(item => item.model === model && item.task === scope)
+    const exact = catalog.filter(item => item.model === model && item.task === scope)
+    const matches = exact.length || !shared ? exact : catalog.filter(item => item.model === shared && item.task === scope)
     if (matches.length) return comparable(matches) ? matches : []
   }
   return []

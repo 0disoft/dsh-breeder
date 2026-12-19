@@ -49,7 +49,7 @@ test('Harness settings endpoint resolves the session workspace and reports only 
     const key = reviewKey('active', cwd)
     const full = { calls: 3, tokens: 90, ms: 100 }
     const code = history.add(key, { full, auto: { calls: 1, tokens: 20, ms: 30 }, identical: false })
-    registerSettings(scope, cwd, new Map([['active', { cwd, model: 'fixture', source: 'project', strategy: 'full' }]]), history)
+    registerSettings(scope, cwd, new Map([['active', { cwd, model: 'fixture', source: 'project', strategy: 'full' }]]), history, undefined, [])
     const read = async (sessionId: string, change: object = {}) => ({
       result: await handler('dsh-breeder-settings', { action: 'read', sessionId, cwd: 'ignored', ...change },
         new AbortController().signal, { id: 'desktop', principal: { kind: owner ? 'owner' : 'guest' } }),

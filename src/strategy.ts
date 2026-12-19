@@ -56,7 +56,18 @@ for (const field of fields) {
     if (i) clauses.set(field + i, { field, text, phase: ['planning','reproduce'].includes(field) ? 'before-edit' : 'after-edit' })
   })
 }
+// Standalone release documents do not change the seeded search population.
+export const releaseDocuments = {
+  'doc:baseline:~planning3': 'Preserve existing behavior; make the smallest change and emit minimal output.',
+  'doc:baseline:~planning4': 'Preserve existing behavior, keep changes small, and verify edge cases before answering.',
+} as const
+for (const [id,text] of Object.entries(releaseDocuments)) {
+  clauses.set(id.split('~')[1], {field:'planning',phase:'before-edit',text})
+}
 export function documentFor(id: Id): StrategyDocument {
+  if (Object.hasOwn(releaseDocuments,id)) {
+    return {schema:3,steps:[{phase:'before-edit',action:id.split('~')[1]}]}
+  }
   const base = baseOf(id)
   if (!strategyIds.includes(base)) throw Error('Invalid base strategy')
   const steps: Step[] = []
