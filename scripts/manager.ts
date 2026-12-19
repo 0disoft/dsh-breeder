@@ -66,6 +66,7 @@ async function api(data: Record<string, any>) {
     data[field] !== undefined && typeof data[field] !== 'string')) throw Error('잘못된 관리 요청입니다.')
   if (data.api !== 1) throw Error('관리 화면을 새로고침하세요.')
   const { action, demo, model, type, suite, id, approval } = data
+  if (action === 'idle') return { idle: pending === 1 && !job.running && !race?.running && schedules.size === 0 }
   if(action==='accountModels') return accountRequest('models',AbortSignal.timeout(15000))
   if (action === 'launch') return {linked,path:process.env.BREEDER_OPEN_PROJECT,request:process.env.BREEDER_REQUEST,mode:process.env.BREEDER_MODE,type:process.env.BREEDER_SCOPE}
   if (action === 'recent') return { paths: index.recent() }
@@ -132,6 +133,7 @@ async function api(data: Record<string, any>) {
       prompt: strategy ? strategies[strategy] : '승인 지시문이 바뀌었습니다. 이전 전략을 복구하세요.',
       canRollback: !!state.stack.length, history: state.history ?? [], mode: pref.mode, retention: pref.retention, auto: enabled(pref), models, selected,
       pending: pending.slice(0, 50).map(({group,...row}) => row), trend: summary, investment: demo ? null : index.investment(key),
+      raceId: race?.running && race.scope === scope ? race.id : undefined,
       hours: schedules.get(scope)?.hours, running: job.running, status: job.scope === scope ? job.status : job.running ? '다른 프로젝트 실험 중' : '대기 중' }
   }
   if (action === 'library') {
@@ -273,6 +275,7 @@ async function api(data: Record<string, any>) {
   return { ok: true }
 }
 
+let pending = 0
 const server = Bun.serve({ hostname: '127.0.0.1', port: 0, maxRequestBodySize: 1100000,
   async fetch(req, server) {
     const url = new URL(req.url)
@@ -283,8 +286,10 @@ const server = Bun.serve({ hostname: '127.0.0.1', port: 0, maxRequestBodySize: 1
     })
     if (req.method !== 'POST' || url.pathname !== '/api' || req.headers.get('origin') !== url.origin ||
         req.headers.get('x-breeder') !== secret) return new Response(null, { status: 403 })
+    pending++
     try { return Response.json(await api(await req.json())) }
     catch (error) { return Response.json({ error: (error as Error).message }, { status: 400 }) }
+    finally { pending-- }
   },
 })
 const address = server.url.href + '#' + secret

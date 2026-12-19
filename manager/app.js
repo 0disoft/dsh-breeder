@@ -43,18 +43,20 @@ function bind(id, task, event = 'click') {
 for (const tab of root.querySelectorAll('[data-tab]')) {
   tab.onclick = () => {
     for (const page of root.querySelectorAll('.tab')) page.hidden = page.id !== tab.dataset.tab
+    workflow.resume()
     for (const button of root.querySelectorAll('[data-tab]')) button.setAttribute('aria-pressed', String(button === tab))
   }
 }
 for (const field of ['path', 'env', 'type']) {
   $(field).oninput = () => {
+    workflow.reset()
     scope = null
     $('workspace').hidden = true
     $('status').textContent = t('연결 대기')
   }
 }
 
-const loadWorkflow = workflowPanel({$,api,bind,toast,download,t})
+const workflow = workflowPanel({$,api,bind,toast,download,t})
 const selectExperiment = comparison({ $, api, bind, download, t })
 for (const button of root.querySelectorAll('[data-go]')) {
   button.onclick = () => root.querySelector('[data-tab="' + button.dataset.go + '"]').click()
@@ -368,11 +370,12 @@ recentProjects().catch(error => toast(error.message, 'error'))
 async function openProject(tab='overview') {
   offset = 0
   $('trackedModel').value = ''
+  workflow.reset()
   scope = { path: $('path').value.trim(), type: $('type').value, demo: $('env').value === 'demo', account:$('env').value==='account' }
   $('run').textContent=scope.account?'공정 경쟁 열기':t('새 실험')
   $('workspace').hidden = true
   await refresh(true)
-  await loadWorkflow(scope)
+  await workflow.load(scope, state.raceId)
   if(scope.account && tab==='overview') tab='workflow'
   root.querySelector('[data-tab='+tab+']').click()
   await recentProjects()
@@ -499,14 +502,30 @@ function download(data, filename) {
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 4000)
 }
-const poll = setInterval(async () => {
-  if (busy || $('workspace').hidden || (!state.running && !state.hours)) return
+let disposed = false
+let checking = false
+async function progress() {
+  if (disposed || document.hidden || checking || busy || $('workspace').hidden || (!state.running && !state.hours)) return
   const project = scope
+  checking = true
   try {
     const result = await api('progress')
-    if (!busy && project === scope && (state.running !== result.running || state.status !== result.status)) perform(refresh)
-  } catch { $('status').textContent = t('서버 연결 끊김') }
-}, 1500)
-
-return () => { clearInterval(poll); clearTimeout(toastTimer) }
+    if (!disposed && !busy && project === scope && (state.running !== result.running || state.status !== result.status)) perform(refresh)
+  } catch {
+    if (!disposed && scope === project) $('status').textContent = t('서버 연결 끊김')
+  } finally { checking = false }
+}
+function visibility() {
+  workflow.resume()
+  void progress()
+}
+const poll = setInterval(progress, 1500)
+document.addEventListener('visibilitychange', visibility)
+return () => {
+  disposed = true
+  document.removeEventListener('visibilitychange', visibility)
+  workflow.dispose()
+  clearInterval(poll)
+  clearTimeout(toastTimer)
+}
 }

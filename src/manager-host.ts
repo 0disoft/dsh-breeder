@@ -10,8 +10,41 @@ const base = join(dirname(fileURLToPath(import.meta.url)), '..')
 const local = join(homedir(), '.bun', 'bin', process.platform === 'win32' ? 'bun.exe' : 'bun')
 export const bunPath = existsSync(local) ? local : 'bun'
 
-export function managerHost(getLlm?: () => HarnessLlm | undefined) {
-  const servers = new Map<string, { child: ChildProcess; ready: Promise<URL> }>()
+type Server = {
+  child: ChildProcess
+  ready: Promise<URL>
+  pending: number
+  timer?: ReturnType<typeof setTimeout>
+}
+
+async function post(url: URL, data: Record<string, unknown>, signal: AbortSignal) {
+  const response = await fetch(new URL('/api', url), {
+    method: 'POST', signal, redirect: 'error',
+    headers: { 'content-type': 'application/json', origin: url.origin, 'x-breeder': url.hash.slice(1) },
+    body: JSON.stringify(data),
+  })
+  return { ok: response.ok, result: await response.json() }
+}
+
+export function managerHost(getLlm?: () => HarnessLlm | undefined, idleMs = 300_000) {
+  const servers = new Map<string, Server>()
+  function schedule(scope: string, server: Server) {
+    if (server.pending || servers.get(scope) !== server) return
+    const timer = setTimeout(async () => {
+      let idle = false
+      try {
+        const { ok, result } = await post(await server.ready, { api: 1, action: 'idle' }, AbortSignal.timeout(5000))
+        idle = ok && result?.idle === true
+      } catch {
+        // A failed probe cannot establish that the worker is safe to stop.
+      }
+      if (servers.get(scope) !== server || server.timer !== timer || server.pending) return
+      if (!idle || !server.child.kill()) return schedule(scope, server)
+      servers.delete(scope)
+    }, idleMs)
+    server.timer = timer
+    timer.unref()
+  }
   const launches = new Map<string, { request: string; mode: string; type?: string }>()
   const clients = new Map<'desktop' | 'web', 'loaded' | 'registered' | 'failed'>()
   const languages = new Map<string, string>()
@@ -19,7 +52,7 @@ export function managerHost(getLlm?: () => HarnessLlm | undefined) {
   function start(id: string, cwd: string) {
     const scope = key(id, cwd)
     const existing = servers.get(scope)
-    if (existing) return existing.ready
+    if (existing) return existing
     const llm = getLlm?.()
     const child = spawn(bunPath, [join(base, 'scripts/manager.ts'), '--no-open'], {
       cwd: base, windowsHide: true, stdio: ['pipe','pipe','ignore'],
@@ -47,9 +80,13 @@ export function managerHost(getLlm?: () => HarnessLlm | undefined) {
       }
       child.stdout.on('data', receive)
     })
-    servers.set(scope, { child, ready })
-    child.once('close', () => { if (servers.get(scope)?.child === child) servers.delete(scope) })
-    return ready
+    const server: Server = { child, ready, pending: 0 }
+    servers.set(scope, server)
+    child.once('close', () => {
+      clearTimeout(server.timer)
+      if (servers.get(scope) === server) servers.delete(scope)
+    })
+    return server
   }
   return {
     languages, clients,
@@ -57,20 +94,23 @@ export function managerHost(getLlm?: () => HarnessLlm | undefined) {
       launches.set(key(id, cwd), { mode, request, type: classify(request) })
     },
     async call(id: string, cwd: string, data: Record<string, unknown>, signal: AbortSignal) {
-      const url = await start(id, cwd)
-      const response = await fetch(new URL('/api', url), {
-        method: 'POST', signal, redirect: 'error',
-        headers: { 'content-type': 'application/json', origin: url.origin, 'x-breeder': url.hash.slice(1) },
-        body: JSON.stringify(data),
-      })
-      const result = await response.json()
-      if (data.action === 'launch' && response.ok) {
-        const scope = key(id, cwd)
-        const launch = launches.get(scope)
-        launches.delete(scope)
-        return { ...result, ...launch }
+      const scope = key(id, cwd)
+      const server = start(id, cwd)
+      clearTimeout(server.timer)
+      server.timer = undefined
+      server.pending++
+      try {
+        const { ok, result } = await post(await server.ready, data, signal)
+        if (data.action === 'launch' && ok) {
+          const launch = launches.get(scope)
+          launches.delete(scope)
+          return { ...result, ...launch }
+        }
+        return result
+      } finally {
+        server.pending--
+        schedule(scope, server)
       }
-      return result
     },
     stop(id: string, cwd: string) {
       const scope = key(id, cwd)

@@ -264,3 +264,18 @@ test('embedded manager starts without opening a browser and consumes session req
     expect(manager.stop('local', cwd)).toBe(true)
   } finally { manager.dispose() }
 }, 15000)
+
+test('idle manager expires and relaunches without dropping queued requests', async () => {
+  const manager = managerHost(undefined, 60)
+  const cwd = process.cwd()
+  const launch = () => manager.call('idle', cwd, { action: 'launch', api: 1 }, AbortSignal.timeout(10000))
+  try {
+    expect(await launch()).toMatchObject({ path: cwd })
+    manager.queue('idle', cwd, 'verify', 'pending')
+    await Bun.sleep(1500)
+    // stop also clears queued requests, so check expiration on the second launch.
+    expect(await launch()).toMatchObject({ request: 'pending' })
+    await Bun.sleep(1500)
+    expect(manager.stop('idle', cwd)).toBe(false)
+  } finally { manager.dispose() }
+}, 20000)

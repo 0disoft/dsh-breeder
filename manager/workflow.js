@@ -31,30 +31,46 @@ export function workflowPanel({ $, api, bind, toast, download, t }) {
     }
   }
   bind('accountRefresh',loadModels)
+  let timer, polling = false, disposed = false
   let currentJob
   let generation=0
   $('wfCancel').onclick=()=>call('cancel',{id:currentJob}).catch(error=>toast(error.message,'error'))
-  async function monitor(id,view) {
+  function monitor(id) {
     currentJob=id
     $('wfRace').disabled=true
     $('wfCancel').hidden=false
+    resume()
+  }
+  function resume() {
+    clearTimeout(timer)
+    if (disposed || polling || !currentJob || document.hidden || $('workspace').hidden || $('workflow').hidden) return
+    void poll(currentJob, generation)
+  }
+  async function poll(id, view) {
+    polling = true
     try {
-      while(view===generation) {
         const state=await call('poll',{id})
         if(view!==generation) return
         $('wfProgress').textContent=[state.phase,state.task,account?state.cost+t(' 토큰'):'$'+state.cost.toFixed(5),state.stopping?t('중지 요청됨'):''].join(' ')
         if(!state.running) {
+          currentJob = undefined
           await list(state.result?.id)
+          if (view !== generation) return
           if(state.failure) throw Error(state.failure)
-          if(state.result.scores) render(await call('report',{id:state.result.id}))
-          else render(state.result)
+          const report = state.result.scores ? await call('report',{id:state.result.id}) : state.result
+          if (view !== generation) return
+          render(report)
           toast(state.result.stopped?t('중간 검증 실패'):t('경쟁 완료'),state.result.stopped?'error':'')
           return
         }
-        await new Promise(resolve=>setTimeout(resolve,750))
-      }
+    } catch (error) {
+      if (view === generation) toast(error.message, 'error')
     } finally {
-      if(view===generation) {
+      polling = false
+      if (view !== generation) return resume()
+      if (currentJob) {
+        timer = setTimeout(resume, 750)
+      } else {
         $('wfRace').disabled=false
         $('wfCancel').hidden=true
         $('wfProgress').textContent=''
@@ -423,7 +439,7 @@ export function workflowPanel({ $, api, bind, toast, download, t }) {
         result = await call(operation,input,signature,transmit)
       }
       if(result.job) {
-        void monitor(result.job,generation).catch(error=>toast(error.message,'error'))
+        monitor(result.job)
         return
       }
       if (operation==='run') {
@@ -578,10 +594,16 @@ export function workflowPanel({ $, api, bind, toast, download, t }) {
     const patch = await file('wfPatch')
     if (confirm(t('로컬 Docker 이미지에서 평가할까요?\n')+patch.image)) await execute('sandbox',patch)
   })
-  return async scope=>{
+  function reset() {
+    generation++
+    clearTimeout(timer)
+    currentJob = undefined
+  }
+  async function load(scope, jobId) {
     failedTask=undefined
     $('wfFailure').hidden=true
-    generation++
+    reset()
+    const view = generation
     $('wfRace').disabled=false
     $('wfCancel').hidden=true
     $('wfProgress').textContent=''
@@ -602,5 +624,7 @@ export function workflowPanel({ $, api, bind, toast, download, t }) {
     $('wfProjectCases').value = $('wfFresh').value = $('wfPublic').value = $('wfTask').value = $('wfPatch').value = output.textContent = ''
     $('wfTable').hidden = true
     await list('')
+    if (jobId && view === generation) monitor(jobId)
   }
+  return { load, reset, resume, dispose() { disposed = true; reset() } }
 }
