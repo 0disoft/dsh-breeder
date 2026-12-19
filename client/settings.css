@@ -1,0 +1,60 @@
+.breeder {
+  --bg:#29292c; --card:#313135; --edge:#4a4b50; --muted:#b8bbc4; --text:#f3f4f7;
+  --active:#91bcff; --selected:#233953; --mint:#72e3be; --hover:#414349; --danger:#ffabab;
+  --s:6px; --m:12px; --l:18px; --xl:24px; --r:10px; --pill:99px; --line:1px solid var(--edge);
+  --small:13px; --body:15px; --title:23px; --bold:600; --lh:1.5; --icon:36px;
+  --underline:3px; --switch:42px; --knob:18px; --inset:3px; --layer:100;
+  color:var(--text);font:var(--body)/var(--lh) 'Geist Sans','Noto Sans KR',sans-serif;
+  color-scheme:dark;container-type:inline-size; min-width:0;overflow-wrap:anywhere;
+}
+.breeder [hidden] {display:none!important}
+.breeder * {box-sizing:border-box}
+.breeder :is(button,select) {color:inherit;font:inherit;font-weight:var(--bold);padding:var(--s) var(--m);border:var(--line);border-radius:var(--r);background:var(--card);cursor:pointer;min-height:var(--icon);max-width:100%}
+.breeder :is(button,select):enabled:hover {background:var(--hover);border-color:var(--active)}
+.breeder :is(button,select):focus-visible {outline:var(--underline) solid var(--active)}
+.breeder :disabled {color:var(--muted);cursor:default}
+.breeder :is(h2,h3,p,ul) {margin:0;color:inherit;font:inherit}
+.breeder :is(h2,h3) {font-weight:var(--bold)}
+.breeder :is(p,small) {color:var(--muted);font-size:var(--small)}
+.breeder :is(.bar,.brand,.tabs,.langs,.row,.actions) {display:flex;align-items:center;gap:var(--m);flex-wrap:wrap}
+.breeder :is(.bar,.row) {justify-content:space-between}
+.breeder .brand strong {font-size:var(--title)}
+.breeder .brand img {width:var(--icon);height:var(--icon);border-radius:var(--r)}
+.breeder .langs {border:var(--line);padding:var(--inset);border-radius:var(--r);gap:0;width:fit-content;margin-top:var(--m)}
+.breeder .langs button {font-size:var(--small);border:0;background:transparent;min-height:0}
+.breeder .langs [aria-pressed=true] {background:var(--hover);color:var(--text)}
+.breeder .tabs {margin:var(--m) 0 var(--l);gap:var(--s);border-bottom:var(--line)}
+.breeder .tabs button {background:transparent;border:0;border-bottom:var(--underline) solid transparent;color:var(--muted);border-radius:0;padding:var(--m)}
+.breeder .tabs [aria-pressed=true] {border-color:var(--active);color:var(--text)}
+.breeder :is(.stack,.stack section) {display:grid;gap:var(--m);min-width:0;grid-template-columns:minmax(0,1fr)}
+.breeder .card {border:var(--line);border-radius:var(--r);padding:var(--l);background:var(--card)}
+.breeder .row {padding:var(--s) 0;border-bottom:var(--line)}
+.breeder .row select {max-width:60%;background:var(--bg)}
+.breeder .grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--m)}
+.breeder .flow {padding:var(--l) 0;border-block:var(--line);margin:var(--l) 0}
+.breeder .flow>div {display:grid;gap:var(--s);position:relative;align-content:start}
+.breeder .flow>div+div {padding-left:var(--l)}
+.breeder .flow>div+div:before {content:'›';position:absolute;left:0;top:var(--s);color:var(--muted);font-size:var(--title)}
+.breeder .good {color:var(--mint)}
+.breeder .actions {justify-content:flex-end}
+.breeder :is(.primary,.grid [aria-pressed=true]) {color:var(--active);border-color:var(--active);background:var(--selected)}
+.breeder .grid button {display:grid;justify-items:center;align-content:center;gap:var(--s);padding:var(--m) var(--s)}
+.breeder .symbol {font-size:var(--title);line-height:var(--lh)}
+.breeder button[role=switch] {width:var(--switch);min-height:0;border:0;padding:var(--inset);background:var(--hover);border-radius:var(--pill)}
+.breeder button[role=switch]::after {content:'';display:block;background:var(--text);border-radius:var(--pill);width:var(--knob);height:var(--knob)}
+.breeder button[role=switch][aria-checked=true] {background:var(--active)}
+.breeder button[role=switch][aria-checked=true]::after {margin-left:auto;background:var(--bg)}
+.breeder .notice {position:fixed;right:var(--xl);bottom:var(--xl);background:var(--bg);border:var(--line);border-color:currentColor;z-index:var(--layer);padding:var(--m) var(--l);border-radius:var(--r);max-width:80%}
+.breeder [role=alert] {color:var(--danger)}
+.breeder .scroll {overflow-x:auto}
+.breeder table {width:100%;border-collapse:collapse;font-size:var(--small)}
+.breeder :is(td,th) {text-align:left;padding:var(--s);border-bottom:var(--line)}
+.breeder code {color:var(--active);font-size:var(--small)}
+.breeder .command {padding:var(--m) 0;border-bottom:var(--line)}
+@container (max-width: 520px) {
+  .breeder .langs button,.breeder .tabs button {padding:var(--s);font-size:var(--small)}
+  .breeder .flow {grid-template-columns:1fr}
+  .breeder .flow>div+div {padding-left:0}
+  .breeder .flow>div+div:before {content:none}
+  .breeder .row select {max-width:100%}
+}

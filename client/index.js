@@ -105,7 +105,34 @@ window.__ModuleLoader__.load({
         "conditional": "Conditional review",
         "actual": "Actually used tokens",
         "saved": "Estimated tokens saved with conditional selection",
-        "method": "Review method"
+        "method": "Review method",
+        "overview": "Overview",
+        "settings": "Basic settings",
+        "workflow": "Workflows",
+        "results": "Results",
+        "help": "Help",
+        "langAuto": "Auto",
+        "languageLabel": "Language",
+        "autoGuide": "Automatic instructions",
+        "globalToggle": "Default for all projects",
+        "noGuide": "Default behavior",
+        "modelLabel": "Model",
+        "strategyLabel": "Strategy",
+        "nextPreview": "Next conversation preview",
+        "afterFirst": "Check after the first conversation",
+        "usageLabel": "No additional calls",
+        "goalHint": "Used when multiple instructions match the same task.",
+        "comparisonLink": "Comparison results",
+        "updated": "Saved.",
+        "draft": "Create draft",
+        "finish": "Done",
+        "reviewFlow": "Text review order",
+        "commands": "Conversation commands",
+        "goalLabel": "Optimization goal",
+        "resetLabel": "Restore defaults",
+        "noChoice": "No matching built-in instructions.",
+        "modelUnknown": "Pending confirmation",
+        "settingsLink": "Change settings"
       },
       "ko": {
         "singleRun": "초안만",
@@ -205,10 +232,37 @@ window.__ModuleLoader__.load({
         "meanTokens": "평균 토큰",
         "meanTime": "평균 시간(ms)",
         "always": "항상 리뷰",
-        "conditional": "조건부 리뷰",
+        "conditional": "조건부 검토",
         "actual": "실제 사용한 토큰",
         "saved": "조건부 선택으로 절약한 예상 토큰",
-        "method": "리뷰 방법"
+        "method": "리뷰 방법",
+        "overview": "개요",
+        "settings": "기본 설정",
+        "workflow": "공정 관리",
+        "results": "성과",
+        "help": "도움말",
+        "langAuto": "자동",
+        "languageLabel": "언어",
+        "autoGuide": "자동 지침",
+        "globalToggle": "모든 프로젝트 기본값",
+        "noGuide": "기본 동작",
+        "modelLabel": "모델",
+        "strategyLabel": "전략",
+        "nextPreview": "다음 대화 미리보기",
+        "afterFirst": "첫 대화 후 확인",
+        "usageLabel": "추가 호출 없음",
+        "goalHint": "같은 작업에 적용할 지침이 여러 개일 때 사용해요.",
+        "comparisonLink": "비교 결과",
+        "updated": "저장했어요.",
+        "draft": "초안 작성",
+        "finish": "완료",
+        "reviewFlow": "텍스트 검토 순서",
+        "commands": "대화 명령어",
+        "goalLabel": "최적화 목표",
+        "resetLabel": "기본값 복원",
+        "noChoice": "선택 가능한 내장 지침이 없어요.",
+        "modelUnknown": "확인 전",
+        "settingsLink": "설정 변경"
       },
       "zh-Hans": {
         "singleRun": "仅草稿",
@@ -311,7 +365,34 @@ window.__ModuleLoader__.load({
         "conditional": "条件审查",
         "actual": "实际使用的令牌数",
         "saved": "条件选择估计节省的令牌数",
-        "method": "审查方法"
+        "method": "审查方法",
+        "overview": "概览",
+        "settings": "基本设置",
+        "workflow": "流程管理",
+        "results": "成果",
+        "help": "帮助",
+        "langAuto": "自动",
+        "languageLabel": "语言",
+        "autoGuide": "自动指引",
+        "globalToggle": "所有项目的默认值",
+        "noGuide": "默认行为",
+        "modelLabel": "模型",
+        "strategyLabel": "策略",
+        "nextPreview": "下一次对话预览",
+        "afterFirst": "首次对话后确认",
+        "usageLabel": "无额外调用",
+        "goalHint": "同一任务适用多个指引时使用。",
+        "comparisonLink": "对比结果",
+        "updated": "已保存。",
+        "draft": "撰写草稿",
+        "finish": "完成",
+        "reviewFlow": "文本审查顺序",
+        "commands": "对话命令",
+        "goalLabel": "优化目标",
+        "resetLabel": "恢复默认值",
+        "noChoice": "没有可选择的内置指引。",
+        "modelUnknown": "确认前",
+        "settingsLink": "更改设置"
       },
       "hi": {
         "singleRun": "केवल ड्राफ़्ट",
@@ -414,7 +495,34 @@ window.__ModuleLoader__.load({
         "conditional": "सशर्त समीक्षा",
         "actual": "वास्तव में उपयोग किए गए टोकन",
         "saved": "सशर्त चयन से अनुमानित बचाए गए टोकन",
-        "method": "समीक्षा विधि"
+        "method": "समीक्षा विधि",
+        "overview": "अवलोकन",
+        "settings": "बुनियादी सेटिंग्स",
+        "workflow": "प्रक्रिया प्रबंधन",
+        "results": "परिणाम",
+        "help": "सहायता",
+        "langAuto": "स्वचालित",
+        "languageLabel": "भाषा",
+        "autoGuide": "स्वचालित मार्गदर्शन",
+        "globalToggle": "सभी प्रोजेक्ट्स के लिए डिफ़ॉल्ट",
+        "noGuide": "डिफ़ॉल्ट व्यवहार",
+        "modelLabel": "मॉडल",
+        "strategyLabel": "रणनीति",
+        "nextPreview": "अगली बातचीत का पूर्वावलोकन",
+        "afterFirst": "पहली बातचीत के बाद जाँचें",
+        "usageLabel": "कोई अतिरिक्त कॉल नहीं",
+        "goalHint": "जब एक ही कार्य पर कई दिशानिर्देश लागू हों तब उपयोग करें।",
+        "comparisonLink": "तुलना परिणाम",
+        "updated": "सहेजा गया।",
+        "draft": "ड्राफ़्ट बनाएँ",
+        "finish": "पूर्ण",
+        "reviewFlow": "पाठ समीक्षा क्रम",
+        "commands": "बातचीत कमांड",
+        "goalLabel": "अनुकूलन लक्ष्य",
+        "resetLabel": "डिफ़ॉल्ट पुनर्स्थापित करें",
+        "noChoice": "कोई चयन योग्य अंतर्निहित दिशानिर्देश नहीं है।",
+        "modelUnknown": "पुष्टि से पहले",
+        "settingsLink": "सेटिंग्स बदलें"
       },
       "es": {
         "singleRun": "Solo borrador",
@@ -517,7 +625,34 @@ window.__ModuleLoader__.load({
         "conditional": "Revisión condicional",
         "actual": "Tokens usados realmente",
         "saved": "Tokens estimados ahorrados con selección condicional",
-        "method": "Método de revisión"
+        "method": "Método de revisión",
+        "overview": "Descripción general",
+        "settings": "Configuración básica",
+        "workflow": "Gestión de procesos",
+        "results": "Resultados",
+        "help": "Ayuda",
+        "langAuto": "Automático",
+        "languageLabel": "Idioma",
+        "autoGuide": "Guía automática",
+        "globalToggle": "Valor predeterminado para todos los proyectos",
+        "noGuide": "Comportamiento predeterminado",
+        "modelLabel": "Modelo",
+        "strategyLabel": "Estrategia",
+        "nextPreview": "Vista previa de la siguiente conversación",
+        "afterFirst": "Verificar después de la primera conversación",
+        "usageLabel": "Sin llamadas adicionales",
+        "goalHint": "Úselo cuando varias pautas se apliquen a la misma tarea.",
+        "comparisonLink": "Resultados de comparación",
+        "updated": "Guardado.",
+        "draft": "Crear borrador",
+        "finish": "Finalizar",
+        "reviewFlow": "Orden de revisión del texto",
+        "commands": "Comandos de conversación",
+        "goalLabel": "Objetivo de optimización",
+        "resetLabel": "Restaurar valores predeterminados",
+        "noChoice": "No hay pautas integradas disponibles.",
+        "modelUnknown": "Pendiente de confirmación",
+        "settingsLink": "Cambiar configuración"
       },
       "fr": {
         "singleRun": "Brouillon uniquement",
@@ -620,7 +755,34 @@ window.__ModuleLoader__.load({
         "conditional": "Révision conditionnelle",
         "actual": "Jetons réellement utilisés",
         "saved": "Jetons économisés estimés avec la sélection conditionnelle",
-        "method": "Méthode de révision"
+        "method": "Méthode de révision",
+        "overview": "Aperçu",
+        "settings": "Paramètres de base",
+        "workflow": "Gestion des processus",
+        "results": "Résultats",
+        "help": "Aide",
+        "langAuto": "Auto",
+        "languageLabel": "Langue",
+        "autoGuide": "Guidage automatique",
+        "globalToggle": "Valeur par défaut pour tous les projets",
+        "noGuide": "Comportement par défaut",
+        "modelLabel": "Modèle",
+        "strategyLabel": "Stratégie",
+        "nextPreview": "Aperçu de la prochaine conversation",
+        "afterFirst": "Vérifier après la première conversation",
+        "usageLabel": "Aucun appel supplémentaire",
+        "goalHint": "À utiliser lorsque plusieurs directives s'appliquent à la même tâche.",
+        "comparisonLink": "Résultats de comparaison",
+        "updated": "Enregistré.",
+        "draft": "Créer un brouillon",
+        "finish": "Terminer",
+        "reviewFlow": "Ordre de révision du texte",
+        "commands": "Commandes de conversation",
+        "goalLabel": "Objectif d'optimisation",
+        "resetLabel": "Rétablir les valeurs par défaut",
+        "noChoice": "Aucune directive intégrée disponible.",
+        "modelUnknown": "En attente de confirmation",
+        "settingsLink": "Modifier les paramètres"
       }
     }
     dictionaries.zh = dictionaries['zh-Hans']
@@ -702,29 +864,61 @@ window.__ModuleLoader__.load({
           : h('p', null, t('empty')))
     }
 
-    function Project({ sessionId, connection, t }) {
+    const languages = { ko:'한국어', en:'EN', 'zh-Hans':'简体中文', hi:'हिन्दी', es:'Español', fr:'Français' }
+    const languageKey = 'dsh-breeder.language'
+    function storedLanguage() {
+      try {
+        const saved = window.localStorage.getItem(languageKey)
+        if (Object.hasOwn(languages, saved)) return saved
+      } catch { /* The host can disable persistent storage. */ }
+      return ''
+    }
+
+    function Workspace({ sessionId, connection, locale, children }) {
+      const [choice, setChoice] = React.useState(storedLanguage)
+      const [tab, setTab] = React.useState('overview')
+      const [managerOpened, setManagerOpened] = React.useState(false)
+      function navigate(id) {
+        if (id === 'workflow') setManagerOpened(true)
+        if (tab === 'workflow' && id !== tab) request()
+        setTab(id)
+      }
       const [state, setState] = React.useState(null)
       const [busy, setBusy] = React.useState(false)
       const [error, setError] = React.useState('')
+      const [notice, setNotice] = React.useState(null)
       const generation = React.useRef(0)
+      const language = choice || translator(locale)('language') || 'en'
+      const t = key => dictionaries[language]?.[key] ?? dictionaries.en[key]
+      function switchLanguage(value) {
+        setChoice(value)
+        try { window.localStorage.setItem(languageKey, value) } catch { /* Session only. */ }
+      }
+      React.useEffect(() => {
+        if (!notice) return
+        const timer = window.setTimeout(() => setNotice(null), 4000)
+        return () => window.clearTimeout(timer)
+      }, [notice])
       async function request(payload = { action: sessionId ? 'read' : 'catalog' }) {
         const current = ++generation.current
+        const updating = !['read','catalog'].includes(payload.action)
         setBusy(true)
         setError('')
         try {
-          const result = await connection.rpc.call('/dsh-breeder', 'dsh-breeder-settings', { sessionId, language: t('language'), ...payload })
+          const result = await connection.rpc.call('/dsh-breeder', 'dsh-breeder-settings', { sessionId, language, ...payload })
           if (current !== generation.current) return
           if (!result.ok) {
             const code = result.error?.code
+            setError(({ BREEDER_FORBIDDEN:'forbidden', BREEDER_SESSION:'missing', BREEDER_STALE:'stale' })[code] ?? 'error')
             setState(null)
-            setError(t(code === 'BREEDER_FORBIDDEN' ? 'forbidden' : code === 'BREEDER_SESSION' ? 'missing' : code === 'BREEDER_STALE' ? 'stale' : 'error'))
             return
           }
           setState(result.value)
+          if (updating) setNotice({ key:'updated' })
         } catch {
           if (current === generation.current) {
             setState(null)
-            setError(t('offline'))
+            setError('offline')
           }
         } finally {
           if (current === generation.current) setBusy(false)
@@ -733,84 +927,112 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         request()
         return () => { generation.current++ }
-      }, [sessionId, connection])
+      }, [sessionId, connection, language])
       function change(action, enabled) {
-        return request({ action, key: state.key, previousShared: state.shared, previousOverride: state.override, enabled })
+        return request({ action, key:state.key, previousShared:state.shared, previousOverride:state.override, enabled })
       }
       const pref = state?.preference ?? {}
       const options = state?.options ?? []
       const manual = options.find(item => item.fingerprint === pref.fingerprint)
-      function chooser(label, field, value, entries) {
-        return h('p', null, h('label', null, t(label), ' ', h('select', {
-          value, disabled: busy,
-          onChange: event => request({
-            action: 'choose', key: state.key, task: state.fixedTask ? '' : pref.task ?? '',
-            goal: pref.goal ?? 'balanced', fingerprint: '', [field]: event.target.value,
-          }),
-        }, entries.map(([id, name]) => h('option', { key: id, value: id }, name)))))
-      }
       const preview = state?.preview
       const last = state?.last
-      return h('section', { 'aria-busy': busy },
-        h('h2', null, state?.project ?? 'Breeder'),
-        error && h('p', { role: 'alert' }, error),
-        state && !sessionId && h(Policies, { policies: state.policies, t }),
-        state && sessionId && h(React.Fragment, null,
-          h('h3', null, t('nextTurn')),
-          h('label', null, h('input', {
-            type: 'checkbox', checked: state.shared, disabled: busy, onChange: () => change('shared', !state.shared),
-          }), ' ' + t('shared')),
-          h('p', null, h('label', null, t('override') + ' ', h('select', {
-            value: String(state.override), disabled: busy,
-            onChange: event => change('override', event.target.value === 'null' ? null : event.target.value === 'true'),
-          }, h('option', { value: 'null' }, t('inherit')),
-          h('option', { value: 'true' }, t('yes')), h('option', { value: 'false' }, t('no'))))),
-          h('button', { type: 'button', disabled: busy || (state.shared && state.override === null && !pref.task && !pref.fingerprint && (!pref.goal || pref.goal === 'balanced')),
-            onClick: () => { if (window.confirm(t('restoreHint'))) change('restore') },
-          }, t('restore')),
-          h('p', null, t(!state.enabled ? 'off' : state.policies.length ? 'compatible' : 'empty')),
-          h('h3', null, t('sessionOnly')),
-          !state.fixedTask && chooser('taskChoice', 'task', pref.task ?? '',
-            ['', 'bugfix', 'feature', 'refactor', 'docs'].map(id => [id, t(id || 'automatic')])),
-          options.length > 1 && h(React.Fragment, null,
-            chooser('pickStrategy', 'fingerprint', manual?.fingerprint ?? '',
-              [['', t('automatic')], ...options.map(p => [p.fingerprint, p.strategy])]),
-            !manual && chooser('objective', 'goal', pref.goal ?? 'balanced',
-              ['quality', 'balanced', 'economy'].map(id => [id, t(id)])),
-            !manual && state.sameWinner && h('p', null, t('sameWinner'))),
-          h('h3', null, t('preview')),
-          h('p', null, [preview.model ?? t('unknownModel'), preview.task ?? t('unknownTask'),
-            t(preview.scope) || preview.scope].join(' · ')),
-          preview.model && h('p', null, [t(preview.source), preview.strategy, t(preview.reason)].join(' · ')),
-          h('p', null, t('noCalls')),
-          h('h3', null, t('recent')),
-          h('p', null, last ? [last.model, t(last.source), last.strategy].filter(Boolean).join(' · ')
-            : t('none')),
-          (state.policies.length > 0 || !state.enabled) && h(Policies, { policies: state.policies, t }),
-          state.comparisons && h(Comparisons, {
-            data: state.comparisons, busy, t,
-            rate: (row, rating) => request({ action: 'rate', key: state.key, code: row.code, previous: row.rating, rating }),
-          }),
-          h('h3', null, t('review')),
-          h('p', null, '/breeder review ' + t('normal')),
-          h('p', null, '/breeder review --single ' + t('singleHint')),
-          h('p', null, '/breeder review --auto ' + t('simple')),
-          h('p', null, '/breeder review --compare ' + t('paired')),
-          h('p', null, '/breeder review --stats · ' + t('stats')),
-          h('p', null, t('manage'))),
-        h('button', { type: 'button', disabled: busy, onClick: () => request() }, busy ? t('busy') : t('refresh')))
+      function choose(field, value) {
+        request({ action:'choose', key:state.key, task:state.fixedTask ? '' : pref.task ?? '',
+          goal:pref.goal ?? 'balanced', fingerprint:'', [field]:value })
+      }
+      function toggle(label, checked, onClick) {
+        return h('div', { className:'row' }, t(label), h('button', {
+          type:'button', role:'switch', 'aria-label':t(label), 'aria-checked':checked, disabled:busy, onClick,
+        }))
+      }
+      function select(label, value, items, update) {
+        return h('label', { className:'row' }, t(label), h('select', {
+          value, disabled:busy, onChange:event => update(event.target.value),
+        }, items.map(([id, name]) => h('option', { key:id, value:id }, name))))
+      }
+      function go(id, label, primary = false) {
+        return h('button', { className:primary ? 'primary' : '', onClick:() => navigate(id) }, t(label))
+      }
+      function overview() {
+        const task = preview.task?.split(':')[0]
+        const strategy = preview.strategy === 'baseline' ? t('noGuide') : preview.strategy
+        const fields = [
+          ['modelLabel', preview.model ?? t('afterFirst')],
+          ['taskChoice', t(task) ?? preview.task ?? t('automatic')],
+          ['strategyLabel', preview.model ? strategy : t('modelUnknown')],
+        ]
+        return h('div', { className:'stack' },
+          h('div', { className:'card' },
+            h('div', { className:'bar' }, h('h3', null, t('nextPreview')), h('small', null, state.project)),
+            h('div', { className:'grid flow' }, fields.map(([key, value]) =>
+              h('div', { key }, h('small', null, t(key)), h('strong', null, value)))),
+            h('div', { className:'bar' },
+              h('small', null, preview.model ? t(preview.reason) ?? preview.reason : t('preview')),
+              h('small', { className:'good' }, t('usageLabel')))),
+          toggle('autoGuide', state.enabled, () => change('override', !state.enabled)),
+          h('div', { className:'row' }, t('recent'),
+            h('small', null, last ? [last.model, t(last.source), last.strategy === 'baseline' ? null : last.strategy].filter(Boolean).join(' · ') : t('none'))),
+          h('div', { className:'actions' }, go('settings','settingsLink'), go('results','comparisonLink'), go('workflow','workflow',true)))
+      }
+      function settings() {
+        return h('div', { className:'stack' },
+          h('div', { className:'bar' }, h('h3', null, t('goalLabel')), h('small', null, t('sessionOnly'))),
+          h('div', { className:'grid', role:'group', 'aria-label':t('goalLabel') },
+            [['balanced','⚖︎'],['quality','◇'],['economy','◴']].map(([goal, icon]) =>
+              h('button', { key:goal, 'aria-pressed':!manual && (pref.goal ?? 'balanced') === goal,
+                disabled:busy, onClick:() => choose('goal',goal) },
+              h('span', { className:'symbol', 'aria-hidden':true }, icon), t(goal)))),
+          h('p', null, t(manual ? 'manualChoice' : !options.length ? 'noChoice' : state.sameWinner ? 'sameWinner' : 'goalHint')),
+          !state.fixedTask && select('taskChoice', pref.task ?? '',
+            ['', 'bugfix', 'feature', 'refactor', 'docs'].map(id => [id,t(id || 'automatic')]), value => choose('task',value)),
+          options.length > 1 && select('pickStrategy', manual?.fingerprint ?? '',
+            [['',t('automatic')], ...options.map(p => [p.fingerprint,p.strategy])], value => choose('fingerprint',value)),
+          h('h3', null, t('autoGuide')),
+          toggle('globalToggle', state.shared, () => change('shared',!state.shared)),
+          select('override', String(state.override), [['null',t('inherit')],['true',t('yes')],['false',t('no')]],
+            value => change('override',value === 'null' ? null : value === 'true')),
+          h('div', { className:'bar' }, h('small', null, t('after')),
+            h('button', { disabled:busy || (state.shared && state.override === null && !pref.task && !pref.fingerprint && (!pref.goal || pref.goal === 'balanced')),
+              onClick:() => { if (window.confirm(t('restoreHint'))) change('restore') } }, t('resetLabel'))))
+      }
+      function content() {
+        if (tab === 'help') return h('section', null,
+          h('h3', null, t('reviewFlow')),
+          h('div', { className:'grid flow' }, ['draft','conditional','finish'].map(key =>
+            h('div', { key }, h('strong', null, t(key))))),
+          h('h3', null, t('commands')),
+          [['','manage'],[' review','normal'],[' review --single','singleHint'],[' review --auto','simple'],
+            [' review --compare','paired'],[' review --stats','stats']].map(([suffix,key]) =>
+              h('div', { className:'command', key }, h('code', null, '/breeder' + suffix), h('p', null, t(key)))),
+          h('code', null, '/breeder doctor'))
+        if (tab === 'workflow') return null
+        if (error) return h('p', { role:'alert' }, t(error))
+        if (!state) return h('p', null, t('busy'))
+        if (!sessionId) return h('section', { className:'stack' }, h('p', null, choice ? t('open') : children), h(Policies, { policies:state.policies,t }))
+        if (tab === 'settings') return settings()
+        if (tab === 'results') return h('div', { className:'stack scroll' },
+          state.comparisons && h(Comparisons, { data:state.comparisons, busy, t,
+            rate:(row,rating) => request({action:'rate',key:state.key,code:row.code,previous:row.rating,rating}) }),
+          h(Policies, { policies:state.policies,t }))
+        return overview()
+      }
+      const tabs = sessionId ? ['overview','settings','workflow','results','help'] : ['overview','help']
+      return h('div', { className:'breeder', lang:language, 'aria-busy':busy },
+        h('style', null, BREEDER_CSS),
+        h('div', { className:'bar' },
+          h('div', { className:'brand' }, h('img',{src:BREEDER_ICON,alt:''}), h('strong',null,'Breeder'), h('small',null,'v'+BREEDER_VERSION)),
+          tab !== 'workflow' && h('button', { disabled:busy, onClick:() => request() }, t('refresh'))),
+        h('div', { className:'langs', role:'group', 'aria-label':t('languageLabel') },
+          Object.entries({'':t('langAuto'),...languages}).map(([code,label]) =>
+            h('button',{ key:code,lang:code || language,disabled:busy,'aria-pressed':choice === code,onClick:()=>switchLanguage(code) },label))),
+        h('nav', { className:'tabs' }, tabs.map(id => h('button', {
+          key:id, 'aria-pressed':tab === id, onClick:() => navigate(id),
+        }, t(id)))),
+        managerOpened && h('div', {hidden:tab !== 'workflow'}, h(Manager, {sessionId, language, connection})),
+        content(),
+        notice && h('div',{ className:'notice good', role:'status' },t(notice.key)))
     }
 
-    function Workspace({ sessionId, t, connection }) {
-      const [manage, setManage] = React.useState(false)
-      const language = t('language') || 'en'
-      return h(React.Fragment, null,
-        h('nav', null,
-          h('button', { type: 'button', 'aria-pressed': !manage, onClick: () => setManage(false) }, 'Breeder'),
-          h('button', { type: 'button', 'aria-pressed': manage, onClick: () => setManage(true) },
-            translate('공정 관리', language))),
-        manage ? h(Manager, { sessionId, language, connection }) : h(Project, { sessionId, t, connection }))
-    }
 
     function Manager({ sessionId, language, connection }) {
       const host = React.useRef(null)
@@ -832,8 +1054,8 @@ window.__ModuleLoader__.load({
       const t = translator(ctx.locale)
       const current = ctx.uiSession.adapter.current
       const sessionId = React.useSyncExternalStore(listener => current.subscribe(listener), () => current.getSnapshot().key)
-      return sessionId ? h(Workspace, { key: sessionId, sessionId, t, connection: ctx.connection })
-        : h('section', null, h('p', null, t('open')), h(Project, { t, connection: ctx.connection }))
+      return h(Workspace, { key:sessionId, sessionId, locale:ctx.locale, connection:ctx.connection },
+        sessionId ? null : t('open'))
     }
 
     return {
