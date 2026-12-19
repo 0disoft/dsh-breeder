@@ -110,6 +110,37 @@ test('review is read-only and binds approval to project, evidence, strategy and 
   expect(() => rollbackPlan(restored, true)).toThrow()
 })
 
+test('restoration requires a ten-point decline in comparable confirmed turns on both deployments', () => {
+  const selection = (id: 'contract' | 'full') => ({
+    id, hash: digest(strategies[id]), evidence: id, approvedAt: '2026-01-01',
+  })
+  const prior = commitState(root, readState(root, key), [selection('contract')])
+  const current = commitState(root, prior, [...prior.stack, selection('full')])
+  function turns(state: typeof current, total: number, wins: number): Outcome[] {
+    const strategy = active(state)
+    return Array.from({length: total}, (_, i) => ({
+      deployment: deployment(state), revision: state.revision, model: 'worker', taskType: 'docs',
+      strategy, hash: digest(strategies[strategy]), at: i, source: 'confirmed', passed: i < wins,
+      status: i < wins ? 'success' : 'failure',
+    }))
+  }
+  const decline = (before: Outcome[], after: Outcome[]) =>
+    matchedDecline(outcomeGroups([...before, ...after], 'worker').groups, current)
+  const before = turns(prior, 5, 5)
+  const after = turns(current, 10, 9)
+  expect(decline(before, after)).toBe(true)
+  expect(decline(before, turns(current, 11, 10))).toBe(false)
+  const pending: Outcome = {...before[4], source:'session', status:'unknown', passed:undefined}
+  expect(decline([...before.slice(0, 4), pending], after)).toBe(false)
+  expect(decline(before, turns(current, 4, 3))).toBe(false)
+  for (const change of [
+    {comparison:'experiment'}, {routed:'route'}, {policy:'policy'}, {hash:digest('changed')},
+  ]) {
+    expect(decline(before.map(row => ({...row, ...change})), after)).toBe(false)
+    expect(decline(before, after.map(row => ({...row, ...change})))).toBe(false)
+  }
+})
+
 test('prior non-default strategy is tested and restored exactly', async () => {
   const prior = { id: 'contract' as const, hash: digest(strategies.contract), evidence: 'test', approvedAt: 'earlier' }
   commitState(root, readState(root, key), [prior])
