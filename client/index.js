@@ -972,7 +972,7 @@ window.__ModuleLoader__.load({
           toggle('autoGuide', state.enabled, () => change('override', !state.enabled)),
           h('div', { className:'row' }, t('recent'),
             h('small', null, last ? [last.model, t(last.source), last.strategy === 'baseline' ? null : last.strategy].filter(Boolean).join(' · ') : t('none'))),
-          h('div', { className:'actions' }, go('settings','settingsLink'), go('results','comparisonLink'), go('workflow','workflow',true)))
+          h('div', { className:'actions' }, go('settings','settingsLink'), go('results','comparisonLink')))
       }
       function settings() {
         return h('div', { className:'stack' },
@@ -1004,7 +1004,8 @@ window.__ModuleLoader__.load({
           [['','manage'],[' review','normal'],[' review --single','singleHint'],[' review --auto','simple'],
             [' review --compare','paired'],[' review --stats','stats']].map(([suffix,key]) =>
               h('div', { className:'command', key }, h('code', null, '/breeder' + suffix), h('p', null, t(key)))),
-          h('code', null, '/breeder doctor'))
+          h('code', null, '/breeder doctor'),
+          sessionId && h('div',{className:'actions'},go('workflow','workflow',true)))
         if (tab === 'workflow') return null
         if (error) return h('p', { role:'alert' }, t(error))
         if (!state) return h('p', null, t('busy'))
@@ -1016,7 +1017,7 @@ window.__ModuleLoader__.load({
           h(Policies, { policies:state.policies,t }))
         return overview()
       }
-      const tabs = sessionId ? ['overview','settings','workflow','results','help'] : ['overview','help']
+      const tabs = sessionId ? ['overview','settings','results','help'] : ['overview','help']
       return h('div', { className:'breeder', lang:language, 'aria-busy':busy },
         h('style', null, BREEDER_CSS),
         h('div', { className:'bar' },

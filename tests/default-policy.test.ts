@@ -1,3 +1,4 @@
+import {selectDefaults} from '../scripts/select-defaults'
 import { expect, test } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -247,4 +248,29 @@ test('goals compete only on identical holdout and baseline observations', () => 
   expect(defaultFor(review.model, undefined, items, { goal: 'economy' })).toEqual(economy)
   expect(defaultFor(review.model, undefined, items, { goal: 'economy', fingerprint: quality.fingerprint })).toEqual(quality)
   expect(defaultFor(review.model, undefined, [quality, candidate('contract', [60,60,60,60,60], 5, true)])).toBeUndefined()
+})
+
+test('release selection keeps only verified goal winners and rejects mixed evaluation sets', () => {
+  const model = 'deepseek-account@deepseek-v4.1-flash-1214'
+  function approved(strategy:'boundary'|'contract'|'reproduce', tokens:number, wins:number, target=model, offset=0) {
+    const data = validationReport()
+    Object.assign(data,{model:target,strategy,definition:digest(strategyDefinition(strategy))})
+    data.validation.forEach(({baseline,candidate},i)=>{
+      baseline.model=target
+      baseline.tokens+=offset
+      Object.assign(candidate,{model:target,strategy,tokens,passed:i<wins})
+    })
+    return reviewDefault(data,digest(JSON.stringify(data)))
+  }
+  const quality=approved('boundary',90,5)
+  const economy=approved('reproduce',50,4)
+  const weaker=approved('contract',85,4)
+  const result=selectDefaults([weaker,quality,economy])
+  expect(result).toHaveLength(2)
+  expect(defaultFor(model,undefined,result)).toEqual(quality)
+  expect(defaultFor(model,undefined,result,{goal:'economy'})).toEqual(economy)
+  expect(()=>selectDefaults([quality,approved('contract',85,4,model,1)])).toThrow('identical')
+  expect(()=>selectDefaults([approved('boundary',90,5,'deepseek-flash')])).toThrow('1214')
+  expect(()=>selectDefaults([{...quality,fingerprint:'invalid'}])).toThrow()
+  expect(()=>selectDefaults([])).toThrow()
 })
