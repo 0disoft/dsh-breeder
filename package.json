@@ -1,6 +1,6 @@
 {
   "name": "dsh-breeder",
-  "version": "3.27.0",
+  "version": "3.28.0",
   "description": "Evolve and optimize AI workflows through experimentation and comparison.",
   "icon": "./icon.png",
   "repository": {"type":"git","url":"git+https://github.com/0disoft/dsh-breeder.git"},
@@ -8,6 +8,7 @@
   "main": "./dist/project-plugin.js",
   "scripts": {
     "build": "bun build src/index.ts src/project-plugin.ts --target=node --outdir=dist && bun scripts/build-client.ts",
+    "evolve:design": "bun run build && bun scripts/evolve-tools.ts --design",
     "evolve:tools": "bun run build && bun scripts/evolve-tools.ts",
     "benchmark": "bun run build && bun scripts/benchmark.ts",
     "doctor": "bun run build && bun scripts/harness.ts --doctor",
