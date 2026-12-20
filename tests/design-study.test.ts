@@ -1,6 +1,6 @@
 import {expect,test} from 'bun:test'
-import {compareDesigns,planDesign,type Planner} from '../src/design-study'
-import {codeTasks} from '../src/code-tasks'
+import {compareDesigns,planDesign,routeDesign,type Planner} from '../src/design-study'
+import {codeTasks,projects} from '../src/code-tasks'
 import type {Observation} from '../src/tool-evolution'
 import type {Task} from '../src/workflow'
 
@@ -50,7 +50,7 @@ test('malformed proposals and scores stop before any implementation',async()=>{
 
 function observation(task:Task,passed:boolean):Observation {
   return {task:task.id,passed,reproduced:true,verified:true,requests:5,elapsedMs:30,tokens:100,
-    events:[{op:'read',file:'solution.ts'},{op:'test',pass:false},{op:'write',file:'solution.ts'},{op:'test',pass:true}],
+    events:[...Object.keys(task.files).map(file=>({op:'read',file})),{op:'test',pass:false},{op:'write',file:'solution.ts'},{op:'test',pass:true}],
     toolMetrics:{elapsedMs:4,tools:[{name:'read',totalMs:1,maxMs:1,calls:1,timed:1,errors:0,incomplete:0,repeated:0}]}}
 }
 
@@ -75,4 +75,63 @@ test('each arm implements once and charges all planning calls, regressions veto 
   expect(regression.qualityGain).toBe(false)
   const replay=await compareDesigns(tasks,planner,async(task,plan)=>observation(task,plan?.approach===b.approach),false)
   expect(replay.qualityGain).toBe(false)
+})
+
+test('adaptive routing uses public complexity signals only and skips unnecessary planning',async()=>{
+  const simple=codeTasks[0]
+  const medium=projects.find(t=>t.id==='config-limit')!
+  const hard=projects[0]
+  expect(routeDesign(simple)).toEqual({route:'direct',reasons:[]})
+  expect(routeDesign(medium)).toEqual({route:'single',reasons:['multiple-files']})
+  expect(routeDesign(hard)).toEqual({route:'pair',reasons:['multiple-files','exceptions']})
+  expect((await planDesign(simple,'adaptive',planner)).requests).toBe(0)
+  expect((await planDesign(medium,'adaptive',planner)).requests).toBe(1)
+  const clear=await planDesign(hard,'adaptive',planner)
+  expect(clear.requests).toBe(3)
+  expect(clear.trial).toBeUndefined()
+  const same=await planDesign(hard,'adaptive',async()=>({files:a}))
+  expect(same.requests).toBe(2)
+  expect(same.trial).toBeUndefined()
+})
+
+const closePlanner:Planner=async(t,s,i)=>{
+  if (i<2) return planner(t,s,i)
+  if (i===2) return {files:{first:strong,second:{...strong,contract:3}},usage}
+  const {plan}=JSON.parse(t.prompt)
+  expect(plan.approach).toBe(i===3?a.approach:b.approach)
+  expect(Object.keys(t).sort()).toEqual(['example','files','prompt'])
+  return {files:{source:i===3?'function solve(x){return x}':'function solve(x){return x*5}'},usage}
+}
+
+test('a four-point gap runs both prototypes, charges both and never exposes hidden checks',async()=>{
+  const task:Task={...projects[0],publicProbes:[[3,15],[null,4,'maxToolCalls@1']]}
+  const result=await planDesign(task,'adaptive',closePlanner,false,async(files,inputs)=>{
+    expect(inputs).toEqual([0,3])
+    const factor=files['prototype.js'].includes('*5')?5:1
+    return inputs.map(x=>({kind:'value',value:Number(x)*factor}))
+  })
+  expect(result).toMatchObject({requests:5,tokens:75,trial:{before:'A',checks:2,A:1,B:2},selected:'B'})
+  expect(JSON.stringify(result)).not.toContain('function solve')
+  const tie=await planDesign(projects[0],'adaptive',closePlanner,true,async()=>[{kind:'value',value:0}])
+  expect(tie.selected).toBe('B')
+  expect(tie.trial?.before).toBe('B')
+})
+
+test('invalid prototypes and missing isolated results cannot authorize implementation',async()=>{
+  const task=projects[0]
+  await expect(planDesign(task,'adaptive',closePlanner)).rejects.toThrow('grader')
+  await expect(planDesign(task,'adaptive',closePlanner,false,async()=>[])).rejects.toThrow('Incomplete')
+  for(const source of ['', 'x'.repeat(1025)]){
+    await expect(planDesign(task,'adaptive',async(t,s,i)=>i<3?closePlanner(t,s,i):
+      {files:{source}},false,async()=>[{kind:'invalid'}])).rejects.toThrow('Invalid prototype')
+  }
+})
+
+test('adaptive totals compare matched tasks, flag regressions and never promote replay',async()=>{
+  const tasks=[codeTasks[0],...projects.slice(0,4)]
+  const report=await compareDesigns(tasks,planner,async(task,plan)=>
+    observation(task,plan?.approach===b.approach),false,async()=>{throw Error('unexpected probe')})
+  expect(report.summary.map(s=>s.trials)).toEqual([10,10,10,10])
+  expect(report.adaptiveResult).toMatchObject({routes:{direct:2,single:2,pair:6},trials:0,efficient:false})
+  expect(report.adaptiveResult?.regressions).toHaveLength(4)
 })

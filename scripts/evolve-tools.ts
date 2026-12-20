@@ -5,14 +5,15 @@ import {codeTasks,projects} from '../src/code-tasks'
 import {flash} from './diagnostic-config'
 import {client} from '../src/arena'
 import {compareDesigns,type Planner} from '../src/design-study'
+import type {Check} from '../src/graders'
 import type {Task} from '../src/workflow'
 import {Spending} from '../src/spending'
 import {evolveTools,measure,toolPolicy,type ToolPolicy} from '../src/tool-evolution'
-import {checkIsolation,runHarness} from './harness-runner'
+import {checkIsolation,grade,runHarness} from './harness-runner'
 import {version} from '../package.json'
 
 const {values}=parseArgs({args:process.argv.slice(2),options:{
-  design:{type:'boolean'},'approve-paid':{type:'boolean'},'max-cost':{type:'string'},
+  adaptive:{type:'boolean'},design:{type:'boolean'},'approve-paid':{type:'boolean'},'max-cost':{type:'string'},
 }})
 const live=values['approve-paid']===true
 const cost=Number(values['max-cost'])
@@ -22,9 +23,19 @@ if (!live && values['max-cost']!==undefined) throw Error('Use --approve-paid for
 const discovery=['pages','packs','bugfix-count']
 const holdout=['hours','tier','shipment','blocks','feature-discount','refactor-label']
 const tasks=new Map([...codeTasks,...projects].map(task=>[task.id,task]))
-const requests=values.design ? projects.length*2*(3*8+4) : 8*(5*discovery.length+4*holdout.length)
+const design=values.adaptive || values.design
+const probes:Record<string,Check[]>={
+  'bugfix-count':[[3,15],[-4,true,'throws@1']],
+  'feature-discount':[[60,60],[200,180]],
+  'refactor-label':[[1,'ID-1'],[-2,'ID--2']],
+}
+const suite=values.adaptive?[codeTasks[0],...projects].map(task=>({
+  ...task, publicProbes:probes[task.id]
+})):projects
+// Eight implementation turns per arm, plus single (1), pair (3) and adaptive (up to 5).
+const requests=design ? suite.length*2*(values.adaptive?4*8+9:3*8+4) : 8*(5*discovery.length+4*holdout.length)
 const spending=live?new Spending({requests,cost,inputPrice:0.3,outputPrice:1.2}):undefined
-const root=join(import.meta.dir,values.design?'../.cache/design-evolution':'../.cache/tool-evolution')
+const root=join(import.meta.dir,design?'../.cache/design-evolution':'../.cache/tool-evolution')
 mkdirSync(root,{recursive:true})
 const dir=mkdtempSync(join(root,'run-'))
 console.log(dir,live?{model:flash.model,requests,cost}:'Offline replay only')
@@ -39,8 +50,15 @@ async function execute(task:Task,policy:ToolPolicy) {
 }
 
 const fixture:Planner=async (_task,_instruction,index)=>{
+  if (values.adaptive && index>=3) {
+    const source=index===3 ? 'function solve(x){return x}' :
+      _task.prompt.includes('Reject negative') ? 'function solve(x){if(x<0)throw Error();return x*5}' :
+      _task.prompt.includes('discount') ? 'function solve(x){return x>=100 ? x*0.9 : x}' :
+      'function solve(x){return "ID-"+x}'
+    return {files:{source}}
+  }
   if (index===2) return {files:{
-    first:{contract:3,preservation:4,verification:3,scope:4},
+    first:{contract:values.adaptive?4:3,preservation:4,verification:3,scope:4},
     second:{contract:4,preservation:4,verification:4,scope:3},
   }}
   return {files:{approach:index===0?'Correct the failing expression.':'Use the stated constraints to derive the replacement.',
@@ -48,15 +66,16 @@ const fixture:Planner=async (_task,_instruction,index)=>{
 }
 
 try {
-  if (values.design) {
+  if (design) {
     const planner=spending?client(flash,spending,fetch,'probes',true):fixture
-    const result=await compareDesigns(projects,planner,(task,plan)=>{
+    const result=await compareDesigns(suite,planner,(task,plan)=>{
       const policy=toolPolicy([])
       if (plan) policy.instruction='Use only this selected design as guidance, subject to the original task: '+JSON.stringify(plan)
       return execute(task,policy)
-    },live)
+    },live,values.adaptive?grade:undefined)
     writeFileSync(join(dir,'report.json'),JSON.stringify({version,host,spending,...result},null,2))
     console.table(result.summary)
+    if (result.adaptiveResult) console.log(result.adaptiveResult)
     console.log({qualityGain:result.qualityGain,offline:result.offline,regressions:result.regressions})
   } else {
     const result=await evolveTools(discovery,holdout,live,async(policy,id)=>{
