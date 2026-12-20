@@ -27,6 +27,7 @@ async function respond(job, options, turn) {
 
 async function run(agent, job, reports, createUserMessage) {
   const ws = workspace(job.files, job.example)
+  const timings = []
   let status = 'limit'
   for (let turn = 1; turn <= 8; turn++) {
     if (reports.length !== turn || reports.at(-1).reason.kind !== 'completed' || job.messages.length !== turn) throw Error('Incomplete agent turn')
@@ -37,7 +38,11 @@ async function run(agent, job, reports, createUserMessage) {
         status = 'done'
         break
       }
-      feedback = await ws.act(action)
+      const start = performance.now()
+      const inspect = job.toolStudy && action.op === 'inspect'
+      feedback = inspect ? await ws.inspect(action.files) : await ws.act(action)
+      if (job.toolStudy) timings.push({op:action.op, start, end:performance.now(),
+        input:inspect ? action.files : action.op === 'read' ? action.file : undefined})
     } catch {
       status = 'invalid'
       break
@@ -48,6 +53,6 @@ async function run(agent, job, reports, createUserMessage) {
     }
   }
   const usage = reports.every(r => r.usage) ? reports.reduce((sum, r) => sum + r.usage.inputTokens + r.usage.outputTokens, 0) : null
-  return { status, files: ws.files, events: ws.events, requests: reports.length, usage, measured:job.measured, model: job.resolved ?? 'fixture' }
+  return { status, ...(job.toolStudy ? {timings} : {}), files: ws.files, events: ws.events, requests: reports.length, usage, measured:job.measured, model: job.resolved ?? 'fixture' }
 }
 module.exports = { respond, run }
