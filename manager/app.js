@@ -303,6 +303,23 @@ function renderTrend(result) {
       t(' / 중앙값: ') + (row.tokens ?? '—') + t(' 토큰 · ') + seconds + t('초 · 도구 결과 ') + (row.tools ?? '—') + t('회') +
       t(' / 실행 오류 ') + row.signals.error + t(' · 토큰 한도 ') + row.signals.limit + t(' · 도구 오류 ') + row.signals.tool
   }
+  const tools = result.toolMetrics?.tools ?? []
+  $('toolMetrics').hidden = !tools.length
+  const duration = ms => (ms / 1000).toFixed(3) + t('초')
+  const wait = tools.find(tool => tool.name === 'job_output')
+  $('toolTime').textContent = tools.some(tool => tool.timed)
+    ? t('병렬 중복 제외') + ' ' + duration(result.toolMetrics.elapsedMs) +
+      (wait?.timed ? ' · ' + t('결과 대기 시간') + ' ' + duration(wait.totalMs) + ' · ' + t('결과 대기 시간은 job_output 호출부터 결과까지입니다.') : '')
+    : '—'
+  $('toolRows').replaceChildren(...tools.map(tool => {
+    const tr = document.createElement('tr')
+    const {name,calls,repeated,errors,incomplete,timed,totalMs,maxMs} = tool
+    for (const value of [name,calls,repeated,errors,incomplete,calls-incomplete-timed,
+      timed ? duration(totalMs/timed) : '—', timed ? duration(maxMs) : '—', timed ? duration(totalMs) : '—']) {
+      tr.insertCell().textContent = String(value)
+    }
+    return tr
+  }))
   const outcomes = $('outcomes')
   outcomes.replaceChildren()
   for (const row of result.outcomes.groups) {
@@ -383,6 +400,7 @@ async function refresh(settings = false) {
     $('routing').checked = state.routing
     $('mode').value = state.mode
     $('auto').checked = state.auto
+    $('recordTools').checked = state.recordTools === true
     modeFields()
     $('hours').value = state.hours || 24
     $('retention').value = state.retention
@@ -471,8 +489,11 @@ function modeFields() {
   $('interval').hidden = $('mode').value !== 'scheduled'
   $('consent').hidden = scope.demo || !['observe', 'suggest'].includes($('mode').value)
   if ($('consent').hidden) $('auto').checked = false
+  $('toolConsent').hidden = !$('auto').checked
+  if ($('toolConsent').hidden) $('recordTools').checked = false
 }
 $('mode').onchange = modeFields
+$('auto').onchange = modeFields
 bind('reload', () => refresh(true))
 for (const status of ['success', 'failure', 'partial']) bind(status, async () => {
   await api('confirm', { id: $('turn').value, status, category: status === 'failure' ? $('category').value || undefined : undefined })
@@ -481,7 +502,7 @@ for (const status of ['success', 'failure', 'partial']) bind(status, async () =>
 })
 bind('save', async () => {
   await api('settings', { defaultsEnabled: $('defaultsEnabled').checked === defaultsSnapshot.previousEnabled ? undefined : $('defaultsEnabled').checked,
-    ...defaultsSnapshot, routing: $('routing').checked, auto: $('auto').checked, mode: $('mode').value, retention: Number($('retention').value), hours: Number($('hours').value) })
+    ...defaultsSnapshot, routing: $('routing').checked, auto: $('auto').checked, recordTools: $('recordTools').checked, mode: $('mode').value, retention: Number($('retention').value), hours: Number($('hours').value) })
   await refresh(true)
   toast(t('설정을 저장했습니다.'))
 })

@@ -1,3 +1,4 @@
+import { ToolTrace } from './tool-metrics'
 import { modelKey, policyFor } from './library'
 import { defaultFor, defaults, type Preference } from './default-policy'
 import { assignment } from './live'
@@ -46,12 +47,13 @@ export function selection(root: string, cwd: string, inferred?: string, model?: 
   return readState(root, projectKey(cwd))
 }
 
-type Event = { type: string; data: {
-  model?: string; turn?: number; reason?: unknown; usage?: Usage; message?: { source?: { model?: string; provider?: string }; isError?: boolean }
+type Event = { type: string; time?: number; data: {
+  callId?: string; name?: string; arguments?: string; error?: unknown
+  model?: string; turn?: number; reason?: unknown; usage?: Usage; message?: { toolCallId?: string; source?: { callId?: string; model?: string; provider?: string }; isError?: boolean }
   isError?: boolean; result?: { isError?: boolean }
 } }
 type Session = { id: string; header?: { cwd?: string } }
-type Turn = { consentId?: string; row: Outcome; key: string; turn?: number; messages: number }
+type Turn = { trace?: ToolTrace; consentId?: string; row: Outcome; key: string; turn?: number; messages: number }
 
 export type Decision = ReturnType<typeof assignment> | {mode:'policy' | 'default'; id:string; model:string; strategy:ReturnType<typeof active>}
 
@@ -109,7 +111,7 @@ export function observeTurns(root: string, routes = new Map<string, string>(), p
           strategy === 'baseline' ? '추가 지시 없음' : '프로젝트 기본값'
         const row: Outcome = { taskType:taskType && workTypes.includes(taskType) ? taskType : undefined, selectionReason, id: randomUUID(), deployment: deployment(state), at: Date.now(), revision: state.revision, strategy,
           hash: digest(strategies[strategy]), source: 'session', model: '', status: 'unknown', tokens: 0, inputTokens: 0, outputTokens: 0, tools: 0, toolErrors: 0 }
-        turns.set(id, { consentId: pref.consentId, row, key: state.key, turn: data.turn, messages: 0 })
+        turns.set(id, { trace: pref.recordTools === true ? new ToolTrace() : undefined, consentId: pref.consentId, row, key: state.key, turn: data.turn, messages: 0 })
         return
       }
       if (type === 'turn/end') pinned.delete(id)
@@ -132,9 +134,14 @@ export function observeTurns(root: string, routes = new Map<string, string>(), p
           row.outputTokens! += usage.outputTokens
           row.tokens += usage.inputTokens + usage.outputTokens
         }
+      } else if (type === 'tool/call') {
+        entry.trace?.start(data.callId, data.name, data.arguments, event.time)
       } else if (type === 'tool/result') {
+        const failed = !!data.error || data.isError === true || data.result?.isError === true || data.message?.isError === true
+        const call = data.message?.source?.callId ?? data.message?.toolCallId ?? data.callId
+        if (entry.trace && !entry.trace.finish(call, failed, event.time)) return
         row.tools!++
-        if (data.isError === true || data.result?.isError === true || data.message?.isError === true) row.toolErrors!++
+        if (failed) row.toolErrors!++
       } else if (type === 'turn/end') {
         turns.delete(id)
         const choice = applied.get(id)
@@ -149,6 +156,7 @@ export function observeTurns(root: string, routes = new Map<string, string>(), p
           delete row.outputTokens
         }
         row.model ||= '(unknown)'
+        row.toolMetrics = entry.trace?.snapshot()
         row.durationMs = Math.max(0, Date.now() - row.at)
         appendOutcome(root, key, value => {
           if (!enabled(value) || value.consentId !== entry.consentId) throw Error('Observation disabled')

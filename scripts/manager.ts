@@ -1,3 +1,4 @@
+import {summarizeTools} from '../src/tool-metrics'
 import {flashRoute} from '../src/flash-model'
 import {reproduce} from './reproduce'
 import {grade} from './harness-runner'
@@ -125,6 +126,7 @@ async function api(data: Record<string, any>) {
     const latest = pref.outcomes.slice().reverse().find(row => row.selectionReason && row.model === selected)
     try { candidate = alternative(state,root,selected) } catch { /* incompatible previous approval */ }
     const summary = trend(pref,state,selected)
+    const toolMetrics = summarizeTools(pref.outcomes.filter(row => row.model === selected))
     const grouped = outcomeGroups(pref.outcomes, selected)
     if (summary.restore && !matchedDecline(grouped.groups,state)) summary.restore = null
     const changes = pref.mode === 'suggest' ? recheckReasons(pref,state,selected,summary,caseDigest(root,key)) : []
@@ -134,8 +136,8 @@ async function api(data: Record<string, any>) {
         mode: live.mode, percent: live.percent, stopReason: live.stopReason, ...summarize(pref,live),
         health: live.mode === 'route' ? monitor(pref,live) : undefined }, version, routing: pref.routing === true, desktop: !!executable, ...index.page(key, demo, data.offset), revision: state.revision, strategy,
       prompt: strategy ? strategies[strategy] : '승인 지시문이 바뀌었습니다. 이전 전략을 복구하세요.',
-      canRollback: !!state.stack.length, history: state.history ?? [], mode: pref.mode, retention: pref.retention, auto: enabled(pref), models, selected,
-      pending: pending.slice(0, 50).map(({group,...row}) => row), trend: summary, outcomes: grouped, investment: demo ? null : index.investment(key),
+      canRollback: !!state.stack.length, history: state.history ?? [], mode: pref.mode, retention: pref.retention, auto: enabled(pref), recordTools: enabled(pref) && pref.recordTools === true, models, selected,
+      pending: pending.slice(0, 50).map(({group,...row}) => row), trend: summary, toolMetrics, outcomes: grouped, investment: demo ? null : index.investment(key),
       raceId: race?.running && race.scope === scope ? race.id : undefined,
       hours: schedules.get(scope)?.hours, running: job.running, status: job.scope === scope ? job.status : job.running ? '다른 프로젝트 실험 중' : '대기 중' }
   }
@@ -215,6 +217,7 @@ async function api(data: Record<string, any>) {
       if (!demo && !type && typeof data.routing === 'boolean') value.routing = data.routing
       value.mode = data.mode
       value.retention = data.retention
+      value.recordTools = data.recordTools === true
       value.auto = !demo && data.auto === true && ['observe', 'suggest'].includes(data.mode)
     })
     const old = schedules.get(scope)

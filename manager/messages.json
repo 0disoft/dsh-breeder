@@ -6291,5 +6291,89 @@
     "प्रक्रिया चलाएँ",
     "Ejecutar proceso",
     "Exécuter l'étape"
+  ],
+  "도구별 실측": [
+    "Measured by Tool",
+    "按工具实测",
+    "टूल द्वारा मापन",
+    "Medición por herramienta",
+    "Mesuré par outil"
+  ],
+  "도구": [
+    "Tool",
+    "工具",
+    "टूल",
+    "Herramienta",
+    "Outil"
+  ],
+  "호출 수": [
+    "Calls",
+    "调用次数",
+    "कॉल संख्या",
+    "Número de llamadas",
+    "Nombre d'appels"
+  ],
+  "동일 입력 반복": [
+    "Repeated inputs",
+    "相同输入重复",
+    "समान इनपुट दोहराव",
+    "Entrada idéntica repetida",
+    "Entrée identique répétée"
+  ],
+  "평균 소요": [
+    "Avg Duration",
+    "平均耗时",
+    "औसत अवधि",
+    "Duración media",
+    "Durée moyenne"
+  ],
+  "최장 소요": [
+    "Max Duration",
+    "最长耗时",
+    "अधिकतम अवधि",
+    "Duración máxima",
+    "Durée max"
+  ],
+  "누적 소요": [
+    "Total Duration",
+    "累计耗时",
+    "कुल अवधि",
+    "Duración acumulada",
+    "Durée cumulée"
+  ],
+  "병렬 중복 제외": [
+    "Excluding parallel overlap",
+    "排除并行重复",
+    "समानांतर डुप्लिकेट को छोड़कर",
+    "Excl. duplicados paralelos",
+    "Hors doublons parallèles"
+  ],
+  "결과 대기 시간": [
+    "Result Wait Time",
+    "结果等待时间",
+    "परिणाम प्रतीक्षा समय",
+    "Tiempo de espera de resultado",
+    "Temps d'attente du résultat"
+  ],
+  "시간 미측정": [
+    "Time Not Measured",
+    "未计时",
+    "समय अमापित",
+    "Tiempo no medido",
+    "Temps non mesuré"
+  ],
+  "결과 대기 시간은 job_output 호출부터 결과까지입니다.": [
+    "Result wait time is from the job_output call to the result.",
+    "结果等待时间从 job_output 调用到返回结果为止。",
+    "परिणाम प्रतीक्षा समय job_output कॉल से परिणाम तक है।",
+    "El tiempo de espera de resultado va desde la llamada a job_output hasta el resultado.",
+    "Le temps d'attente du résultat va de l'appel job_output au résultat."
+  ],
+  "도구 이름과 호출·반복·실패 횟수, 소요 시간을 이 PC에 추가로 기록합니다. 입력과 결과 내용은 저장하지 않습니다.": [
+    "Also logs tool name, call/repeat/failure counts, and duration on this PC. Inputs and results are not stored.",
+    "还在此电脑上记录工具名称、调用·重复·失败次数和耗时。不存储输入和结果内容。",
+    "इस PC पर टूल का नाम, कॉल·पुनरावृत्ति·विफलता की संख्या और अवधि भी लॉग करता है। इनपुट और परिणाम सामग्री संग्रहीत नहीं की जाती।",
+    "También registra en este PC el nombre de la herramienta, los recuentos de llamadas·repeticiones·fallos y la duración. No se almacenan los contenidos de entrada ni de resultado.",
+    "Enregistre aussi sur ce PC le nom de l'outil, les nombres d'appels·répétitions·échecs et la durée. Les contenus d'entrée et de résultat ne sont pas stockés."
   ]
 }

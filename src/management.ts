@@ -15,9 +15,10 @@ export type Outcome = {
   id?: string; status?: Status; source?: 'manual' | 'session' | 'confirmed'
   reason?: 'completed' | 'aborted' | 'error' | 'max-tokens' | 'blocked' | 'unknown'
   inputTokens?: number; outputTokens?: number
+  toolMetrics?: import('./tool-metrics').ToolMetrics
   hash?: string; durationMs?: number; tokens?: number | null; tools?: number; toolErrors?: number
 }
-export type Preferences = { defaultsEnabled?: boolean; consentId?: string; comparisons?: Comparison[]; routing?: boolean; scheduledHash?: string; auto?: boolean; mode: Mode; retention: number; outcomes: Outcome[] }
+export type Preferences = { recordTools?: boolean; defaultsEnabled?: boolean; consentId?: string; comparisons?: Comparison[]; routing?: boolean; scheduledHash?: string; auto?: boolean; mode: Mode; retention: number; outcomes: Outcome[] }
 
 export function settings(root: string, key: string): Preferences {
   return readPreferences(root,key,false)
@@ -166,8 +167,10 @@ export function updatePreferences(root: string, key: string, change: (value: Pre
   return locked(root,key,() => {
     const value = preferences(root, key)
     const prior = enabled(value)
+    const tools = value.recordTools === true
     change(value)
-    if (prior !== enabled(value)) value.consentId = randomUUID()
+    if (!enabled(value)) delete value.recordTools
+    if (prior !== enabled(value) || tools !== (value.recordTools === true)) value.consentId = randomUUID()
     if (!enabled(value)) for (const test of value.comparisons ?? []) stop(test, '관찰 동의 해제')
     savePreferences(root, key, value)
     return value
