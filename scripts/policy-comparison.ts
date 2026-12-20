@@ -14,13 +14,15 @@ export function summarize(rows:Attempt[]) {
   }
 }
 
-export function checkRepetitions(a:Attempt[],b:Attempt[]) {
+export type ReviewProtocol = 'paired-majority-v1' | 'fixed-three-v1'
+
+export function checkRepetitions(a:Attempt[],b:Attempt[],protocol:ReviewProtocol='paired-majority-v1') {
   for (const rows of [a,b]) {
     if (!Array.isArray(rows) || ![2,3].includes(rows.length) ||
         rows.some(r=>!r || typeof r.passed!=='boolean' || !Number.isSafeInteger(r.tokens) || r.tokens<=0 ||
           !Number.isFinite(r.elapsedMs) || r.elapsedMs<=0)) throw Error('Invalid repeat observations')
   }
-  const required=needsThird(a) || needsThird(b) ? 3 : 2
+  const required=protocol==='fixed-three-v1' || needsThird(a) || needsThird(b) ? 3 : 2
   if (a.length!==required || b.length!==required) throw Error('Unmatched or unnecessary repetitions')
   if (a.filter(r=>r.passed).length>b.filter(r=>r.passed).length) throw Error('Lower candidate success rate')
 }

@@ -378,6 +378,19 @@ test('paired review uses identical voting and only repeats unstable tasks', () =
   expect(approve).toThrow('Lower candidate success rate')
   candidate.attempts![1].passed=true
   expect(approve).toThrow('repetitions')
+  data.protocol='fixed-three-v1'
+  expect(approve).toThrow('repetitions')
+  for (const {baseline,candidate} of data.validation.slice(1)) {
+    baseline.attempts!.push(run(true,50))
+    candidate.attempts!.push(run(true,45))
+    baseline.tokens=150
+    candidate.tokens=135
+    baseline.elapsedMs=candidate.elapsedMs=30
+  }
+  expect(approve().evidence.candidate).toMatchObject({passed:5,tokens:675})
+  candidate.attempts![2].passed=false
+  expect(approve).toThrow('Lower candidate success rate')
+  candidate.attempts![2].passed=true
   delete data.protocol
   expect(approve).toThrow('protocol')
   data.strategy='doc:baseline:~planning8'

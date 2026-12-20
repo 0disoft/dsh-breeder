@@ -3,12 +3,12 @@ import { digest } from '../src/project-state'
 import { defaultFor, packageDefault, type DefaultReview } from '../src/default-policy'
 import { version } from '../package.json'
 
-import {checkRepetitions,summarize,type Attempt} from './policy-comparison'
+import {checkRepetitions,summarize,type Attempt,type ReviewProtocol} from './policy-comparison'
 
 type Run = { attempts?:Attempt[]; passed: boolean; tokens: number; elapsedMs?: number; model: string; strategy: string }
 type Pair = { taskHash: string; baseline: Run; candidate: Run }
 export type Validation = Omit<DefaultReview, 'evidence' | 'release'> & {
-  protocol?: 'paired-majority-v1'
+  protocol?: ReviewProtocol
   referenceFingerprint?: string
   referenceStrategy?: DefaultReview['strategy']
   online: true
@@ -35,7 +35,8 @@ export function reviewDefault(data: Validation, approval: string) {
   } else if (data.referenceStrategy !== undefined || data.referenceFingerprint !== undefined) {
     throw Error('General instructions require the original baseline')
   }
-  const repeated = data.protocol === 'paired-majority-v1'
+  const {protocol} = data
+  const repeated = protocol === 'paired-majority-v1' || protocol === 'fixed-three-v1'
   if (!repeated && ['doc:baseline:~planning8','doc:baseline:~planning9','doc:baseline:~planning10'].includes(strategy))
     throw Error('New designs require repeated review')
   if (data.protocol !== undefined && !repeated) throw Error('Unknown review protocol')
@@ -52,7 +53,7 @@ export function reviewDefault(data: Validation, approval: string) {
     if (repeated) {
       const a=pair.baseline.attempts, b=pair.candidate.attempts
       if (!a || !b) throw Error('Missing repeat observations')
-      checkRepetitions(a,b)
+      checkRepetitions(a,b,protocol)
       for (const [run,attempts] of [[pair.baseline,a],[pair.candidate,b]] as const) {
         const expected=summarize(attempts)
         if (run.passed!==expected.passed || run.tokens!==expected.tokens || run.elapsedMs!==expected.elapsedMs)
