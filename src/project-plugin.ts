@@ -44,6 +44,8 @@ export function registerProject(ctx: Context & Pick<Parameters<typeof applyTrial
   const recent = new Map<string, PromptStatus>()
   ctx.inject?.(['connection', 'sessions', 'webServer'], scope => registerSettings(scope, root, recent, history, manager, catalog, choices))
   const routes = new Map<string, string>()
+  const inferredDefaults = new Map<string, string>()
+  const specialized = catalog.some(item => item.task !== 'general')
   const starts = new Map<string, Parameters<typeof observe>[1]>()
   const queues = new Map<string, (string | undefined)[]>()
   const pinned = new Map<string, State>()
@@ -65,19 +67,25 @@ export function registerProject(ctx: Context & Pick<Parameters<typeof applyTrial
       try {
         if (choices.get(reviewKey(id, cwd))?.task) return
         const key = projectKey(cwd)
-        if (!settings(root, key).routing) { queues.delete(id); return }
+        const routing = settings(root, key).routing
+        if (!routing && (!specialized || routing === false)) { queues.delete(id); inferredDefaults.delete(id); return }
         const queue = queues.get(id) ?? []
         const added = (data.inserted ?? []).map(message => message.source?.kind === 'user' ?
           classify(message.content?.map(block => block.text ?? '').join(' ') ?? '') : undefined)
         const removed = queue.splice(data.start ?? 0, data.removedCount ?? 0, ...added)
         if (queue.length) queues.set(id, queue)
         else queues.delete(id)
+        if (data.removedCount) inferredDefaults.delete(id)
         if (data.outcome !== 'canceled' && removed.length === 1 && removed[0]) {
+          if (!routing) {
+            inferredDefaults.set(id, removed[0])
+            return
+          }
           routes.set(id, removed[0])
           const start = starts.get(id)
           if (start) observe(session, start)
         }
-      } catch { queues.delete(id); routes.delete(id) }
+      } catch { queues.delete(id); routes.delete(id); inferredDefaults.delete(id) }
       return
     }
     if (event.type === 'turn/end' && event.data.turn !== undefined) {
@@ -85,7 +93,7 @@ export function registerProject(ctx: Context & Pick<Parameters<typeof applyTrial
       if (activeTurn !== undefined && activeTurn !== event.data.turn) return
     }
     observe(session, event)
-    if (event.type === 'turn/end') { routes.delete(id); starts.delete(id); applied.delete(id) }
+    if (event.type === 'turn/end') { routes.delete(id); inferredDefaults.delete(id); starts.delete(id); applied.delete(id) }
   })
   ctx.systemPrompt.section({
     name, order: 100, interpolate: false,
@@ -105,11 +113,11 @@ export function registerProject(ctx: Context & Pick<Parameters<typeof applyTrial
         const prior = applied.get(session.id)
         if (prior && prior.model !== model) return ''
         if (prior) return strategies[prior.strategy]
-        const { choice, strategy, source } = planInstruction(root, state, pinned.has(session.id) ? session.id : undefined,
-          model, task, catalog, preference)
+        const { choice, strategy, source, task: selectedTask } = planInstruction(root, state, pinned.has(session.id) ? session.id : undefined,
+          model, task ?? inferredDefaults.get(session.id), catalog, preference)
         if (pinned.has(session.id)) applied.set(session.id, choice)
         recent.delete(session.id)
-        recent.set(session.id, { cwd, model, source, strategy })
+        recent.set(session.id, { cwd, model, source, strategy, task: selectedTask })
         if (recent.size > 100) recent.delete(recent.keys().next().value!)
         return strategies[strategy]
       } catch {

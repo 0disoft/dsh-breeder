@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { digest } from '../src/project-state'
-import { packageDefault, type DefaultReview } from '../src/default-policy'
+import { defaultFor, packageDefault, type DefaultReview } from '../src/default-policy'
 import { version } from '../package.json'
 
 type Run = { passed: boolean; tokens: number; elapsedMs?: number; model: string; strategy: string }
 type Pair = { taskHash: string; baseline: Run; candidate: Run }
 export type Validation = Omit<DefaultReview, 'evidence' | 'release'> & {
+  referenceFingerprint?: string
+  referenceStrategy?: DefaultReview['strategy']
   online: true
   independent: true
   discovery: string[]
@@ -23,6 +25,13 @@ export function reviewDefault(data: Validation, approval: string) {
   if (report !== approval) throw Error('Review this report before approval: ' + report)
   const { schema, model, task, execution, strategy, definition, compatibility, online, independent, validation } = data
   if (!Array.isArray(data.discovery) || !Array.isArray(validation)) throw Error('Missing task sets')
+  if (task !== 'general') {
+    const base = defaultFor(model)
+    if (!base || base.fingerprint !== data.referenceFingerprint || base.strategy !== data.referenceStrategy ||
+        strategy === base.strategy) throw Error('Expected comparison with the bundled general instruction')
+  } else if (data.referenceStrategy !== undefined || data.referenceFingerprint !== undefined) {
+    throw Error('General instructions require the original baseline')
+  }
   const discovery = setHash(data.discovery)
   const heldOut = setHash(validation.map(row => row.taskHash))
   const seen = new Set(data.discovery)
@@ -35,7 +44,7 @@ export function reviewDefault(data: Validation, approval: string) {
     if (seen.has(pair.taskHash)) throw Error('Discovery and validation overlap')
     for (const arm of ['baseline', 'candidate'] as const) {
       const run = pair[arm]
-      if (!run || run.model !== model || run.strategy !== (arm === 'baseline' ? 'baseline' : strategy) ||
+      if (!run || run.model !== model || run.strategy !== (arm === 'baseline' ? data.referenceStrategy ?? 'baseline' : strategy) ||
           typeof run.passed !== 'boolean' || !Number.isSafeInteger(run.tokens) || run.tokens <= 0)
         throw Error('Invalid paired observation')
       const summary = arm === 'baseline' ? baseline : candidate
@@ -53,7 +62,7 @@ export function reviewDefault(data: Validation, approval: string) {
   return packageDefault({
     schema, release: version, model, task, execution, strategy, definition, compatibility,
     evidence: { approved: true, online, independent, report, pairedTasks: validation.length, baseline, candidate,
-      holdout: { discovery, validation: heldOut, regressions: 0, reference, peakTokens, elapsedMs: timed ? elapsedMs : undefined } },
+      holdout: { referenceFingerprint:data.referenceFingerprint, discovery, validation: heldOut, regressions: 0, reference, peakTokens, elapsedMs: timed ? elapsedMs : undefined } },
   })
 }
 

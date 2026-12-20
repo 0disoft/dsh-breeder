@@ -971,7 +971,7 @@ window.__ModuleLoader__.load({
               h('small', { className:'good' }, t('usageLabel')))),
           toggle('autoGuide', state.enabled, () => change('override', !state.enabled)),
           h('div', { className:'row' }, t('recent'),
-            h('small', null, last ? [last.model, t(last.source), last.strategy === 'baseline' ? null : last.strategy].filter(Boolean).join(' · ') : t('none'))),
+            h('small', null, last ? [last.model, last.task && t(last.task.split(':')[0]), t(last.source), last.strategy === 'baseline' ? null : last.strategy].filter(Boolean).join(' · ') : t('none'))),
           h('div', { className:'actions' }, go('settings','settingsLink'), go('results','comparisonLink')))
       }
       function settings() {

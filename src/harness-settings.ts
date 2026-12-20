@@ -23,7 +23,7 @@ export type SettingsScope = {
   effect(setup: () => () => void): void
 }
 
-export type PromptStatus = { cwd: string; model?: string; source: string; strategy: string }
+export type PromptStatus = { cwd: string; model?: string; source: string; strategy: string; task?: string }
 const method = 'dsh-breeder-settings'
 
 function policies(catalog: typeof defaults) {
@@ -42,9 +42,10 @@ export function projectSettings(root: string, cwd: string, payload: Record<strin
   const model = last?.cwd === cwd ? last.model : undefined
   const selected = process.env.BREEDER_TASK_TYPE || preference.task
   const state = selection(root, cwd, selected, model)
-  const options = model ? candidatesFor(model, selected, catalog) : []
-  const winners = model && options.length > 0 ? goals.map(goal => defaultFor(model, selected, catalog, { goal })?.strategy) : []
-  const { strategy, source, reason, task, scope } = planInstruction(root, state, session, model, selected, catalog, preference)
+  const previewTask = selected || (last?.cwd === cwd ? last.task : undefined)
+  const options = model ? candidatesFor(model, previewTask, catalog) : []
+  const winners = model && options.length > 0 ? goals.map(goal => defaultFor(model, previewTask, catalog, { goal })?.strategy) : []
+  const { strategy, source, reason, task, scope } = planInstruction(root, state, session, model, previewTask, catalog, preference)
   return {
     key, project: basename(cwd) || cwd, ...defaultPreferences(root, pref),
     preference, fixedTask: !!process.env.BREEDER_TASK_TYPE,
@@ -52,7 +53,7 @@ export function projectSettings(root: string, cwd: string, payload: Record<strin
     sameWinner: winners.length > 1 && new Set(winners).size === 1,
     preview: { model, strategy, source, reason, task, scope: scope ?? (state.key === key ? 'scopeProject' : 'scopeTask') },
     policies: policies(catalog),
-    last: last?.cwd === cwd ? { model: last.model, source: last.source, strategy: last.strategy } : undefined,
+    last: last?.cwd === cwd ? { model: last.model, source: last.source, strategy: last.strategy, ...(last.task ? {task:last.task} : {}) } : undefined,
   }
 }
 

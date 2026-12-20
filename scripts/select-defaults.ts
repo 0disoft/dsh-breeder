@@ -1,11 +1,14 @@
 import {readFileSync} from 'node:fs'
-import {comparable,defaultFor,goals,releaseCatalog} from '../src/default-policy'
+import {defaults,comparable,defaultFor,goals,releaseCatalog} from '../src/default-policy'
 import {pinnedFlash} from '../src/flash-model'
 import {version} from '../package.json'
 
 // Inputs are the aggregate JSON files emitted by review-default.ts --approve.
 export function selectDefaults(entries:unknown[]) {
-  const verified = releaseCatalog(entries)
+  const scoped = entries.some(entry => entry && typeof entry === 'object' && 'task' in entry && entry.task !== 'general')
+  const retained = scoped ? defaults.filter(item => item.task === 'general') : []
+  const verified = releaseCatalog([...retained,...entries]).slice(retained.length)
+  if (scoped && verified.some(item => item.task === 'general')) throw Error('Review the general catalog separately')
   if (!verified.length || verified.length !== entries.length) throw Error('Expected approved independent reports')
   const groups = new Map<string,typeof verified>()
   for (const item of verified) {
@@ -25,6 +28,11 @@ export function selectDefaults(entries:unknown[]) {
       const winner = defaultFor(model,task === 'general' ? undefined : task,group,{goal})
       if (!winner) throw Error('No eligible instruction')
       winners.add(winner)
+    }
+  }
+  if (scoped) {
+    for (const entry of defaults) {
+      if (!groups.has(JSON.stringify([entry.model,entry.task]))) winners.add(entry)
     }
   }
   return [...winners].sort((a,b)=>a.fingerprint.localeCompare(b.fingerprint))

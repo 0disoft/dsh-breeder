@@ -58,6 +58,9 @@ for (const field of fields) {
 }
 // Standalone release documents do not change the seeded search population.
 export const releaseDocuments = {
+  'doc:baseline:~planning5': 'Read independent inputs together when supported. Reuse unchanged evidence, reproduce failures before editing, and verify the final change.',
+  'doc:baseline:~planning6': 'Before editing, compare a minimal fix and an alternative derived from the requirements. Choose the safer design, implement only that design, and verify it.',
+  'doc:baseline:~planning7': 'Make simple changes directly. For complex changes compare two designs and test the uncertain assumption if they are close. Implement one and check for regressions.',
   'doc:baseline:~planning3': 'Preserve existing behavior; make the smallest change and emit minimal output.',
   'doc:baseline:~planning4': 'Preserve existing behavior, keep changes small, and verify edge cases before answering.',
 } as const

@@ -301,3 +301,49 @@ test('installed Flash defaults apply on the first project turn, with no experime
     expect(render({session,modelSelection:{provider:'deepseek-account',model:'deepseek-flash'}})).toBe('')
   } finally {rmSync(root,{recursive:true})}
 })
+
+test('task defaults require a matching bundled reference and respect local routing opt-out', () => {
+  const base = defaults.find(item => item.task === 'general')!
+  const data = validationReport()
+  data.task = 'bugfix'
+  data.model = base.model
+  data.strategy = 'doc:baseline:~planning6'
+  data.definition = digest(strategyDefinition(data.strategy))
+  data.referenceStrategy = base.strategy
+  for (const row of data.validation) {
+    row.baseline.model = row.candidate.model = base.model
+    row.baseline.strategy = base.strategy
+    row.candidate.strategy = data.strategy
+  }
+  const approve = () => reviewDefault(data,digest(JSON.stringify(data)))
+  expect(approve).toThrow('bundled general')
+  data.referenceFingerprint = base.fingerprint
+  const scoped = approve()
+  expect(releaseCatalog([scoped])).toEqual([])
+  const merged = selectDefaults([scoped])
+  expect(releaseCatalog(merged)).toEqual(merged)
+  expect(defaultFor(base.model,undefined,merged)).toEqual(base)
+  expect(defaultFor(base.model,'bugfix:compat',merged)).toEqual(scoped)
+  const root = mkdtempSync(join(tmpdir(),'breeder-scoped-'))
+  try {
+    const session = {id:'scoped',header:{cwd:root}}
+    type Host = Parameters<typeof registerProject>[0]
+    let send!: Parameters<Host['on']>[1]
+    let render!: Parameters<Host['systemPrompt']['section']>[0]['text']
+    registerProject({on(_,listener){send=listener},systemPrompt:{section(s){render=s.text}}},root,merged)
+    function turn(text:string,outcome='consumed') {
+      const event = (type:string,data={}) => send(session,{type,data})
+      event('agent/inbox/spliced',{target:'next-turn',inserted:[{source:{kind:'user'},content:[{text}]}]})
+      event('turn/start')
+      event('agent/inbox/spliced',{target:'next-turn',removedCount:1,outcome})
+      const result = render({session,modelSelection:{provider:'deepseek-account',model:'deepseek-flash'}})
+      event('turn/end')
+      return result
+    }
+    expect(turn('Fix the bug')).toBe(strategies[scoped.strategy])
+    expect(turn('hello')).toBe(strategies[base.strategy])
+    expect(turn('Fix the bug','canceled')).toBe(strategies[base.strategy])
+    updatePreferences(root,projectKey(root),p=>{p.routing=false})
+    expect(turn('Fix the bug')).toBe(strategies[base.strategy])
+  } finally { rmSync(root,{recursive:true,force:true}) }
+})

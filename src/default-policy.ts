@@ -19,7 +19,7 @@ export type DefaultReview = {
     approved: true
     independent: true
     online: true
-    holdout?: { discovery: string; validation: string; regressions: 0; reference?: string; peakTokens?: number; elapsedMs?: { baseline: number; candidate: number } }
+    holdout?: { discovery: string; validation: string; regressions: 0; referenceFingerprint?: string; reference?: string; peakTokens?: number; elapsedMs?: { baseline: number; candidate: number } }
     report: string
     pairedTasks: number
     baseline: Summary
@@ -55,6 +55,7 @@ export function packageDefault(review: DefaultReview) {
   const summary = ({ passed, tokens, costUsd }: Summary) => ({ passed, tokens, costUsd })
   const holdout = evidence.holdout
   if (holdout) {
+    if (holdout.referenceFingerprint !== undefined && !/^[a-f0-9]{64}$/.test(holdout.referenceFingerprint)) throw Error('Invalid reference fingerprint')
     if (holdout.reference !== undefined || holdout.peakTokens !== undefined) {
       if (typeof holdout.reference !== 'string' || !/^[a-f0-9]{64}$/.test(holdout.reference) ||
           typeof holdout.peakTokens !== 'number' || !Number.isSafeInteger(holdout.peakTokens) ||
@@ -69,6 +70,7 @@ export function packageDefault(review: DefaultReview) {
   const policy = { schema, release, model, task, execution, strategy, definition, compatibility: versions,
     evidence: { approved, independent, online, report, pairedTasks, baseline: summary(baseline), candidate: summary(candidate),
       ...(holdout ? { holdout: { discovery: holdout.discovery, validation: holdout.validation, regressions: holdout.regressions,
+        ...(holdout.referenceFingerprint ? {referenceFingerprint:holdout.referenceFingerprint} : {}),
         ...(holdout.reference ? { reference: holdout.reference, peakTokens: holdout.peakTokens } : {}),
         ...(holdout.elapsedMs ? { elapsedMs: { baseline: holdout.elapsedMs.baseline, candidate: holdout.elapsedMs.candidate } } : {}) } } : {}) } }
   return { ...policy, fingerprint: digest(JSON.stringify(policy)) }
@@ -96,7 +98,8 @@ export function releaseCatalog(entries: unknown[]) {
     const [policy] = loadDefaults([entry as Package])
     if (policy?.evidence.holdout && JSON.stringify(entry) === JSON.stringify(policy)) result.push(policy)
   }
-  return result
+  return result.filter(item => item.task === 'general' || !!item.evidence.holdout?.referenceFingerprint &&
+    defaultFor(item.model, undefined, result)?.fingerprint === item.evidence.holdout.referenceFingerprint)
 }
 
 export const defaults = releaseCatalog(bundled)
