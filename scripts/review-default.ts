@@ -3,9 +3,12 @@ import { digest } from '../src/project-state'
 import { defaultFor, packageDefault, type DefaultReview } from '../src/default-policy'
 import { version } from '../package.json'
 
-type Run = { passed: boolean; tokens: number; elapsedMs?: number; model: string; strategy: string }
+import {checkRepetitions,summarize,type Attempt} from './policy-comparison'
+
+type Run = { attempts?:Attempt[]; passed: boolean; tokens: number; elapsedMs?: number; model: string; strategy: string }
 type Pair = { taskHash: string; baseline: Run; candidate: Run }
 export type Validation = Omit<DefaultReview, 'evidence' | 'release'> & {
+  protocol?: 'paired-majority-v1'
   referenceFingerprint?: string
   referenceStrategy?: DefaultReview['strategy']
   online: true
@@ -32,6 +35,10 @@ export function reviewDefault(data: Validation, approval: string) {
   } else if (data.referenceStrategy !== undefined || data.referenceFingerprint !== undefined) {
     throw Error('General instructions require the original baseline')
   }
+  const repeated = data.protocol === 'paired-majority-v1'
+  if (!repeated && ['doc:baseline:~planning8','doc:baseline:~planning9','doc:baseline:~planning10'].includes(strategy))
+    throw Error('New designs require repeated review')
+  if (data.protocol !== undefined && !repeated) throw Error('Unknown review protocol')
   const discovery = setHash(data.discovery)
   const heldOut = setHash(validation.map(row => row.taskHash))
   const seen = new Set(data.discovery)
@@ -42,6 +49,16 @@ export function reviewDefault(data: Validation, approval: string) {
   let peakTokens = 0
   for (const pair of validation) {
     if (seen.has(pair.taskHash)) throw Error('Discovery and validation overlap')
+    if (repeated) {
+      const a=pair.baseline.attempts, b=pair.candidate.attempts
+      if (!a || !b) throw Error('Missing repeat observations')
+      checkRepetitions(a,b)
+      for (const [run,attempts] of [[pair.baseline,a],[pair.candidate,b]] as const) {
+        const expected=summarize(attempts)
+        if (run.passed!==expected.passed || run.tokens!==expected.tokens || run.elapsedMs!==expected.elapsedMs)
+          throw Error('Inconsistent repeat summary')
+      }
+    } else if (pair.baseline.attempts || pair.candidate.attempts) throw Error('Missing review protocol')
     for (const arm of ['baseline', 'candidate'] as const) {
       const run = pair[arm]
       if (!run || run.model !== model || run.strategy !== (arm === 'baseline' ? data.referenceStrategy ?? 'baseline' : strategy) ||
@@ -58,7 +75,7 @@ export function reviewDefault(data: Validation, approval: string) {
     if (pair.baseline.passed && !pair.candidate.passed) throw Error('Regression on ' + pair.taskHash)
   }
   const reference = digest(JSON.stringify(validation.map(({ taskHash, baseline }) =>
-    [taskHash, baseline.passed, baseline.tokens]).sort()))
+    [taskHash, baseline.passed, baseline.tokens, ...(repeated ? [baseline.attempts?.map(r=>[r.passed,r.tokens])] : [])]).sort()))
   return packageDefault({
     schema, release: version, model, task, execution, strategy, definition, compatibility,
     evidence: { approved: true, online, independent, report, pairedTasks: validation.length, baseline, candidate,

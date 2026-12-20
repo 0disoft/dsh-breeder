@@ -1,3 +1,4 @@
+import {screenTools} from '../scripts/policy-comparison'
 import {expect,test} from 'bun:test'
 import {workspace} from '../scripts/workspace.cjs'
 import {spawnSync} from 'node:child_process'
@@ -64,4 +65,13 @@ test('second generation inherits the best parent and cannot learn from held-out 
   expect(result.recommended).toBe(true)
   expect(result.control.map(r=>r.task)).toEqual(result.candidate.map(r=>r.task))
   await expect(evolveTools(['a'],['a','b','c','d','e'],true,async()=>sample)).rejects.toThrow()
+})
+
+test('batched variants must save round trips and time without skipping work',()=>{
+  const faster={...sample,requests:4,elapsedMs:180}
+  expect(screenTools([sample],[faster]).faster).toBe(true)
+  for (const change of [{complete:false},{elapsedMs:201},{tokens:101},{requests:5},{task:'other'}]) {
+    expect(screenTools([sample],[{...faster,...change}]).eligible).toBe(false)
+  }
+  expect(screenTools([{...sample,complete:false}],[sample])).toMatchObject({eligible:true,faster:false})
 })

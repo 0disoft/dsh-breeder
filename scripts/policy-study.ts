@@ -1,4 +1,5 @@
-import {mkdirSync,mkdtempSync,writeFileSync} from 'node:fs'
+import {needsThird,screenTools,summarize,type Attempt} from "./policy-comparison"
+import {appendFileSync,mkdirSync,mkdtempSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {parseArgs} from 'node:util'
 import {codeTasks,projects} from '../src/code-tasks'
@@ -33,8 +34,11 @@ const hash=(task:Task)=>digest(JSON.stringify([task.prompt,task.files]))
 const all=[...discovery,...suite.tasks]
 if (discovery.length!==3 || suite.tasks.length<5 || new Set(all.map(hash)).size!==all.length)
   throw Error('Missing or repeated tasks')
-const candidates=['doc:baseline:~planning5','doc:baseline:~planning6','doc:baseline:~planning7'] as const
-const requests=8*(discovery.length*candidates.length+4*suite.tasks.length)
+const designs=[
+  ['doc:baseline:~planning6','doc:baseline:~planning9'],
+  ['doc:baseline:~planning8','doc:baseline:~planning10'],
+] as const
+const requests=8*(discovery.length*designs.length*2+6*suite.tasks.length)
 const spending=live?new Spending({requests,cost,inputPrice:flash.inputPrice,outputPrice:flash.outputPrice}):undefined
 const root=join(import.meta.dir,'../.cache/policy-study')
 mkdirSync(root,{recursive:true})
@@ -50,40 +54,54 @@ async function execute(task:Task,strategy:DefaultReview['strategy']) {
   host=run.version
   const result=measure(run.rows[0],Object.keys(task.files))
   if (live && (!result.tokens || !Number.isSafeInteger(result.tokens))) throw Error('Missing measured usage')
+  appendFileSync(join(dir,'rows.jsonl'),JSON.stringify({strategy,host,...result,ledger:spending?.ledger.harness})+'\n')
   return result
 }
 
 const scores=[]
-for (const strategy of candidates) {
-  const rows=[]
-  for (const task of discovery) rows.push(await execute(task,strategy))
-  scores.push({strategy,passed:rows.filter(r=>r.complete).length,tokens:rows.reduce((n,r)=>n+(r.tokens??0),0)})
-}
-scores.sort((a,b)=>b.passed-a.passed || a.tokens-b.tokens)
-const strategy=scores[0].strategy
-const validation:Validation['validation']=[]
-for (const task of suite.tasks) {
-  const arm=(id:string,passed:boolean)=>({model:live?model:'offline-replay',strategy:id,passed,tokens:0,elapsedMs:0})
-  // Require both candidate runs to pass whenever either baseline run passed.
-  const baseline=arm(reference.strategy,false)
-  const candidate=arm(strategy,true)
-  for (const pair of [[baseline,candidate],[candidate,baseline]]) {
-    for (const row of pair) {
-      const result=await execute(task,row===baseline?reference.strategy:strategy)
-      if (row===baseline) row.passed ||= result.complete
-      else row.passed &&= result.complete
-      row.tokens+=result.tokens??0
-      row.elapsedMs+=result.elapsedMs
+const comparisons=[]
+for (const [original,batched] of designs) {
+  const control=[], variant=[]
+  for (const [i,task] of discovery.entries()) {
+    const order=i%2 ? [batched,original] : [original,batched]
+    for (const id of order) {
+      const row=await execute(task,id)
+      if (id===original) control.push(row)
+      else variant.push(row)
     }
   }
-  validation.push({taskHash:hash(task),baseline,candidate})
+  const comparison=screenTools(control,variant)
+  comparisons.push({original,batched,...comparison})
+  scores.push({strategy:original,...comparison.control})
+  if (comparison.eligible) scores.push({strategy:batched,...comparison.variant})
+}
+scores.sort((a,b)=>b.complete-a.complete || (a.tokens??0)-(b.tokens??0) || a.requests-b.requests || (live ? a.elapsedMs-b.elapsedMs : 0))
+const strategy=scores[0].strategy
+writeFileSync(join(dir,'screen.json'),JSON.stringify({host,suite:suite.suiteHash,scores,comparisons},null,2))
+const validation:Validation['validation']=[]
+const measuredModel=live?model:'offline-replay'
+for (const [index,task] of suite.tasks.entries()) {
+  const baseline:Attempt[]=[], candidate:Attempt[]=[]
+  for (let round=0;round<3;round++) {
+    if (round===2 && !needsThird(baseline) && !needsThird(candidate)) break
+    const order=(round+index)%2 ? [candidate,baseline] : [baseline,candidate]
+    for (const arm of order) {
+      const result=await execute(task,arm===baseline?reference.strategy:strategy)
+      arm.push({passed:result.complete,tokens:result.tokens??0,elapsedMs:result.elapsedMs})
+    }
+  }
+  validation.push({
+    taskHash:hash(task),
+    baseline:{model:measuredModel,strategy:reference.strategy,attempts:baseline,...summarize(baseline)},
+    candidate:{model:measuredModel,strategy,attempts:candidate,...summarize(candidate)},
+  })
 }
 const report={
-  schema:1,model:live?model:'offline-replay',task:'bugfix',execution:'system-prompt',
+  schema:1,protocol:'paired-majority-v1',model:measuredModel,task:'bugfix',execution:'system-prompt',
   referenceStrategy:reference.strategy,referenceFingerprint:reference.fingerprint,
   strategy,definition:digest(strategyDefinition(strategy)),compatibility:versions,
   online:live,independent:true,discovery:discovery.map(hash),validation,
 }
 writeFileSync(join(dir,'report.json'),JSON.stringify(report,null,2))
-writeFileSync(join(dir,'screen.json'),JSON.stringify({host,suite:suite.suiteHash,scores},null,2))
+console.log({ledger:spending?.ledger.harness,rechecked:validation.filter(row=>row.baseline.attempts?.length===3).length})
 console.log({live,host,strategy,paired:validation.length,dir})

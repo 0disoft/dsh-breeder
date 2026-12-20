@@ -57,9 +57,15 @@ for (const field of fields) {
   })
 }
 // Standalone release documents do not change the seeded search population.
+const compareFixes = 'Before editing, compare a minimal fix and an alternative derived from the requirements. Choose the safer design, implement only that design, and verify it.'
+const preserveFix = 'Reproduce the failure and trace its cause. Compare a minimal fix with an alternative against the failing case and an unchanged case. Implement only the safer fix. Verify both cases before finishing.'
+const fastTools = ' When supported, batch independent reads with the initial check. Reuse unchanged results. After editing, run the necessary checks together and stop once verified.'
 export const releaseDocuments = {
+  'doc:baseline:~planning8': preserveFix,
+  'doc:baseline:~planning9': compareFixes + fastTools,
+  'doc:baseline:~planning10': preserveFix + fastTools,
   'doc:baseline:~planning5': 'Read independent inputs together when supported. Reuse unchanged evidence, reproduce failures before editing, and verify the final change.',
-  'doc:baseline:~planning6': 'Before editing, compare a minimal fix and an alternative derived from the requirements. Choose the safer design, implement only that design, and verify it.',
+  'doc:baseline:~planning6': compareFixes,
   'doc:baseline:~planning7': 'Make simple changes directly. For complex changes compare two designs and test the uncertain assumption if they are close. Implement one and check for regressions.',
   'doc:baseline:~planning3': 'Preserve existing behavior; make the smallest change and emit minimal output.',
   'doc:baseline:~planning4': 'Preserve existing behavior, keep changes small, and verify edge cases before answering.',

@@ -347,3 +347,39 @@ test('task defaults require a matching bundled reference and respect local routi
     expect(turn('Fix the bug')).toBe(strategies[base.strategy])
   } finally { rmSync(root,{recursive:true,force:true}) }
 })
+
+test('paired review uses identical voting and only repeats unstable tasks', () => {
+  const data = validationReport()
+  data.protocol = 'paired-majority-v1'
+  function run(passed:boolean,tokens:number) {
+    return {passed,tokens,elapsedMs:10}
+  }
+  for (const {baseline,candidate} of data.validation) {
+    baseline.attempts = [run(true,50),run(true,50)]
+    candidate.attempts = [run(true,45),run(true,45)]
+    baseline.passed = true
+    baseline.elapsedMs = candidate.elapsedMs = 20
+  }
+  const approve = () => reviewDefault(data,digest(JSON.stringify(data)))
+  expect(approve().evidence.candidate.passed).toBe(5)
+  const {baseline,candidate} = data.validation[0]
+  baseline.attempts![1].passed = false
+  expect(approve).toThrow('repetitions')
+  candidate.attempts![1].passed = false
+  baseline.attempts!.push(run(true,50))
+  expect(approve).toThrow('repetitions')
+  candidate.attempts!.push(run(true,45))
+  expect(approve).toThrow('summary')
+  baseline.tokens=150
+  candidate.tokens=135
+  baseline.elapsedMs=candidate.elapsedMs=30
+  expect(approve().evidence.candidate).toMatchObject({passed:5,tokens:495})
+  baseline.attempts![1].passed=true
+  expect(approve).toThrow('Lower candidate success rate')
+  candidate.attempts![1].passed=true
+  expect(approve).toThrow('repetitions')
+  delete data.protocol
+  expect(approve).toThrow('protocol')
+  data.strategy='doc:baseline:~planning8'
+  expect(approve).toThrow('repeated review')
+})
