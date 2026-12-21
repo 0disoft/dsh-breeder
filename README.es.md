@@ -2,35 +2,108 @@
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
-dsh-breeder es un complemento experimental de DeepSeek Harness para comparar estrategias de tareas sobre la misma solicitud. Te ayuda a elegir un método de revisión, inspeccionar las ventajas y desventajas y validar resultados en tareas nuevas antes de usar nada en un proyecto.
+`dsh-breeder` es un complemento experimental de DeepSeek Harness para comparar instrucciones de tareas y estrategias de revisión sobre una misma solicitud antes de aplicarlas en un proyecto.
 
-## Instalar desde el código fuente
+## Funciones
 
-Usa Bun y una compilación de escritorio de DeepSeek Harness compatible. Desde la raíz del repositorio ejecuta `bun install --frozen-lockfile` y luego `bun run pack:plugin`. En Harness instala el `.cache/dsh-breeder-<version>.tgz` generado como complemento local, reinicia y abre una sesión de proyecto.
+- **Revisión y comparación de texto en el chat**: Ejecuta flujos de solo borrador, revisión condicional o revisión con corrección dentro de una sesión de proyecto, compáralos sobre el mismo borrador y registra valoraciones del usuario.
+- **Instrucción predeterminada incluida**: Incorpora una instrucción de sistema verificada para `deepseek-v4.1-flash-1214` (ámbito `general`) con controles de preferencia en **Settings → Breeder**.
+- **Interfaz de gestión de flujos**: Consulta sesiones, ejecuciones, aprobaciones y ajustes de proyecto desde Harness o desde el administrador local independiente (`bun run ui`).
+- **Benchmarks y scripts de evolución sin conexión**: Reproduce casos fijos y tareas aisladas en QuickJS localmente. Las llamadas de pago al modelo permanecen bloqueadas salvo aprobación explícita por CLI.
 
-## Primeros pasos
+## Instalación
 
-El complemento necesita una sesión de proyecto abierta. Ejecuta `/breeder` para abrir el administrador. `/breeder demo` reproduce datos incluidos sin conexión y no es una medición real de rendimiento. También puedes ejecutar `bun run ui` para una interfaz independiente.
+Requiere [Bun](https://bun.sh) y una compilación de escritorio compatible de DeepSeek Harness.
 
-Las funciones experimentales y las políticas de aprobación se gestionan con los comandos `/breeder` en la conversación. Abre **Settings → Breeder** para ver la última instrucción del sistema de la sesión actual, las instrucciones predeterminadas incluidas y las valoraciones de comparación de revisión. Los cambios en los valores predeterminados automáticos integrados se aplican desde el siguiente turno de conversación. La última instrucción se conserva en memoria durante un máximo de 100 sesiones y se pierde al reiniciar.
+```sh
+bun install --frozen-lockfile
+bun run pack:plugin
+```
 
-## Comandos de revisión de texto
+Instala el archivo `.cache/dsh-breeder-<version>.tgz` generado como complemento local en DeepSeek Harness, reinicia la aplicación y abre una sesión de proyecto.
 
-| Comando | Qué hace | Coste |
+## Uso
+
+### Comandos en Harness
+
+Ejecuta `/breeder` dentro de una sesión de proyecto abierta. `/breeder doctor` y `/breeder lang <code>` funcionan sin un directorio de proyecto activo.
+
+| Comando | Comportamiento |
+| --- | --- |
+| `/breeder` | Indica abrir la gestión de flujos en **Settings → Breeder**. |
+| `/breeder demo` | Reproduce datos de flujo incluidos sin conexión (no es un benchmark real). |
+| `/breeder race` | Ejecuta una comparación de flujos para el directorio del proyecto activo. |
+| `/breeder status` | Muestra el estado de flujo guardado para el directorio del proyecto activo. |
+| `/breeder migrate` | Ejecuta la migración de flujo para el directorio del proyecto activo. |
+| `/breeder run <arg>` | Encola una solicitud de ejecución para el administrador en **Settings → Breeder**. |
+| `/breeder compare <arg>` | Encola una solicitud de comparación para el administrador en **Settings → Breeder**. |
+| `/breeder verify <arg>` | Encola una solicitud de verificación para el administrador en **Settings → Breeder**. |
+| `/breeder review ...` | Ejecuta los comandos de revisión y comparación de texto (descritos abajo). |
+| `/breeder doctor` | Informa el estado de conexión de la sesión y del cliente de Settings. |
+| `/breeder lang <code>` | Establece el idioma de salida de la sesión (`en`, `ko`, `zh-Hans`, `hi`, `es`, `fr`). |
+| `/breeder stop` | Solicita detener el servidor administrador activo para la sesión. |
+
+### Comandos de revisión de texto
+
+Los comandos de revisión se ejecutan únicamente tras confirmarse en un plazo de 2 minutos dentro de la misma sesión y proyecto.
+
+| Comando | Comportamiento | Llamadas al modelo |
 | --- | --- | --- |
-| `/breeder review <request>` | Borrador más una revisión independiente y, después, una revisión si es necesario. Confirma con `/breeder review confirm <code>` en menos de 2 minutos en la misma sesión de proyecto. | Hasta 3 llamadas al modelo |
-| `/breeder review --auto <request>` | Las reglas locales deciden si se ejecuta la revisión. Las solicitudes de hasta 300 caracteres clasificadas como transformación de oración en una sola línea realizan 1 llamada. Números, código, restricciones o incertidumbre usan el flujo de 2 a 3 llamadas. | De 1 a 3 llamadas |
-| `/breeder review --compare <request>` | Ejecuta siempre la revisión y compara su respuesta y uso con la ruta condicional sobre el mismo borrador. | Hasta 3 llamadas |
-| `/breeder review --rate <code> <rating>` | Valora una comparación. Las valoraciones son `both`, `full`, `auto` o `neither`. Las respuestas idénticas solo permiten `both` o `neither`. | Sin llamada al modelo |
-| `/breeder review --stats` | Muestra estadísticas de comparaciones completadas y valoraciones de usuarios para la sesión y el proyecto actuales. | Sin llamada al modelo |
-| `/breeder review --clear` | Borra las estadísticas del ámbito actual. | Sin llamada al modelo |
+| `/breeder review <request>` | Genera un borrador, realiza una revisión independiente y revisa una vez si se detectan problemas. | 2–3 |
+| `/breeder review --single <request>` | Genera un borrador sin revisión. | 1 |
+| `/breeder review --auto <request>` | Aplica reglas locales: omite la revisión en transformaciones de una línea de hasta 300 caracteres; la ejecuta si hay números, código, restricciones o incertidumbre. | 1–3 |
+| `/breeder review --compare <request>` | Ejecuta la revisión completa y la compara con la ruta condicional sobre el mismo borrador. | 2–3 |
+| `/breeder review confirm <code>` | Confirma y ejecuta la solicitud de revisión pendiente. | Según la vista previa |
+| `/breeder review cancel` | Cancela la solicitud de revisión pendiente o en curso. | 0 |
+| `/breeder review --rate <code> <rating>` | Valora una comparación como `both`, `full`, `auto` o `neither` (si ambas respuestas son idénticas solo se permite `both` o `neither`). | 0 |
+| `/breeder review --draft <code> <pass\|fail>` | Valora el borrador previo a la corrección cuando la revisión completa modificó la respuesta y `--auto` también ejecutó revisión. | 0 |
+| `/breeder review --stats` | Muestra estadísticas de comparaciones completadas, valoraciones e interrupciones recientes para la sesión y el proyecto actuales. | 0 |
+| `/breeder review --clear` | Borra las estadísticas de comparaciones e interrupciones de la sesión y el proyecto actuales. | 0 |
 
-Las solicitudes de revisión deben tener 4.000 caracteres o menos. La cuenta necesita un modelo asignado explícitamente a V4.1 Flash 1214. La revisión no lee conversaciones anteriores ni archivos del proyecto, no modifica archivos y no ejecuta pruebas. La solicitud y el borrador se envían al modelo, y los comentarios de revisión también se envían para una revisión posterior. Una revisión posterior no se revisa de nuevo. Las llamadas ya iniciadas pueden generar uso en la cuenta.
+### Panel Settings
+
+Abre **Settings → Breeder** para consultar:
+
+- La última instrucción del sistema aplicada a la sesión actual (conservada en memoria hasta para 100 sesiones).
+- Las instrucciones predeterminadas incluidas y las preferencias de tarea/objetivo por sesión (los cambios se aplican en el siguiente turno).
+- Los registros de comparación de revisión de la sesión y el proyecto actuales, de 10 en 10, con controles de valoración.
+
+Consultar o valorar comparaciones en Settings no llama a ningún modelo ni envía el texto de las respuestas a la pantalla de configuración.
+
+### Interfaz independiente y CLI
+
+Ejecuta `bun run ui` (o `Breeder.cmd` / `Breeder.sh`) para iniciar el administrador local independiente.
+
+| Comando | Propósito |
+| --- | --- |
+| `bun run build` | Compila los paquetes del complemento y el script del cliente en `dist/`. |
+| `bun run doctor` | Comprueba el aislamiento QuickJS WASM y ejecuta una tarea de reproducción sin conexión. |
+| `bun run benchmark` | Ejecuta el benchmark con datos fijos sin conexión (`scripts/benchmark.ts`). |
+| `bun run benchmark:policies` | Compara políticas de instrucciones y agrupación de herramientas en tareas de corrección del repositorio. |
+| `bun run benchmark:repository` | Evalúa políticas de comparación de diseños en regresiones fijadas de Git. |
+| `bun run evolve:tools` | Evalúa variantes de políticas de uso de herramientas. |
+| `bun run evolve:design` | Compara planificación de diseño único frente a A/B antes de implementar. |
+| `bun run evolve:adaptive` | Enruta la comparación de diseños según la complejidad de la tarea con sondas aisladas. |
+| `bun run check:release` | Verifica `VERSION`, la integridad del catálogo incluido, el contenido del archivo y la carga sin conexión. |
+
+Los scripts de benchmark y evolución se ejecutan sin conexión por defecto. La ejecución con API real requiere `DEEPSEEK_API_KEY`, `--approve-paid` y `--max-cost <USD>`. `benchmark:policies` y `benchmark:repository` requieren además `--approve-sources <suite-hash>` antes de enviar extractos del repositorio.
+
+## Predeterminado incluido
+
+`src/default-catalog.json` incluye una instrucción `general` verificada (`doc:baseline:~planning3`) para `deepseek-v4.1-flash-1214`:
+
+> Preserve existing behavior; make the smallest change and emit minimal output.
+
+| Métrica (18 paired tasks) | Base (Baseline) | Candidata (Candidate) |
+| --- | --- | --- |
+| Aprobadas | 18 / 18 | 18 / 18 |
+| Tokens totales | 9,245 | 7,424 |
+| Tiempo transcurrido | 28,451 ms | 25,476 ms |
 
 ## Privacidad y límites
 
-El texto de la solicitud y las respuestas no se almacenan en las estadísticas. Las estadísticas de comparación se mantienen solo en memoria para un máximo de 100 combinaciones de sesión y proyecto, cada una con las últimas 100 entradas, y desaparecen cuando el complemento se cierra. Settings muestra las comparaciones de la sesión y el proyecto actuales, de 10 en 10. Las vistas de comparación de revisión en Settings no llaman a un modelo ni envían contenido de respuestas a la pantalla de configuración.
-
-## Validar antes de usar
-
-El complemento no califica automáticamente la calidad ni aprueba una política de despliegue. Experimenta libremente, compara resultados, valida en tareas nuevas y aprueba por proyecto antes del uso real. Es posible que las reglas de palabras clave no coincidan con la dificultad real. Las estadísticas cubren solo comparaciones completadas. La tasa de éxito usa solo las entradas que valoraste directamente. Los promedios de tokens y tiempo usan todas las comparaciones completadas, y las llamadas interrumpidas o fallidas se excluyen. Si ambas rutas producen la misma respuesta, ese resultado se reutiliza.
+- **Requisito de modelo**: La revisión en el chat solo acepta modelos de `deepseek-account` verificados como DeepSeek V4.1 Flash 1214 (el ID fijo `deepseek-v4.1-flash-1214` o el alias `deepseek-flash` con metadatos `DeepSeek-V4.1-Flash` / `1214`), priorizando el ID fijo.
+- **Alcance de solicitud**: Las solicitudes de revisión están limitadas a 4,000 caracteres. La revisión no lee conversaciones previas ni archivos del proyecto, no modifica archivos y no ejecuta pruebas. La solicitud y el borrador se envían al modelo; al corregir también se envían los comentarios de revisión. La corrección no vuelve a revisarse.
+- **Almacenamiento en memoria**: El texto de las solicitudes y las respuestas no se guarda en las estadísticas. Las comparaciones completadas y las ejecuciones interrumpidas se mantienen solo en memoria hasta para 100 combinaciones de sesión y proyecto (últimas 100 entradas cada una) y se pierden al cerrar.
+- **Métricas y facturación**: Las llamadas interrumpidas o fallidas se excluyen de los promedios de tokens y tiempo, aunque las llamadas ya iniciadas pueden consumir cuota de la cuenta. La tasa de éxito usa solo las entradas valoradas directamente. Si ambas rutas producen la misma respuesta, se reutiliza el resultado.
+- **Sin aprobación automática**: El enrutamiento por palabras clave es heurístico y puede no reflejar la dificultad real. El complemento no califica automáticamente la calidad de las respuestas ni aprueba políticas de despliegue.
