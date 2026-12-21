@@ -1,109 +1,113 @@
-# dsh-breeder
+<p align="center">
+  <img src="icon.png" alt="Breeder" width="72" />
+</p>
+
+<h1 align="center">Breeder</h1>
+
+<p align="center">
+  <a href="https://www.npmjs.com/package/dsh-breeder"><img src="https://img.shields.io/npm/v/dsh-breeder" alt="npm version" /></a>
+</p>
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
-`dsh-breeder` est un plugin expérimental DeepSeek Harness permettant de comparer des instructions de tâche et des stratégies de révision sur une même requête avant de les utiliser dans un projet.
+Breeder (`dsh-breeder`) apporte à DeepSeek Harness des instructions testées par benchmark. Il applique automatiquement des consignes vérifiées intégrées au paquet dans les conversations compatibles, afin de profiter des comparaisons de flux sans lancer d'expériences vous-même. Seules les instructions validées par une évaluation indépendante sont incluses dans la distribution.
 
-## Fonctionnalités
+## Fonctionnalités clés
 
-- **Révision et comparaison de texte dans le chat** : exécutez des flux brouillon seul, révision conditionnelle ou révision avec correction dans une session de projet, comparez-les sur un brouillon partagé et enregistrez des évaluations utilisateur.
-- **Instruction par défaut intégrée** : inclut une instruction système vérifiée pour `deepseek-v4.1-flash-1214` (portée `general`) avec des préférences configurables dans **Settings → Breeder**.
-- **Interface de gestion des flux** : consultez les sessions, exécutions, approbations et paramètres projet depuis Harness ou depuis le gestionnaire local autonome (`bun run ui`).
-- **Benchmarks et scripts d'évolution hors ligne** : rejouez localement des jeux de test fixes et des tâches isolées dans QuickJS. Les appels payants restent désactivés sans approbation explicite en CLI.
+- **Consignes intégrées automatiques** : ajoute une instruction système vérifiée sans appel modèle supplémentaire.
+- **Sans configuration ni clé API** : opérationnel immédiatement après installation avec les valeurs par défaut fournies.
+- **Contrôle utilisateur** : activez ou désactivez l'application automatique globalement ou par projet et choisissez votre objectif dans **Settings → Breeder**.
+- **Révision de texte optionnelle** : lancez à la demande un brouillon seul, une révision conditionnelle ou une comparaison complète avec votre compte DeepSeek.
 
 ## Installation
 
-Nécessite [Bun](https://bun.sh) et une version de bureau compatible de DeepSeek Harness.
+Installez `dsh-breeder` depuis npm sans cloner le dépôt ni compiler manuellement.
 
-```sh
-bun install --frozen-lockfile
-bun run pack:plugin
-```
+1. **Interface DeepSeek Harness** : ouvrez **Settings → Plugins** (ou le Plugin Market), ajoutez le paquet npm `dsh-breeder`, cliquez sur **Install** puis activez-le.
+2. **CLI Harness** :
+   ```sh
+   dsh plugin --profile web add dsh-breeder
+   ```
+3. Redémarrez DeepSeek Harness et ouvrez une session de projet.
+4. Vérifiez dans **Settings → Breeder** que l'application automatique est active.
 
-Installez l'archive `.cache/dsh-breeder-<version>.tgz` générée en tant que plugin local dans DeepSeek Harness, redémarrez l'application et ouvrez une session de projet.
+Les instructions intégrées, **Settings → Breeder**, `/breeder doctor` et `/breeder review` ne nécessitent pas Bun. Bun sert uniquement à l'interface du gestionnaire de flux, aux commandes `/breeder demo`/`race`/`status`/`migrate`, à la compilation depuis les sources et aux scripts de benchmark.
 
-## Utilisation
+## Application automatique
 
-### Commandes Harness
+Les consignes automatiques sont **activées par défaut**. Elles s'appliquent lorsqu'une session dispose d'un répertoire de projet en chemin absolu, d'un modèle correspondant à `deepseek-v4.1-flash-1214` (également partagé avec l'alias `deepseek-flash` sur `deepseek` ou `deepseek-account`) et qu'aucune règle prioritaire ne les remplace :
 
-Exécutez `/breeder` dans une session de projet ouverte. `/breeder doctor` et `/breeder lang <code>` fonctionnent sans répertoire de projet actif.
+1. Comparaison en direct ou expérience routée active
+2. Politique par modèle approuvée pour le projet ou le type de tâche
+3. Pile de stratégies approuvée pour le projet
+4. État de retour arrière conservé ou variable `BREEDER_GOAL`
+5. Interrupteur automatique (`Off` désactive l'injection)
+6. Instruction par défaut intégrée correspondante
 
-| Commande | Comportement |
-| --- | --- |
-| `/breeder` | Renvoie vers **Settings → Breeder** pour ouvrir la gestion des flux. |
-| `/breeder demo` | Rejoue des données de flux hors ligne intégrées (pas un benchmark réel). |
-| `/breeder race` | Lance une comparaison de flux pour le répertoire de projet actif. |
-| `/breeder status` | Affiche l'état de flux enregistré pour le répertoire de projet actif. |
-| `/breeder migrate` | Exécute la migration de flux pour le répertoire de projet actif. |
-| `/breeder run <arg>` | Met en file une demande d'exécution pour le gestionnaire dans **Settings → Breeder**. |
-| `/breeder compare <arg>` | Met en file une demande de comparaison pour le gestionnaire dans **Settings → Breeder**. |
-| `/breeder verify <arg>` | Met en file une demande de vérification pour le gestionnaire dans **Settings → Breeder**. |
-| `/breeder review ...` | Exécute les commandes de révision et de comparaison de texte (voir ci-dessous). |
-| `/breeder doctor` | Indique l'état de connexion de la session et du client Settings. |
-| `/breeder lang <code>` | Définit la langue de sortie de la session (`en`, `ko`, `zh-Hans`, `hi`, `es`, `fr`). |
-| `/breeder stop` | Demande l'arrêt du serveur gestionnaire actif pour la session. |
+Pour la désactiver, ouvrez **Settings → Breeder** et passez **Automatically apply built-in instructions across projects** ou **This project** sur **Off** (effet au tour suivant). **Restore recommended settings** réactive le réglage partagé et supprime la dérogation du projet tout en conservant les approbations.
 
-### Commandes de révision de texte
+## Qualité, équilibre et économie
 
-Les commandes de révision s'exécutent uniquement après confirmation dans les 2 minutes, dans la même session et le même projet.
+Dans **Settings → Breeder**, **Quality**, **Balanced** et **Economy** classent les instructions candidates lorsque plusieurs correspondent à une tâche :
 
-| Commande | Comportement | Appels au modèle |
-| --- | --- | --- |
-| `/breeder review <request>` | Génère un brouillon, effectue une révision indépendante, puis corrige une fois si nécessaire. | 2–3 |
-| `/breeder review --single <request>` | Génère uniquement un brouillon, sans révision. | 1 |
-| `/breeder review --auto <request>` | Applique des règles locales : ignore la révision pour les transformations sur une ligne de 300 caractères maximum ; l'exécute en présence de chiffres, de code, de contraintes ou d'incertitude. | 1–3 |
-| `/breeder review --compare <request>` | Exécute la révision complète et la compare au chemin conditionnel sur le même brouillon. | 2–3 |
-| `/breeder review confirm <code>` | Confirme et exécute la demande de révision en attente. | Selon l'aperçu |
-| `/breeder review cancel` | Annule la demande de révision en attente ou en cours. | 0 |
-| `/breeder review --rate <code> <rating>` | Note une comparaison avec `both`, `full`, `auto` ou `neither` (si les réponses sont identiques, seuls `both` et `neither` sont acceptés). | 0 |
-| `/breeder review --draft <code> <pass\|fail>` | Note le brouillon avant correction lorsque la révision complète a modifié la réponse et que `--auto` a aussi exécuté la révision. | 0 |
-| `/breeder review --stats` | Affiche les statistiques de comparaisons terminées, les notes utilisateur et les interruptions récentes pour la session et le projet courants. | 0 |
-| `/breeder review --clear` | Efface les statistiques de comparaison et d'interruption pour la session et le projet courants. | 0 |
+- **Quality** : réussites → plus faible pic de jetons par tâche → jetons totaux.
+- **Balanced** : réussites → jetons totaux.
+- **Economy** : jetons totaux → réussites.
 
-### Panneau Settings
+Le paquet actuel inclut **une seule** instruction `general` vérifiée (`doc:baseline:~planning3`) : les trois objectifs sélectionnent donc cette même instruction.
 
-Ouvrez **Settings → Breeder** pour consulter :
+## Évolution et vérification
 
-- La dernière instruction système appliquée à la session courante (conservée en mémoire jusqu'à 100 sessions).
-- Les instructions par défaut intégrées et les préférences de tâche/objectif par session (les changements s'appliquent au tour suivant).
-- Les comparaisons de révision de la session et du projet courants, par lots de 10, avec les contrôles d'évaluation.
+Les instructions sont élaborées hors de vos conversations selon un cycle contrôlé :
 
-Consulter ou noter des comparaisons dans Settings n'appelle aucun modèle et ne transmet pas le texte des réponses à l'écran des paramètres.
+`Génération de candidates → Comparaison de référence → Validation indépendante → Répétitions et anti-régression → Sélection gagnante → Revue et intégration → Application automatique`
 
-### Interface autonome et CLI
+Les outils de recherche (`src/strategy.ts`, `src/tool-evolution.ts`, `src/design-study.ts`, `scripts/`) explorent la comparaison A/B de conceptions, la révision conditionnelle, le regroupement d'appels d'outils et la préservation des comportements existants. Ces candidats restent distincts de la consigne intégrée (`doc:baseline:~planning3`). Breeder ne fait aucun appel non autorisé, ne modifie pas son propre code et ne se réentraîne pas sur votre machine.
 
-Exécutez `bun run ui` (ou `Breeder.cmd` / `Breeder.sh`) pour démarrer le gestionnaire local autonome.
+## Résultats de benchmark
 
-| Commande | Usage |
-| --- | --- |
-| `bun run build` | Compile les bundles du plugin et le script client dans `dist/`. |
-| `bun run doctor` | Vérifie l'isolation QuickJS WASM et exécute une tâche de rejeu hors ligne. |
-| `bun run benchmark` | Lance le benchmark hors ligne sur fixtures (`scripts/benchmark.ts`). |
-| `bun run benchmark:policies` | Compare les politiques de prompt et de regroupement d'appels d'outils sur des corrections de bugs du dépôt. |
-| `bun run benchmark:repository` | Évalue les politiques de comparaison de conceptions sur des régressions Git figées. |
-| `bun run evolve:tools` | Évalue les variantes de politiques d'utilisation d'outils. |
-| `bun run evolve:design` | Compare une planification simple et une comparaison A/B avant implémentation. |
-| `bun run evolve:adaptive` | Oriente la comparaison de conceptions selon la complexité de la tâche avec des sondes isolées. |
-| `bun run check:release` | Vérifie `VERSION`, l'intégrité du catalogue intégré, le contenu de l'archive et le chargement hors ligne. |
-
-Les scripts de benchmark et d'évolution rejouent hors ligne par défaut. L'exécution sur l'API réelle exige `DEEPSEEK_API_KEY`, `--approve-paid` et `--max-cost <USD>`. `benchmark:policies` et `benchmark:repository` exigent aussi `--approve-sources <suite-hash>` avant d'envoyer des extraits du dépôt.
-
-## Instruction par défaut intégrée
-
-`src/default-catalog.json` contient une instruction `general` vérifiée (`doc:baseline:~planning3`) pour `deepseek-v4.1-flash-1214` :
+Instruction intégrée `doc:baseline:~planning3` (`deepseek-v4.1-flash-1214`) :
 
 > Preserve existing behavior; make the smallest change and emit minimal output.
 
-| Métrique (18 paired tasks) | Référence (Baseline) | Candidate |
-| --- | --- | --- |
-| Réussites | 18 / 18 | 18 / 18 |
-| Jetons totaux | 9,245 | 7,424 |
-| Temps écoulé | 28,451 ms | 25,476 ms |
+| Métrique (18 tâches appariées) | Référence (sans instruction) | `doc:baseline:~planning3` | Variation |
+| --- | --- | --- | --- |
+| Réussites | 18 / 18 | 18 / 18 | Maintenu |
+| Jetons totaux | 9,245 | 7,424 | −19.7% |
+| Temps total | 28,451 ms | 25,476 ms | −10.5% |
 
-## Confidentialité et limites
+**Limites** : mesures issues d'une évaluation interne sur 18 tâches réservées (`benchmarks/3.25.0/`) face à la référence. Il ne s'agit pas d'un classement externe et les mêmes gains ne sont pas garantis sur tous les projets réels. Un taux de 100 % sur ce petit ensemble ne reflète pas la capacité générale de programmation, et certains candidats testés ont fait moins bien que la référence.
 
-- **Exigence de modèle** : la révision dans le chat accepte uniquement les modèles `deepseek-account` vérifiés comme DeepSeek V4.1 Flash 1214 (l'ID figé `deepseek-v4.1-flash-1214` ou l'alias `deepseek-flash` doté des métadonnées `DeepSeek-V4.1-Flash` / `1214`), en donnant la priorité à l'ID figé.
-- **Portée des requêtes** : les prompts de révision sont limités à 4 000 caractères. La révision ne lit ni les conversations précédentes ni les fichiers du projet, ne modifie aucun fichier et n'exécute aucun test. Le prompt et le brouillon sont envoyés au modèle ; les commentaires de révision le sont aussi lors d'une correction. Une correction n'est pas révisée une seconde fois.
-- **Stockage en mémoire** : le texte des requêtes et les réponses ne sont pas stockés dans les statistiques. Les comparaisons terminées et les exécutions interrompues restent uniquement en mémoire pour jusqu'à 100 paires session/projet (100 dernières entrées chacune) et disparaissent à la fermeture.
-- **Métriques et facturation** : les appels interrompus ou échoués sont exclus des moyennes de jetons et de latence, bien que les appels déjà lancés puissent consommer le quota du compte. Le taux de réussite ne porte que sur les entrées notées directement. Si les deux chemins produisent la même réponse, le résultat est réutilisé.
-- **Pas d'approbation automatique** : le routage par mots-clés est heuristique et peut mal classer la difficulté réelle. Le plugin n'évalue pas automatiquement la qualité des réponses et n'approuve aucune politique de déploiement.
+## Révision de texte optionnelle
+
+Lancez des révisions ponctuelles avec votre compte DeepSeek. Les commandes qui appellent le modèle demandent une confirmation via `/breeder review confirm <code>` dans les 2 minutes.
+
+| Commande | Usage |
+| --- | --- |
+| `/breeder` | Renvoie vers la gestion de flux dans **Settings → Breeder**. |
+| `/breeder doctor` | Vérifie la session et la connexion du client Settings. |
+| `/breeder review <request>` | Brouillon, révision indépendante et une correction si besoin (2–3 appels). |
+| `/breeder review --auto <request>` | Ignore la révision pour les transformations sur une ligne ≤300 caractères (1–3 appels). |
+| `/breeder review --compare <request>` | Compare révision complète et chemin conditionnel sur un brouillon (2–3 appels). |
+
+```text
+/breeder review --auto Raccourcis cette phrase : Enregistrez votre travail puis rouvrez la fenêtre.
+```
+
+Les commandes locales comme `/breeder review --stats`, `--rate` et `cancel` ne font aucun appel au modèle. Consultez [docs/commands.md](docs/commands.md) pour la référence complète, incluant `/breeder demo` et `/breeder migrate` (qui renvoie un plan et une signature sans migrer immédiatement).
+
+## Confidentialité et coût
+
+| Mode | Appels extra | Impact contexte / coût | Clé API |
+| --- | --- | --- | --- |
+| Consigne intégrée | 0 | Ajoute le texte au prompt système (pas 0 jeton d'entrée ; aucun appel séparé) | Non |
+| `/breeder review` optionnel | 1–3 par exécution | Consomme le quota du compte DeepSeek | Non (compte) |
+| Benchmarks en direct | Plafond du script | API payante uniquement avec flags d'approbation | Oui (`DEEPSEEK_API_KEY`) |
+
+Uniquement pour `/breeder review` : requêtes limitées à 4,000 caractères sur un modèle de compte vérifié DeepSeek V4.1 Flash 1214 ; ni l'historique ni les fichiers du projet ne sont lus, modifiés ou testés. Les statistiques ne stockent ni requêtes ni réponses (en mémoire uniquement, jusqu'à 100 paires session/projet × 100 entrées, effacées à la fermeture). Les conversations Harness normales suivent l'accès fichiers habituel de Harness.
+
+## Documentation développeur et licence
+
+- Référence complète des commandes : [docs/commands.md](docs/commands.md)
+- Compilation depuis les sources (`bun install --frozen-lockfile`, `bun run pack:plugin`), scripts hors ligne et benchmarks : [docs/development.md](docs/development.md)
+- Licence : non spécifiée (aucun fichier `LICENSE` ni champ `license` dans `package.json`).

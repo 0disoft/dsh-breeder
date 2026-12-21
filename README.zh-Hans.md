@@ -1,109 +1,115 @@
-# dsh-breeder
+<p align="center">
+  <img src="icon.png" alt="Breeder" width="72" />
+</p>
+
+<h1 align="center">Breeder</h1>
+
+<p align="center">
+  <a href="https://www.npmjs.com/package/dsh-breeder"><img src="https://img.shields.io/npm/v/dsh-breeder" alt="npm version" /></a>
+</p>
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
-`dsh-breeder` 是一个实验性的 DeepSeek Harness 插件，用于在应用到项目之前，针对同一请求比较任务指令和审查策略。
+Breeder（`dsh-breeder`）为 DeepSeek Harness 提供经过基准验证的工作指令。插件会自动将随包内置的已验证指引应用到支持的对话中，用户无需自行运行实验，就能直接使用工作流对比筛选出的结果。只有通过独立评估的指令才会被纳入发行包。
 
-## 功能
+## 主要功能
 
-- **对话文本审查与比较**：在项目会话中运行仅草稿、条件审查或完整审查修订流程，基于同一草稿比较结果并记录用户评分。
-- **内置默认指令**：包含适用于 `deepseek-v4.1-flash-1214`（`general` 范围）的已验证系统提示指令，可在 **Settings → Breeder** 中管理偏好。
-- **工作流管理 UI**：在 Harness 内或独立本地管理器（`bun run ui`）中查看会话、运行记录、审批状态和项目设置。
-- **离线基准与演化脚本**：在本地回放固定测试数据和 QuickJS 隔离任务。除非通过 CLI 参数显式批准，否则不会执行付费模型调用。
+- **自动应用内置指引**：无需额外模型调用即可向对话添加已验证的系统指令。
+- **开箱即用、无需 API 密钥**：安装后即可直接采用内置默认值。
+- **灵活的用户控制**：可在 **Settings → Breeder** 中按全局或项目开启、关闭自动应用，并选择优化目标。
+- **可选文本审查**：按需使用 DeepSeek 账户运行草稿、条件审查或完整审查对比。
 
-## 安装
+## 安装与快速开始
 
-需要 [Bun](https://bun.sh) 和兼容的 DeepSeek Harness 桌面版。
+直接从 npm 安装 `dsh-breeder`，无需克隆仓库或手动构建。
 
-```sh
-bun install --frozen-lockfile
-bun run pack:plugin
-```
+1. **DeepSeek Harness 界面**：打开 **Settings → Plugins**（或插件市场），添加 npm 包名 `dsh-breeder`，然后点击 **Install** 并启用。
+2. **Harness CLI**：
+   ```sh
+   dsh plugin --profile web add dsh-breeder
+   ```
+3. 重启 DeepSeek Harness 并打开一个项目会话。
+4. 在 **Settings → Breeder** 中确认自动指引已开启。
 
-在 DeepSeek Harness 中将生成的 `.cache/dsh-breeder-<version>.tgz` 安装为本地插件，重启应用并打开一个项目会话。
+内置指令应用、**Settings → Breeder**、`/breeder doctor` 和 `/breeder review` 不需要 Bun。Bun 仅用于工作流管理界面、`/breeder demo`/`race`/`status`/`migrate`、源码构建和基准脚本。
 
-## 用法
+## 自动应用方式
 
-### Harness 命令
+自动指引**默认开启**。当会话打开了绝对路径的项目目录、当前模型匹配 `deepseek-v4.1-flash-1214`（也与 `deepseek` 或 `deepseek-account` 下的 `deepseek-flash` 别名共享），且没有更高优先级规则覆盖时，插件会自动应用内置指令。
 
-在已打开的项目会话中运行 `/breeder`。`/breeder doctor` 和 `/breeder lang <code>` 在没有打开项目目录时也可使用。
+优先级从高到低如下：
 
-| 命令 | 行为 |
-| --- | --- |
-| `/breeder` | 提示前往 **Settings → Breeder** 打开工作流管理。 |
-| `/breeder demo` | 回放内置离线工作流数据（非实际性能基准）。 |
-| `/breeder race` | 对当前项目目录运行工作流比较。 |
-| `/breeder status` | 显示当前项目目录保存的工作流状态。 |
-| `/breeder migrate` | 对当前项目目录执行工作流迁移。 |
-| `/breeder run <arg>` | 将运行请求加入队列，供 **Settings → Breeder** 管理器处理。 |
-| `/breeder compare <arg>` | 将比较请求加入队列，供 **Settings → Breeder** 管理器处理。 |
-| `/breeder verify <arg>` | 将验证请求加入队列，供 **Settings → Breeder** 管理器处理。 |
-| `/breeder review ...` | 执行对话文本审查与比较命令（见下表）。 |
-| `/breeder doctor` | 报告会话与 Settings 客户端的连接状态。 |
-| `/breeder lang <code>` | 设置当前会话的输出语言（`en`、`ko`、`zh-Hans`、`hi`、`es`、`fr`）。 |
-| `/breeder stop` | 请求停止当前会话的活动管理服务器。 |
+1. 正在进行的在线对比或路由实验
+2. 项目或任务类型中已批准的按模型策略
+3. 项目已批准的策略栈
+4. 保留的回滚状态或 `BREEDER_GOAL` 环境变量
+5. 自动应用开关（设为 **Off** 即停止注入）
+6. 匹配的内置默认指令
 
-### 文本审查命令
+如需关闭，可在 **Settings → Breeder** 中将**所有项目默认值**或**当前项目**设为 **Off**（下一轮对话生效）。**恢复推荐设置**会在保留已有批准记录的前提下重新开启共享默认值并移除项目覆盖。
 
-审查命令需要在同一会话和项目中于 2 分钟内确认后才会执行。
+## 质量、均衡与节能设置
 
-| 命令 | 行为 | 模型调用 |
-| --- | --- | --- |
-| `/breeder review <request>` | 生成草稿并执行独立审查，如有问题则修订一次。 | 2–3 次 |
-| `/breeder review --single <request>` | 仅生成草稿，不执行审查。 | 1 次 |
-| `/breeder review --auto <request>` | 通过本地规则决定是否审查：不超过 300 字符的单行句子转换跳过审查；包含数字、代码、约束条件或不确定性时执行审查。 | 1–3 次 |
-| `/breeder review --compare <request>` | 执行完整审查，并在同一草稿上与条件路径比较结果。 | 2–3 次 |
-| `/breeder review confirm <code>` | 确认并执行待处理的审查请求。 | 以预览显示为准 |
-| `/breeder review cancel` | 取消待处理或运行中的审查请求。 | 0 次 |
-| `/breeder review --rate <code> <rating>` | 将比较结果评为 `both`、`full`、`auto` 或 `neither`（答案相同时仅允许 `both` 或 `neither`）。 | 0 次 |
-| `/breeder review --draft <code> <pass\|fail>` | 当完整审查执行了修订且 `--auto` 也运行了审查时，单独评价修订前的草稿。 | 0 次 |
-| `/breeder review --stats` | 显示当前会话和项目中已完成的比较统计、用户评分以及最近的中断记录。 | 0 次 |
-| `/breeder review --clear` | 清除当前会话和项目中保存的比较与中断统计。 | 0 次 |
+当同一任务存在多条候选指令时，**Settings → Breeder** 中的 **Quality（质量）**、**Balanced（均衡）** 和 **Economy（节能）** 用于决定排序方式：
 
-### Settings 面板
+- **Quality**：通过数 → 最低单任务峰值令牌 → 总令牌
+- **Balanced**：通过数 → 总令牌
+- **Economy**：总令牌 → 通过数
 
-打开 **Settings → Breeder** 可查看：
+当前发行包只内置了**一条** `general` 范围的已验证指令（`doc:baseline:~planning3`），因此三个目标目前会选中同一条指令。
 
-- 当前会话最后一次应用的系统指令（最多在内存中保留 100 个会话）。
-- 内置默认指令以及按会话设置的任务和目标偏好（更改从下一轮对话起生效）。
-- 当前会话和项目的审查比较记录（每次显示 10 条）及评分操作。
+## 流程演化与验证方式
 
-在 Settings 中查看或评分比较记录不会调用模型，也不会将答案正文发送到设置界面。
+指令在用户日常对话之外按以下受控流程迭代：
 
-### 独立 UI 与 CLI
+`生成候选 → 对比现有基线 → 独立留出任务验证 → 重复运行与回归检查 → 筛选胜出指令 → 审核后内置打包 → 自动应用到用户对话`
 
-运行 `bun run ui`（或 `Breeder.cmd` / `Breeder.sh`）可启动独立本地管理器。
+研究工具（`src/strategy.ts`、`src/tool-evolution.ts`、`src/design-study.ts`、`scripts/`）用于探索 A/B 设计对比、条件审查、批量工具调用和既有行为保留等方案。这些实验候选与当前内置默认指令（`doc:baseline:~planning3`）相互独立。插件不会在用户设备上擅自调用模型、修改自身代码或在线自我训练。
 
-| 命令 | 用途 |
-| --- | --- |
-| `bun run build` | 将插件包和客户端脚本构建到 `dist/`。 |
-| `bun run doctor` | 检查 QuickJS WASM 隔离并运行 1 个离线回放任务。 |
-| `bun run benchmark` | 运行离线测试数据基准（`scripts/benchmark.ts`）。 |
-| `bun run benchmark:policies` | 在仓库缺陷修复任务上比较提示词与批量工具调用策略。 |
-| `bun run benchmark:repository` | 在固定的 Git 回归任务上评估设计比较策略。 |
-| `bun run evolve:tools` | 评估工具使用策略变体。 |
-| `bun run evolve:design` | 比较实现前的单设计与 A/B 设计规划。 |
-| `bun run evolve:adaptive` | 根据任务复杂度使用隔离探针路由设计比较。 |
-| `bun run check:release` | 校验 `VERSION`、内置目录完整性、归档内容以及离线加载。 |
+## 已验证基准结果
 
-基准和演化脚本默认仅执行离线回放。实际 API 运行需要 `DEEPSEEK_API_KEY`、`--approve-paid` 和 `--max-cost <USD>`。`benchmark:policies` 和 `benchmark:repository` 在发送仓库代码片段之前还需要 `--approve-sources <suite-hash>`。
-
-## 内置默认指令
-
-`src/default-catalog.json` 包含 1 条适用于 `deepseek-v4.1-flash-1214` 的已验证 `general` 指令（`doc:baseline:~planning3`）：
+内置指令 `doc:baseline:~planning3`（`deepseek-v4.1-flash-1214`）：
 
 > Preserve existing behavior; make the smallest change and emit minimal output.
 
-| 指标（18 个配对任务） | 基线（Baseline） | 候选（Candidate） |
-| --- | --- | --- |
-| 通过 | 18 / 18 | 18 / 18 |
-| 总令牌数 | 9,245 | 7,424 |
-| 耗时 | 28,451 ms | 25,476 ms |
+| 指标（18 个配对任务） | 基线（无额外指令） | `doc:baseline:~planning3` | 变化 |
+| --- | --- | --- | --- |
+| 通过任务 | 18 / 18 | 18 / 18 | 保持 |
+| 总令牌 | 9,245 | 7,424 | −19.7% |
+| 总耗时 | 28,451 ms | 25,476 ms | −10.5% |
 
-## 隐私与限制
+**局限说明**：以上数据来自内部 18 个留出任务（`benchmarks/3.25.0/`）与基线的配对比较，并非外部公开榜单成绩，也不能保证在所有真实项目中获得同样幅度的收益。小规模任务集的 100% 通过率不代表通用编程能力；同一评估中部分候选表现劣于基线或消耗更多令牌。
 
-- **模型要求**：对话审查仅接受 `deepseek-account` 中已验证为 DeepSeek V4.1 Flash 1214 的模型（固定 ID `deepseek-v4.1-flash-1214`，或带有 `DeepSeek-V4.1-Flash` / `1214` 元数据的 `deepseek-flash` 别名），并优先选择固定 ID。
-- **请求范围**：审查提示不得超过 4,000 字符。审查不会读取之前的对话或项目文件，不会修改文件，也不会运行测试。提示和草稿会发送给模型；修订时也会发送审查意见。修订后的内容不会再次审查。
-- **内存存储**：统计信息中不会保存请求文本和答案。已完成的比较和中断记录仅在内存中保留，最多 100 个会话/项目组合（每组最新 100 条），退出时清空。
-- **指标与计费**：中断或失败的调用不计入令牌和耗时平均值，但已启动的调用仍可能消耗账户额度。成功率仅基于直接评分的条目。两条路径输出相同时会复用同一结果。
-- **无自动批准**：关键词路由为启发式规则，可能无法匹配实际难度。插件不会自动评估答案质量或批准部署策略。
+## 可选文本审查
+
+可按需使用已连接的 DeepSeek 账户运行文本审查。涉及模型调用的命令需在 2 分钟内执行 `/breeder review confirm <code>` 确认后才会开始。
+
+| 命令 | 用途 |
+| --- | --- |
+| `/breeder` | 提示前往 **Settings → Breeder** 打开工作流管理。 |
+| `/breeder doctor` | 检查会话与 Settings 客户端连接状态。 |
+| `/breeder review <request>` | 生成草稿、独立审查并在需要时修订一次（2–3 次调用）。 |
+| `/breeder review --auto <request>` | 对 ≤300 字符的单行文本转换跳过审查（1–3 次调用）。 |
+| `/breeder review --compare <request>` | 在同一草稿上对比完整审查与条件路径（2–3 次调用）。 |
+
+```text
+/breeder review --auto 精简这句话：保存当前工作后再重新打开窗口。
+```
+
+`/breeder review --stats`、`--rate`、`cancel` 等本地命令不调用模型。包括 `/breeder demo` 和只返回计划与签名的 `/breeder migrate` 在内的完整命令说明，请参阅 [docs/commands.md](docs/commands.md)。
+
+## 隐私与费用
+
+| 模式 | 额外模型调用 | 上下文 / 费用影响 | 需要 API 密钥 |
+| --- | --- | --- | --- |
+| 内置默认指令 | 0 次 | 指令文本会加入系统提示（输入令牌并非为 0，无额外调用） | 否 |
+| 可选 `/breeder review` | 每次 1–3 次 | 消耗 DeepSeek 账户额度 | 否（使用账户） |
+| 开发者在线基准 | 视脚本上限而定 | 仅在提供显式批准参数时产生 API 费用 | 是（`DEEPSEEK_API_KEY`） |
+
+仅针对 `/breeder review` 功能：请求长度不超过 4,000 字符，仅使用经验证的 DeepSeek V4.1 Flash 1214 账户模型，不会读取历史对话或项目文件，也不会修改文件或运行测试。比较统计仅在内存中保留（最多 100 个会话/项目组合 × 100 条记录），不保存请求与答案原文，退出时清空。普通 Harness 对话继续遵循 Harness 的常规文件访问机制。
+
+## 开发者文档与许可证
+
+- 完整命令参考：[docs/commands.md](docs/commands.md)
+- 源码构建（`bun install --frozen-lockfile`、`bun run pack:plugin`）、离线脚本与基准指南：[docs/development.md](docs/development.md)
+- 许可证：未指定（仓库中不存在 `LICENSE` 文件，`package.json` 也未声明 `license` 字段）。

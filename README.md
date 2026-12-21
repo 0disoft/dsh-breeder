@@ -1,109 +1,113 @@
-# dsh-breeder
+<p align="center">
+  <img src="icon.png" alt="Breeder" width="72" />
+</p>
+
+<h1 align="center">Breeder</h1>
+
+<p align="center">
+  <a href="https://www.npmjs.com/package/dsh-breeder"><img src="https://img.shields.io/npm/v/dsh-breeder" alt="npm version" /></a>
+</p>
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
-`dsh-breeder` is an experimental DeepSeek Harness plugin for comparing task instructions and review strategies against the same request before adopting them in a project.
+Breeder (`dsh-breeder`) brings benchmark-tested instructions to DeepSeek Harness. It automatically applies verified bundled guidance to supported conversations, so you can benefit from workflow comparisons without running experiments yourself. Only instructions that pass independent evaluation ship in the package.
 
-## Features
+## Key features
 
-- **Chat text review and comparison**: Run draft-only, conditional, or full draft-review-revise flows in a project session, compare them on a shared draft, and track user-rated outcomes.
-- **Bundled default instruction**: Supplies a verified system-prompt instruction for `deepseek-v4.1-flash-1214` (`general` scope) with preference controls in **Settings → Breeder**.
-- **Workflow management UI**: Inspect sessions, runs, approvals, and project settings from Harness or the standalone local manager (`bun run ui`).
-- **Offline benchmarks and evolution scripts**: Replay fixed fixtures and QuickJS-isolated tasks locally; paid model runs stay disabled unless explicitly approved via CLI flags.
+- **Automatic built-in guidance**: Adds a verified system instruction with zero extra model calls.
+- **No setup or API key**: Works immediately after installation using bundled defaults.
+- **User controls**: Toggle automatic application globally or per project and choose goal preferences in **Settings → Breeder**.
+- **Optional text review**: Run on-demand draft, conditional, or full review comparisons with your DeepSeek account.
 
 ## Installation
 
-Requires [Bun](https://bun.sh) and a compatible DeepSeek Harness desktop build.
+Install `dsh-breeder` from npm—no repository clone or manual build is needed.
 
-```sh
-bun install --frozen-lockfile
-bun run pack:plugin
-```
+1. **DeepSeek Harness UI**: Open **Settings → Plugins** (or your Plugin Market), add the npm package `dsh-breeder`, then click **Install** and **Enable**.
+2. **Harness CLI**:
+   ```sh
+   dsh plugin --profile web add dsh-breeder
+   ```
+3. Restart DeepSeek Harness and open a project session.
+4. Check **Settings → Breeder** to confirm automatic guidance is enabled.
 
-Install the generated `.cache/dsh-breeder-<version>.tgz` as a local plugin in DeepSeek Harness, restart the app, and open a project session.
+Built-in instructions, **Settings → Breeder**, `/breeder doctor`, and `/breeder review` do not require Bun. Bun is only needed for the workflow manager UI, `/breeder demo`/`race`/`status`/`migrate`, source builds, and benchmark scripts.
 
-## Usage
+## Automatic application
 
-### Harness commands
+Automatic guidance is **on by default**. It applies when a session has an absolute project directory, a known model matching `deepseek-v4.1-flash-1214` (also shared with the `deepseek-flash` alias on `deepseek` or `deepseek-account`), and no higher-priority override:
 
-Run `/breeder` inside an open project session. `/breeder doctor` and `/breeder lang <code>` work without an active project directory.
+1. Active live comparison or routed experiment
+2. Approved per-model policy for the project or task type
+3. Approved project strategy stack
+4. Preserved rollback state or `BREEDER_GOAL`
+5. Automatic toggle (`Off` disables injection)
+6. Matching bundled default instruction
 
-| Command | Behavior |
-| --- | --- |
-| `/breeder` | Points to **Settings → Breeder** to open workflow management. |
-| `/breeder demo` | Replays bundled offline workflow data (not a live benchmark). |
-| `/breeder race` | Runs workflow comparison for the active project directory. |
-| `/breeder status` | Shows stored workflow state for the active project directory. |
-| `/breeder migrate` | Runs workflow migration for the active project directory. |
-| `/breeder run <arg>` | Queues a run request for the manager in **Settings → Breeder**. |
-| `/breeder compare <arg>` | Queues a comparison request for the manager in **Settings → Breeder**. |
-| `/breeder verify <arg>` | Queues a verification request for the manager in **Settings → Breeder**. |
-| `/breeder review ...` | Runs chat text review and comparison commands (listed below). |
-| `/breeder doctor` | Reports session and Settings client connection status. |
-| `/breeder lang <code>` | Sets output language for the session (`en`, `ko`, `zh-Hans`, `hi`, `es`, `fr`). |
-| `/breeder stop` | Requests shutdown of the active manager server for the session. |
+Disable it under **Settings → Breeder** by setting **Automatically apply built-in instructions across projects** or **This project** to **Off** (effective next turn). **Restore recommended settings** re-enables shared defaults and removes the project override while keeping approvals.
 
-### Text review commands
+## Quality, balanced, and economy
 
-Review commands run only after confirmation within 2 minutes in the same session and project.
+In **Settings → Breeder**, **Quality**, **Balanced**, and **Economy** rank competing instructions when multiple candidates match a task:
 
-| Command | Behavior | Model calls |
-| --- | --- | --- |
-| `/breeder review <request>` | Generates a draft, runs an independent review, and revises once if flagged. | 2–3 |
-| `/breeder review --single <request>` | Generates a draft without review. | 1 |
-| `/breeder review --auto <request>` | Applies local rules: single-line transformation prompts up to 300 characters skip review; prompts with numbers, code, constraints, or uncertainty run review. | 1–3 |
-| `/breeder review --compare <request>` | Runs full review and compares it against the conditional path on the same draft. | 2–3 |
-| `/breeder review confirm <code>` | Confirms and executes the pending review request. | As shown in preview |
-| `/breeder review cancel` | Cancels the pending or running review request. | 0 |
-| `/breeder review --rate <code> <rating>` | Rates a comparison as `both`, `full`, `auto`, or `neither` (identical answers accept only `both` or `neither`). | 0 |
-| `/breeder review --draft <code> <pass\|fail>` | Rates the pre-revision draft when full review revised the answer and `--auto` also ran review. | 0 |
-| `/breeder review --stats` | Prints completed comparison stats, user ratings, and recent interrupted runs for the current session and project. | 0 |
-| `/breeder review --clear` | Clears stored comparison and interruption stats for the current session and project. | 0 |
+- **Quality**: Pass count → lowest peak task tokens → total tokens.
+- **Balanced**: Pass count → total tokens.
+- **Economy**: Total tokens → pass count.
 
-### Settings panel
+Currently, only **one** `general` instruction (`doc:baseline:~planning3`) is bundled, so all three goals select that same instruction.
 
-Open **Settings → Breeder** to inspect:
+## Evolution and verification
 
-- The last applied system instruction for the current session (kept in memory for up to 100 sessions).
-- Bundled default instructions and per-session task/goal preferences (changes apply on the next conversation turn).
-- Review comparison records for the current session and project, 10 rows at a time, with rating controls.
+Instructions are developed outside user chats:
 
-Viewing or rating comparisons in Settings does not call a model and does not transmit answer text to the Settings screen.
+`Candidate generation → Baseline comparison → Independent holdout → Repeated runs & regression checks → Winner selection → Review & bundling → Automatic application`
 
-### Standalone UI and CLI
+Research tooling tests A/B design comparisons, conditional review, batched tool calls, and behavior preservation (`src/strategy.ts`, `src/tool-evolution.ts`, `src/design-study.ts`, `scripts/`). Those candidates are distinct from the single bundled default (`doc:baseline:~planning3`). Breeder never makes unauthorized model calls, modifies its own code, or retrains itself on your machine.
 
-Run `bun run ui` (or `Breeder.cmd` / `Breeder.sh`) to start the standalone local manager.
+## Benchmark results
 
-| Command | Purpose |
-| --- | --- |
-| `bun run build` | Builds the plugin bundles and client script into `dist/`. |
-| `bun run doctor` | Checks QuickJS WASM isolation and runs a single offline replay task. |
-| `bun run benchmark` | Runs the offline fixture benchmark (`scripts/benchmark.ts`). |
-| `bun run benchmark:policies` | Compares prompt and tool-batching policies against repository bugfix tasks. |
-| `bun run benchmark:repository` | Benchmarks design comparison policies on pinned Git regression tasks. |
-| `bun run evolve:tools` | Evaluates tool-use policy variations. |
-| `bun run evolve:design` | Compares single vs. A/B design planning before implementation. |
-| `bun run evolve:adaptive` | Routes design comparison by task complexity with isolated probes. |
-| `bun run check:release` | Verifies `VERSION`, bundled catalog integrity, archive contents, and offline load. |
-
-The benchmark and evolution scripts replay offline by default. Live API execution requires `DEEPSEEK_API_KEY`, `--approve-paid`, and `--max-cost <USD>`. `benchmark:policies` and `benchmark:repository` also require `--approve-sources <suite-hash>` before sending repository excerpts.
-
-## Bundled default
-
-`src/default-catalog.json` includes one verified `general` instruction (`doc:baseline:~planning3`) for `deepseek-v4.1-flash-1214`:
+Bundled instruction `doc:baseline:~planning3` (`deepseek-v4.1-flash-1214`):
 
 > Preserve existing behavior; make the smallest change and emit minimal output.
 
-| Metric (18 paired tasks) | Baseline | Candidate |
-| --- | --- | --- |
-| Passed | 18 / 18 | 18 / 18 |
-| Total tokens | 9,245 | 7,424 |
-| Elapsed time | 28,451 ms | 25,476 ms |
+| Metric (18 paired tasks) | Baseline | `doc:baseline:~planning3` | Change |
+| --- | --- | --- | --- |
+| Passed | 18 / 18 | 18 / 18 | Maintained |
+| Total tokens | 9,245 | 7,424 | −19.7% |
+| Total elapsed time | 28,451 ms | 25,476 ms | −10.5% |
 
-## Privacy and limits
+**Limits**: Measured internally against baseline (no extra instruction) on 18 holdout tasks (`benchmarks/3.25.0/`). This is not an external ranking and does not guarantee similar gains in real projects. A 100% pass rate on this small suite does not reflect general coding ability, and some tested candidates performed worse than baseline.
 
-- **Model requirement**: Chat review accepts only `deepseek-account` models verified as DeepSeek V4.1 Flash 1214 (the pinned `deepseek-v4.1-flash-1214` ID or the `deepseek-flash` alias with `DeepSeek-V4.1-Flash` / `1214` metadata), preferring the pinned ID.
-- **Request scope**: Review prompts are limited to 4,000 characters. Review does not read prior conversation or project files, modify files, or run tests. The prompt and draft are sent to the model; review comments are also sent when revising. Revisions are not reviewed again.
-- **In-memory storage**: Request text and answers are not saved in statistics. Completed comparisons and interrupted runs are kept in memory only for up to 100 session/project pairs (latest 100 entries each) and are cleared on exit.
-- **Metrics and billing**: Interrupted or failed calls are excluded from token and latency averages, though calls already started may consume account quota. Success rates use only directly rated entries. When both paths produce the same answer, the result is reused.
-- **No automatic approval**: Keyword routing is heuristic and may misclassify task difficulty. The plugin does not automatically grade answer quality or approve deployment policies.
+## Optional text review
+
+Run on-demand text reviews using your DeepSeek account. Model-calling commands require confirming with `/breeder review confirm <code>` within 2 minutes.
+
+| Command | Purpose |
+| --- | --- |
+| `/breeder` | Points to **Settings → Breeder** workflow management. |
+| `/breeder doctor` | Reports session and Settings client status. |
+| `/breeder review <request>` | Draft, independent review, and one revision if needed (2–3 calls). |
+| `/breeder review --auto <request>` | Skips review on ≤300-char single-line transformations (1–3 calls). |
+| `/breeder review --compare <request>` | Compares full review vs. conditional path on one draft (2–3 calls). |
+
+```text
+/breeder review --auto Shorten this sentence: Save your work, then reopen the window.
+```
+
+Local commands such as `/breeder review --stats`, `--rate`, and `cancel` make zero model calls. See [docs/commands.md](docs/commands.md) for all commands, including `/breeder demo` and `/breeder migrate` (which returns a plan and signature rather than migrating immediately).
+
+## Privacy and cost
+
+| Mode | Extra calls | Context / cost impact | API key |
+| --- | --- | --- | --- |
+| Bundled default | 0 | Adds prompt text (not zero input tokens; no separate calls) | No |
+| Optional `/breeder review` | 1–3 per run | Uses DeepSeek account quota | No (account) |
+| Developer live benchmarks | Script cap | Paid API only with approval flags | Yes (`DEEPSEEK_API_KEY`) |
+
+For `/breeder review` only: requests are limited to 4,000 characters on verified DeepSeek V4.1 Flash 1214 account models; prior chat and project files are not read, edited, or tested. Comparison stats store no text or answers (in memory only, up to 100 session/project pairs × 100 entries, cleared on exit). Normal Harness chats follow Harness's standard file access.
+
+## Developer docs and license
+
+- Command reference: [docs/commands.md](docs/commands.md)
+- Build from source (`bun install --frozen-lockfile`, `bun run pack:plugin`), offline scripts, and benchmarks: [docs/development.md](docs/development.md)
+- License: Not specified (`LICENSE` and `package.json` `license` field are absent).

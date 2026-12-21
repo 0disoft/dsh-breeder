@@ -1,109 +1,115 @@
-# dsh-breeder
+<p align="center">
+  <img src="icon.png" alt="Breeder" width="72" />
+</p>
+
+<h1 align="center">Breeder</h1>
+
+<p align="center">
+  <a href="https://www.npmjs.com/package/dsh-breeder"><img src="https://img.shields.io/npm/v/dsh-breeder" alt="npm version" /></a>
+</p>
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [Français](README.fr.md)
 
-`dsh-breeder`는 프로젝트에 적용하기 전에 같은 요청으로 작업 지시와 검토 전략을 비교하는 실험용 DeepSeek Harness 플러그인입니다.
+Breeder(`dsh-breeder`)는 벤치마크 검증을 거친 작업 지침을 DeepSeek Harness에 제공하는 플러그인입니다. 패키지 안에 포함된 검증된 지침을 지원되는 대화에 자동으로 적용하므로, 사용자가 직접 실험을 돌리지 않아도 공정 비교 결과를 그대로 활용할 수 있습니다. 독립 평가를 통과한 지침만 배포본에 포함됩니다.
 
-## 기능
+## 주요 기능
 
-- **대화창 텍스트 검토 및 비교**: 프로젝트 세션에서 초안 단독, 조건부 검토, 전체 검토·수정 흐름을 실행하고 같은 초안 기준으로 결과를 비교하며 사용자 평가를 기록합니다.
-- **번들 기본 지시**: `deepseek-v4.1-flash-1214`(`general` 범위)용 검증된 시스템 프롬프트 지시를 포함하며 **Settings → Breeder**에서 선택 상태를 관리합니다.
-- **워크플로우 관리 UI**: Harness 내부 또는 독립 실행형 로컬 관리자(`bun run ui`)에서 세션, 실행 기록, 승인 상태, 프로젝트 설정을 확인합니다.
-- **오프라인 벤치마크 및 진화 스크립트**: 고정 픽스처와 QuickJS 격리 과제를 로컬에서 재생합니다. 유료 모델 실행은 CLI 플래그로 명시적으로 승인하지 않으면 차단됩니다.
+- **내장 지침 자동 적용**: 별도 모델 호출 없이 검증된 시스템 지침을 대화에 추가합니다.
+- **별도 설정·API 키 불필요**: 설치 직후 내장 기본값으로 바로 동작합니다.
+- **사용자 제어**: **Settings → Breeder**에서 자동 적용을 전체 또는 프로젝트별로 켜고 끄거나 목표 설정을 바꿀 수 있습니다.
+- **선택적 텍스트 리뷰**: 연결된 DeepSeek 계정으로 초안 생성, 조건부 검토, 전체 검토 비교를 필요할 때 실행할 수 있습니다.
 
-## 설치
+## 설치 방법
 
-[Bun](https://bun.sh)과 호환되는 DeepSeek Harness 데스크톱 빌드가 필요합니다.
+저장소를 복제하거나 직접 빌드할 필요 없이 npm 패키지 `dsh-breeder`를 설치하면 됩니다.
 
-```sh
-bun install --frozen-lockfile
-bun run pack:plugin
-```
+1. **DeepSeek Harness UI**: **Settings → Plugins**(또는 플러그인 마켓)에서 npm 패키지 `dsh-breeder`를 추가한 뒤 **Install**, **Enable**을 누릅니다.
+2. **Harness CLI**:
+   ```sh
+   dsh plugin --profile web add dsh-breeder
+   ```
+3. DeepSeek Harness를 재시작하고 프로젝트 세션을 엽니다.
+4. **Settings → Breeder**에서 자동 적용이 켜져 있는지 확인합니다.
 
-생성된 `.cache/dsh-breeder-<version>.tgz`를 DeepSeek Harness에 로컬 플러그인으로 설치하고 재시작한 뒤 프로젝트 세션을 여세요.
+내장 지침 적용, **Settings → Breeder**, `/breeder doctor`, `/breeder review`에는 Bun이 필요하지 않습니다. Bun은 워크플로우 관리 UI, `/breeder demo`·`race`·`status`·`migrate`, 소스 빌드, 벤치마크 스크립트에서만 사용됩니다.
 
-## 사용법
+## 자동 적용 방식
 
-### Harness 명령
+내장 지침 자동 적용은 **기본으로 켜져 있습니다**. 열린 프로젝트 디렉터리(절대 경로)와 `deepseek-v4.1-flash-1214`(또는 `deepseek`·`deepseek-account`의 `deepseek-flash` 별칭)에 해당하는 모델이 확인되고, 더 높은 우선순위 규칙이 없을 때 적용됩니다.
 
-열린 프로젝트 세션에서 `/breeder`를 실행합니다. `/breeder doctor`와 `/breeder lang <code>`는 프로젝트 디렉터리가 없어도 동작합니다.
+우선순위(높은 순):
 
-| 명령 | 동작 |
-| --- | --- |
-| `/breeder` | **Settings → Breeder**에서 워크플로우 관리를 열도록 안내합니다. |
-| `/breeder demo` | 번들된 오프라인 워크플로우 데이터를 재생합니다(실제 벤치마크 아님). |
-| `/breeder race` | 현재 프로젝트 디렉터리에서 워크플로우 비교를 실행합니다. |
-| `/breeder status` | 현재 프로젝트 디렉터리에 저장된 워크플로우 상태를 표시합니다. |
-| `/breeder migrate` | 현재 프로젝트 디렉터리의 워크플로우 마이그레이션을 실행합니다. |
-| `/breeder run <arg>` | **Settings → Breeder** 관리자로 전달할 실행 요청을 대기열에 등록합니다. |
-| `/breeder compare <arg>` | **Settings → Breeder** 관리자로 전달할 비교 요청을 대기열에 등록합니다. |
-| `/breeder verify <arg>` | **Settings → Breeder** 관리자로 전달할 검증 요청을 대기열에 등록합니다. |
-| `/breeder review ...` | 대화창 텍스트 검토 및 비교 명령을 실행합니다(아래 표 참조). |
-| `/breeder doctor` | 세션 및 Settings 클라이언트 연결 상태를 표시합니다. |
-| `/breeder lang <code>` | 세션 출력 언어를 설정합니다(`en`, `ko`, `zh-Hans`, `hi`, `es`, `fr`). |
-| `/breeder stop` | 현재 세션의 활성 관리 서버 종료를 요청합니다. |
+1. 진행 중인 실시간 비교 또는 라우팅 실험
+2. 프로젝트나 작업 유형에 승인된 모델별 정책
+3. 프로젝트에 승인된 전략 스택
+4. 보존된 롤백 상태 또는 `BREEDER_GOAL` 환경 변수
+5. 자동 적용 토글(`Off`이면 적용 중지)
+6. 일치하는 내장 기본 지침
 
-### 텍스트 검토 명령
+자동 적용을 끄려면 **Settings → Breeder**에서 **모든 프로젝트 기본값** 또는 **이 프로젝트**를 **Off**로 바꿉니다(다음 대화 턴부터 적용). **권장 설정 복원**은 승인 기록을 유지한 채 전역 기본값을 켜고 프로젝트 재정의를 지웁니다.
 
-검토 명령은 같은 세션과 프로젝트에서 2분 이내에 확인 명령을 실행해야 시작됩니다.
+## 품질·균형·절약 설정
 
-| 명령 | 동작 | 모델 호출 |
-| --- | --- | --- |
-| `/breeder review <request>` | 초안을 만들고 독립 검토를 수행한 뒤 필요하면 한 번 수정합니다. | 2–3회 |
-| `/breeder review --single <request>` | 검토 없이 초안만 생성합니다. | 1회 |
-| `/breeder review --auto <request>` | 로컬 규칙으로 검토 여부를 결정합니다. 300자 이하의 한 줄 문장 변환 요청은 검토를 생략하고, 숫자·코드·제약 조건이 있거나 불확실하면 검토를 실행합니다. | 1–3회 |
-| `/breeder review --compare <request>` | 전체 검토를 실행하고 같은 초안 기준으로 조건부 경로와 결과를 비교합니다. | 2–3회 |
-| `/breeder review confirm <code>` | 대기 중인 검토 요청을 확인하고 실행합니다. | 미리보기 표시 기준 |
-| `/breeder review cancel` | 대기 중이거나 실행 중인 검토 요청을 취소합니다. | 0회 |
-| `/breeder review --rate <code> <rating>` | 비교 결과를 `both`, `full`, `auto`, `neither`로 평가합니다(답변이 같으면 `both` 또는 `neither`만 허용). | 0회 |
-| `/breeder review --draft <code> <pass\|fail>` | 전체 검토가 수정까지 진행했고 `--auto`도 검토를 실행한 경우 수정 전 초안을 별도로 평가합니다. | 0회 |
-| `/breeder review --stats` | 현재 세션과 프로젝트의 완료된 비교 통계, 사용자 평가, 최근 중단 실행을 출력합니다. | 0회 |
-| `/breeder review --clear` | 현재 세션과 프로젝트에 저장된 비교 및 중단 통계를 지웁니다. | 0회 |
+**Settings → Breeder**의 **품질(Quality)**, **균형(Balanced)**, **절약(Economy)**은 같은 작업에 여러 후보 지침이 있을 때 선택 기준을 정합니다.
 
-### Settings 패널
+- **품질**: 통과 수 → 최저 단일 과제 피크 토큰 → 총 토큰
+- **균형**: 통과 수 → 총 토큰
+- **절약**: 총 토큰 → 통과 수
 
-**Settings → Breeder**에서 다음 항목을 확인합니다.
+현재 배포본에는 검증된 `general` 범위 지침(`doc:baseline:~planning3`) **하나만** 들어 있으므로, 세 목표 모두 같은 지침을 선택합니다.
 
-- 현재 세션에 마지막으로 적용된 시스템 지시(최대 100개 세션까지 메모리에 보관)
-- 번들 기본 지시 및 세션별 작업·목표 설정(변경 사항은 다음 대화 턴부터 적용)
-- 현재 세션과 프로젝트의 검토 비교 기록(한 번에 10건씩 표시) 및 평가 기능
+## 공정 진화와 검증 방법
 
-Settings에서 비교 기록을 조회하거나 평가할 때는 모델을 호출하지 않으며, 답변 원문을 Settings 화면으로 전송하지 않습니다.
+작업 지침은 사용자 대화 밖에서 다음 순서로 개발·검증됩니다.
 
-### 독립 실행형 UI 및 CLI
+`후보 생성 → 기존 지침과 비교 → 독립 과제 검증 → 반복 실행 및 회귀 검사 → 우승 지침 선별 → 검토 후 내장 → 사용자 대화에 자동 적용`
 
-`bun run ui`(또는 `Breeder.cmd` / `Breeder.sh`)를 실행하면 독립 실행형 로컬 관리자를 시작할 수 있습니다.
+연구용 도구(`src/strategy.ts`, `src/tool-evolution.ts`, `src/design-study.ts`, `scripts/`)에서는 A/B 설계 비교, 조건부 검토, 도구 일괄 호출, 기존 동작 보존 검증 등을 시험합니다. 이 연구 후보들은 현재 내장 지침(`doc:baseline:~planning3`)과 별개입니다. 플러그인은 사용자 환경에서 무단으로 모델을 호출하거나 코드를 자체 수정·재학습하지 않습니다.
 
-| 명령 | 용도 |
-| --- | --- |
-| `bun run build` | 플러그인 번들과 클라이언트 스크립트를 `dist/`에 빌드합니다. |
-| `bun run doctor` | QuickJS WASM 격리를 점검하고 오프라인 재생 과제 1건을 실행합니다. |
-| `bun run benchmark` | 오프라인 픽스처 벤치마크(`scripts/benchmark.ts`)를 실행합니다. |
-| `bun run benchmark:policies` | 저장소 버그 수정 과제에서 프롬프트 및 도구 일괄 호출 정책을 비교합니다. |
-| `bun run benchmark:repository` | 고정된 Git 회귀 과제에서 설계 비교 정책을 벤치마크합니다. |
-| `bun run evolve:tools` | 도구 사용 정책 변형을 평가합니다. |
-| `bun run evolve:design` | 구현 전 단일 설계와 A/B 설계 비교를 평가합니다. |
-| `bun run evolve:adaptive` | 과제 복잡도에 따라 격리 프로브로 설계 비교 경로를 분기합니다. |
-| `bun run check:release` | `VERSION`, 번들 카탈로그 무결성, 아카이브 포함 파일, 오프라인 로딩을 검증합니다. |
+## 검증된 벤치마크 결과
 
-벤치마크와 진화 스크립트는 기본적으로 오프라인 재생만 수행합니다. 실제 API 실행에는 `DEEPSEEK_API_KEY`, `--approve-paid`, `--max-cost <USD>`가 필요합니다. `benchmark:policies`와 `benchmark:repository`는 저장소 발췌 소스를 전송하기 전에 `--approve-sources <suite-hash>`도 요구합니다.
-
-## 번들 기본 지시
-
-`src/default-catalog.json`에는 `deepseek-v4.1-flash-1214`용 검증된 `general` 지시 1건(`doc:baseline:~planning3`)이 포함되어 있습니다.
+내장 지침 `doc:baseline:~planning3`(`deepseek-v4.1-flash-1214`):
 
 > Preserve existing behavior; make the smallest change and emit minimal output.
 
-| 지표 (18개 paired task) | 기준(Baseline) | 후보(Candidate) |
-| --- | --- | --- |
-| 통과 | 18 / 18 | 18 / 18 |
-| 총 토큰 | 9,245 | 7,424 |
-| 소요 시간 | 28,451 ms | 25,476 ms |
+| 지표 (독립 검증 과제 18개) | 기준(추가 지침 없음) | `doc:baseline:~planning3` | 변화 |
+| --- | --- | --- | --- |
+| 성공한 과제 | 18 / 18 | 18 / 18 | 유지 |
+| 총 토큰 | 9,245 | 7,424 | −19.7% |
+| 총 실행 시간 | 28,451 ms | 25,476 ms | −10.5% |
 
-## 개인정보 및 제한 사항
+**해석 시 주의**: 18개 내부 독립 과제(`benchmarks/3.25.0/`)에서 기준과 비교한 결과입니다. 외부 공식 벤치마크 순위가 아니며 모든 실사용 프로젝트에서 같은 절감 효과를 보장하지 않습니다. 이 작은 평가 세트에서의 100% 성공률을 일반적인 코딩 능력으로 해석하면 안 되며, 함께 실험한 일부 후보는 기준보다 성능이 낮거나 토큰을 더 썼습니다.
 
-- **모델 조건**: 대화창 검토는 `deepseek-account` 공급자에서 DeepSeek V4.1 Flash 1214로 확인된 모델(고정 ID `deepseek-v4.1-flash-1214` 또는 `DeepSeek-V4.1-Flash`·`1214` 메타데이터가 있는 `deepseek-flash` 별칭)만 허용하며, 고정 ID를 우선 선택합니다.
-- **요청 범위**: 검토 요청은 4,000자 이하로 제한됩니다. 검토는 이전 대화나 프로젝트 파일을 읽지 않고 파일을 수정하거나 테스트를 실행하지 않습니다. 요청과 초안이 모델로 전송되며, 수정 시 검토 의견도 함께 전송됩니다. 수정본은 다시 검토하지 않습니다.
-- **메모리 보관**: 요청 텍스트와 답변은 통계에 저장되지 않습니다. 완료된 비교와 중단 실행 기록은 최대 100개 세션·프로젝트 조합(각각 최신 100건)까지 메모리에만 보관되며 종료 시 사라집니다.
-- **지표 및 과금**: 중단되거나 실패한 호출은 토큰·시간 평균에서 제외되지만, 이미 시작된 호출은 계정 사용량을 차감할 수 있습니다. 성공률은 직접 평가한 항목만 계산합니다. 두 경로가 같은 답변을 만들면 결과를 재사용합니다.
-- **자동 승인 없음**: 키워드 규칙은 휴리스틱이라 실제 난이도와 다를 수 있습니다. 이 플러그인은 답변 품질을 자동으로 채점하거나 배포 정책을 승인하지 않습니다.
+## 선택적 텍스트 리뷰
+
+연결된 DeepSeek 계정으로 텍스트 리뷰를 직접 실행할 수 있습니다. 모델 호출이 포함된 명령은 2분 안에 `/breeder review confirm <code>`로 확인해야 실행됩니다.
+
+| 명령 | 용도 |
+| --- | --- |
+| `/breeder` | **Settings → Breeder** 워크플로우 관리 열기를 안내합니다. |
+| `/breeder doctor` | 세션과 Settings 클라이언트 연결 상태를 확인합니다. |
+| `/breeder review <request>` | 초안 생성, 독립 검토, 필요 시 1회 수정(2–3회 호출). |
+| `/breeder review --auto <request>` | 300자 이하 한 줄 변환은 검토 생략(1–3회 호출). |
+| `/breeder review --compare <request>` | 같은 초안으로 전체 검토와 조건부 경로를 비교(2–3회 호출). |
+
+```text
+/breeder review --auto 다음 문장을 줄여 줘: 작업한 내용을 저장한 뒤 창을 다시 열어 주세요.
+```
+
+`/breeder review --stats`, `--rate`, `cancel` 같은 로컬 명령은 모델 호출 없이 바로 처리됩니다. 오프라인 데모(`/breeder demo`)와 계획·서명만 반환하는 `/breeder migrate`를 비롯한 전체 명령은 [docs/commands.md](docs/commands.md)에서 확인할 수 있습니다.
+
+## 개인정보와 비용
+
+| 모드 | 추가 모델 호출 | 컨텍스트·비용 영향 | API 키 |
+| --- | --- | --- | --- |
+| 내장 기본 지침 | 0회 | 시스템 프롬프트에 지침 문장 포함(입력 토큰 0은 아님, 별도 호출 없음) | 불필요 |
+| 선택적 `/breeder review` | 실행당 1–3회 | DeepSeek 계정 사용량 차감 | 불필요(계정 사용) |
+| 개발자 실시간 벤치마크 | 스크립트 상한 내 | 승인 플래그 지정 시에만 유료 API 사용 | 필요(`DEEPSEEK_API_KEY`) |
+
+`/breeder review` 기능에 한해, 요청은 4,000자 이하의 검증된 DeepSeek V4.1 Flash 1214 계정 모델로만 실행되며 이전 대화나 프로젝트 파일을 읽고 수정하거나 테스트하지 않습니다. 비교 통계는 원문·답변 없이 메모리에만 보관되며(최대 100개 세션·프로젝트 조합 × 100건), 종료 시 사라집니다. 일반 Harness 대화는 기존 Harness의 파일 접근 정책을 그대로 따릅니다.
+
+## 개발자 문서 및 라이선스
+
+- 전체 명령어 레퍼런스: [docs/commands.md](docs/commands.md)
+- 소스 빌드(`bun install --frozen-lockfile`, `bun run pack:plugin`), 오프라인 스크립트, 벤치마크 가이드: [docs/development.md](docs/development.md)
+- 라이선스: 미지정(저장소에 `LICENSE` 파일과 `package.json`의 `license` 필드가 없습니다).
