@@ -35,7 +35,7 @@ Las instrucciones integradas, **Settings → Breeder**, `/breeder doctor` y `/br
 
 ## Aplicación automática
 
-La guía automática está **activada por defecto**. Se aplica cuando la sesión tiene una ruta absoluta de proyecto, un modelo compatible con `deepseek-v4.1-flash-1214` (también compartido con el alias `deepseek-flash` en `deepseek` o `deepseek-account`) y ninguna regla superior la sustituye:
+Las instrucciones automáticas están **activadas de forma predeterminada** para todos los modelos y proveedores en un proyecto abierto. Si no hay instrucciones específicas para el modelo, Breeder usa la instrucción general evaluada con DeepSeek V4.1 Flash 1214. Los resultados pueden variar en otros modelos. Las reglas se aplican en este orden.
 
 1. Comparación en vivo o experimento enrutado activo
 2. Política por modelo aprobada para el proyecto o tipo de tarea

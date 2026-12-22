@@ -4,7 +4,7 @@ import { registerWorkflow, type Commands } from './workflow-command'
 import { isAbsolute } from 'node:path'
 import { apply as applyTrial, strategies } from './index'
 export { strategies, parentIds } from './index'
-import { modelKey } from './library'
+import { chatModelKey } from './library'
 import { registerSettings, type SettingsScope, type PromptStatus } from './harness-settings'
 import { reviewKey } from './review-history'
 import { defaults, type Preference } from './default-policy'
@@ -103,7 +103,7 @@ export function registerProject(ctx: Context & Pick<Parameters<typeof applyTrial
       try {
         const preference = choices.get(reviewKey(session.id, cwd))
         const task = routes.get(session.id) ?? preference?.task
-        const model = modelKey(modelSelection?.model, modelSelection?.provider)
+        const model = chatModelKey(modelSelection?.model, modelSelection?.provider)
         const start = starts.get(session.id)
         if (model && start && !applied.has(session.id)) {
           const resolved = selection(root,cwd,task,model)

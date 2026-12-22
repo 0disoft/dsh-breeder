@@ -37,7 +37,7 @@ try {
   if (turn?.strategy !== 'full' || turn.status !== 'unknown' || turn.model !== 'offline@fixture' || turn.tokens !== 13) {
     throw Error('Unexpected offline observation: ' + JSON.stringify(turn))
   }
-  check(other, 'baseline')
+  check(other, 'doc:baseline:~planning3')
   rollback(root, key, false, rollbackPlan(state, false).approval)
   check(project, 'baseline')
   const id = 'doc:full:rounding.adjacent:regression.preserve'

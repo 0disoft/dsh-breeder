@@ -35,7 +35,7 @@ Built-in instructions, **Settings → Breeder**, `/breeder doctor`, and `/breede
 
 ## Automatic application
 
-Automatic guidance is **on by default**. It applies when a session has an absolute project directory, a known model matching `deepseek-v4.1-flash-1214` (also shared with the `deepseek-flash` alias on `deepseek` or `deepseek-account`), and no higher-priority override:
+Automatic guidance is **on by default** for all models and providers in an open project. If no model-specific instruction matches, Breeder uses the general instruction benchmarked on DeepSeek V4.1 Flash 1214. Results on other models may differ. The following rules apply in order.
 
 1. Active live comparison or routed experiment
 2. Approved per-model policy for the project or task type

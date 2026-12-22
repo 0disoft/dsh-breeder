@@ -1,5 +1,5 @@
 import { ToolTrace } from './tool-metrics'
-import { modelKey, policyFor } from './library'
+import { chatModelKey, policyFor } from './library'
 import { defaultFor, defaults, type Preference } from './default-policy'
 import { assignment } from './live'
 import { randomUUID } from 'node:crypto'
@@ -78,7 +78,7 @@ export function planInstruction(root: string, state: State, session: string | un
   const prefs = pref ?? settings(root, state.key)
   if (!defaultPreferences(root, prefs).enabled) return result('off')
   if (!catalog.length) return result('empty')
-  const item = defaultFor(model, taskType, catalog, preference)
+  const item = defaultFor(model, taskType, catalog, preference, 'chat')
   if (!item) return result('unmatched')
   return result(item.fingerprint === preference.fingerprint ? 'manualChoice' : 'match', { mode: 'default', id: item.fingerprint, model, strategy: item.strategy }, item.task)
 }
@@ -122,7 +122,7 @@ export function observeTurns(root: string, routes = new Map<string, string>(), p
         const source = data.message?.source
         const choice = applied.get(id)
         const provider = source?.provider ?? (choice?.model.includes('@') ? choice.model.split('@')[0] : undefined)
-        const model = modelKey(source?.model, provider)
+        const model = chatModelKey(source?.model, provider)
         if (model) {
           row.model = row.model && row.model !== model ? '(mixed)' : model
         } else if (applied.get(id)) row.model = '(unknown)'

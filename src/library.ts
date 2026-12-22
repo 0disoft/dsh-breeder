@@ -3,6 +3,12 @@ import { join } from 'node:path'
 import { active, commitState, digest, type State } from './project-state'
 import { versions } from './versions'
 
+export function chatModelKey(model?: string, provider?: string) {
+  if (typeof model !== 'string' || !model.trim()) return
+  // Custom model IDs can contain spaces or @. Keep them distinct from approved model keys.
+  return modelKey(model, provider) ?? 'custom@' + digest(JSON.stringify([provider, model]))
+}
+
 export function modelKey(model?: string, provider?: string) {
   if (typeof model !== 'string' || !/^[a-zA-Z0-9._:/-]{1,160}$/.test(model)) return
   if (provider === undefined) return model

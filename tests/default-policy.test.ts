@@ -295,10 +295,24 @@ test('installed Flash defaults apply on the first project turn, with no experime
         }
       }
     }
-    expect(render({session,modelSelection:{provider:'other',model:'deepseek-flash'}})).toBe('')
-    expect(render({session,modelSelection:{provider:'deepseek-account',model:'deepseek-v4.1-flash-1017'}})).toBe('')
+    const general = strategies['doc:baseline:~planning3']
+    for (const [provider,model] of [
+      ['commandcode','deepseek/deepseek-v4.1-flash'], ['other','deepseek-flash'],
+      ['deepseek-account','deepseek-v4.1-flash-1017'], ['local','my model@q4'], ['custom','vendor/model'],
+    ]) {
+      expect(render({session,modelSelection:{provider,model}})).toBe(general)
+      const key = provider+'@'+model
+      expect(defaultFor(key)).toBeUndefined()
+      for (const goal of goals) {
+        const preview = projectSettings(root,root,{action:'read'},{cwd:root,model:key,source:'default',strategy:'doc:baseline:~planning3'},defaults,session.id,{goal})
+        expect(preview.preview).toMatchObject({source:'default',strategy:'doc:baseline:~planning3'})
+        expect(preview.sameWinner).toBe(true)
+      }
+    }
+    expect(render({session})).toBe('')
     updatePreferences(root,projectKey(root),p=>{p.defaultsEnabled=false})
     expect(render({session,modelSelection:{provider:'deepseek-account',model:'deepseek-flash'}})).toBe('')
+    expect(render({session,modelSelection:{provider:'commandcode',model:'deepseek/deepseek-v4.1-flash'}})).toBe('')
   } finally {rmSync(root,{recursive:true})}
 })
 

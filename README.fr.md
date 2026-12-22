@@ -35,7 +35,7 @@ Les instructions intégrées, **Settings → Breeder**, `/breeder doctor` et `/b
 
 ## Application automatique
 
-Les consignes automatiques sont **activées par défaut**. Elles s'appliquent lorsqu'une session dispose d'un répertoire de projet en chemin absolu, d'un modèle correspondant à `deepseek-v4.1-flash-1214` (également partagé avec l'alias `deepseek-flash` sur `deepseek` ou `deepseek-account`) et qu'aucune règle prioritaire ne les remplace :
+Les consignes automatiques sont **activées par défaut** pour tous les modèles et fournisseurs dans un projet ouvert. Sans consigne propre au modèle, Breeder utilise la consigne générale évaluée sur DeepSeek V4.1 Flash 1214. Les résultats peuvent varier selon le modèle. Les règles suivantes s’appliquent dans l’ordre.
 
 1. Comparaison en direct ou expérience routée active
 2. Politique par modèle approuvée pour le projet ou le type de tâche

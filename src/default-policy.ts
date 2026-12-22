@@ -118,7 +118,7 @@ export function comparable(items: readonly Package[]) {
     e.baseline.tokens === base.baseline.tokens && e.holdout?.regressions === 0)
 }
 
-export function candidatesFor(model: string, task?: string, catalog: readonly Package[] = defaults): Package[] {
+export function candidatesFor(model: string, task?: string, catalog: readonly Package[] = defaults, usage: "review" | "chat" = "review"): Package[] {
   if (task && !workTypes.includes(task)) return []
   // A bundled instruction only adds text. Live experiments verify the alias before each call.
   const parts = model.split('@')
@@ -129,11 +129,16 @@ export function candidatesFor(model: string, task?: string, catalog: readonly Pa
     const matches = exact.length || !shared ? exact : catalog.filter(item => item.model === shared && item.task === scope)
     if (matches.length) return comparable(matches) ? matches : []
   }
+  // Only chat may reuse general guidance across providers. Evidence stays model-specific.
+  if (usage === 'chat' && model) {
+    const general = catalog.filter(item => item.model === 'deepseek-v4.1-flash-1214' && item.task === 'general')
+    if (comparable(general)) return general
+  }
   return []
 }
 
-export function defaultFor(model: string, task?: string, catalog: readonly Package[] = defaults, pref: Preference = {}) {
-  const items = candidatesFor(model, task, catalog)
+export function defaultFor(model: string, task?: string, catalog: readonly Package[] = defaults, pref: Preference = {}, usage: "review" | "chat" = "review") {
+  const items = candidatesFor(model, task, catalog, usage)
   const explicit = items.find(item => item.fingerprint === pref.fingerprint)
   if (explicit) return explicit
   return items.sort((a, b) => {

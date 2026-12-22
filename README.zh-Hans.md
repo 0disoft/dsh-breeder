@@ -35,7 +35,7 @@ Breeder（`dsh-breeder`）为 DeepSeek Harness 提供经过基准验证的工作
 
 ## 自动应用方式
 
-自动指引**默认开启**。当会话打开了绝对路径的项目目录、当前模型匹配 `deepseek-v4.1-flash-1214`（也与 `deepseek` 或 `deepseek-account` 下的 `deepseek-flash` 别名共享），且没有更高优先级规则覆盖时，插件会自动应用内置指令。
+在已打开的项目中，所有提供商和模型均**默认启用自动指引**。如果没有匹配的模型专用指令，Breeder 会使用在 DeepSeek V4.1 Flash 1214 上验证过的通用指令。其他模型的效果可能不同。以下规则按顺序生效。
 
 优先级从高到低如下：
 
